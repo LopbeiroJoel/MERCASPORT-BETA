@@ -8,13 +8,16 @@ DECLARE
     v_manager_id bigint;
     v_outsider_id bigint;
     v_club_id bigint;
+    v_verification_id bigint;
     v_team_a bigint;
     v_team_b bigint;
     v_team_basket bigint;
+    v_team_handball bigint;
     v_old_registration bigint;
     v_new_registration bigint;
     v_coach_registration bigint;
     v_ad_id bigint;
+    v_handball_ad_id bigint;
     v_application_id bigint;
     v_conversation_id bigint;
     v_match_id bigint;
@@ -27,11 +30,17 @@ BEGIN
     INSERT INTO sports (code, label) VALUES
         ('TEST_FOOTBALL', 'Football de test'),
         ('TEST_BASKET', 'Basket de test'),
-        ('TEST_HANDBALL', 'Nouveau sport de test');
+        ('TEST_EXTRA', 'Nouveau sport de test');
     INSERT INTO positions (sport_code, code, label) VALUES
         ('TEST_FOOTBALL', 'TEST_GOALKEEPER', 'Gardien'),
         ('TEST_BASKET', 'TEST_POINT_GUARD', 'Meneur'),
-        ('TEST_HANDBALL', 'TEST_PIVOT', 'Pivot');
+        ('TEST_EXTRA', 'TEST_PIVOT', 'Pivot');
+
+    IF (
+        SELECT array_agg(code ORDER BY code COLLATE "C") FROM positions WHERE sport_code = 'HANDBALL'
+    ) IS DISTINCT FROM ARRAY['CENTER_BACK', 'GOALKEEPER', 'LEFT_BACK', 'LEFT_WING', 'PIVOT', 'RIGHT_BACK', 'RIGHT_WING'] THEN
+        RAISE EXCEPTION 'Les sept postes du référentiel handball sont incomplets ou incorrects';
+    END IF;
 
     BEGIN
         INSERT INTO accounts (email) VALUES ('unverified@example.invalid');
@@ -51,7 +60,8 @@ BEGIN
     INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'TEST_FOOTBALL', 'Équipe A') RETURNING id INTO v_team_a;
     INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'TEST_FOOTBALL', 'Équipe B') RETURNING id INTO v_team_b;
     INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'TEST_BASKET', 'Équipe basket') RETURNING id INTO v_team_basket;
-    INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'TEST_HANDBALL', 'Équipe du nouveau sport');
+    INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'HANDBALL', 'Équipe handball') RETURNING id INTO v_team_handball;
+    INSERT INTO teams (club_id, sport_code, name) VALUES (v_club_id, 'TEST_EXTRA', 'Équipe du nouveau sport');
 
     BEGIN
         INSERT INTO player_profiles (account_id, sport_code, preferred_position_code)
@@ -62,13 +72,15 @@ BEGIN
     INSERT INTO player_profiles (account_id, sport_code, preferred_position_code)
     VALUES (v_player_id, 'TEST_FOOTBALL', 'TEST_GOALKEEPER'),
            (v_player_id, 'TEST_BASKET', NULL),
-           (v_player_id, 'TEST_HANDBALL', 'TEST_PIVOT'),
+           (v_player_id, 'HANDBALL', 'PIVOT'),
+           (v_player_id, 'TEST_EXTRA', 'TEST_PIVOT'),
            (v_outsider_id, 'TEST_BASKET', NULL);
     INSERT INTO team_memberships (account_id, team_id, sport_code, role, started_at)
     VALUES (v_player_id, v_team_a, 'TEST_FOOTBALL', 'PLAYER', now() - interval '1 day')
     RETURNING id INTO v_old_registration;
     INSERT INTO team_memberships (account_id, team_id, sport_code, role)
     VALUES (v_player_id, v_team_basket, 'TEST_BASKET', 'PLAYER'),
+           (v_player_id, v_team_handball, 'HANDBALL', 'PLAYER'),
            (v_player_id, v_team_b, 'TEST_FOOTBALL', 'COACH');
     INSERT INTO team_memberships (account_id, team_id, sport_code, role)
     VALUES (v_manager_id, v_team_b, 'TEST_FOOTBALL', 'COACH') RETURNING id INTO v_coach_registration;
@@ -100,12 +112,37 @@ BEGIN
         RAISE EXCEPTION 'Un représentant en attente a pu publier';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
+    INSERT INTO verification_reviewers (account_id) VALUES (v_outsider_id);
+    v_verification_id := submit_club_verification(
+        v_club_id, 'TEST_FOOTBALL', v_manager_id, 'AFFILIATION', 'TEST', '001-F'
+    );
+    PERFORM review_club_verification(v_verification_id, v_outsider_id, 'APPROVED', 'Affiliation vérifiée');
     UPDATE club_memberships AS membership
     SET approved_at = now()
     WHERE membership.club_id = v_club_id AND membership.account_id = v_manager_id;
     INSERT INTO ads (club_id, team_id, sport_code, author_account_id, title, area_code, status)
     VALUES (v_club_id, v_team_b, 'TEST_FOOTBALL', v_manager_id, 'Annonce V2', 'TEST-ZONE', 'PUBLISHED')
     RETURNING id INTO v_ad_id;
+
+    INSERT INTO ads (club_id, team_id, sport_code, author_account_id, title, area_code, position_code)
+    VALUES (v_club_id, v_team_handball, 'HANDBALL', v_manager_id, 'Annonce handball V2', 'TEST-ZONE', 'PIVOT')
+    RETURNING id INTO v_handball_ad_id;
+    BEGIN
+        UPDATE ads SET status = 'PUBLISHED' WHERE id = v_handball_ad_id;
+        RAISE EXCEPTION 'La validation en football a permis de publier l’annonce du club en handball';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    v_verification_id := submit_club_verification(
+        v_club_id, 'HANDBALL', v_manager_id, 'AFFILIATION', 'TEST', '001-H'
+    );
+    PERFORM review_club_verification(v_verification_id, v_outsider_id, 'APPROVED', 'Affiliation handball vérifiée');
+    UPDATE ads SET status = 'PUBLISHED' WHERE id = v_handball_ad_id;
+    IF NOT EXISTS (
+        SELECT 1 FROM published_ads WHERE id = v_handball_ad_id AND sport_code = 'HANDBALL' AND position_code = 'PIVOT'
+    ) THEN
+        RAISE EXCEPTION 'L’annonce de handball est invisible après la validation du club pour ce sport';
+    END IF;
+
     INSERT INTO ads (publisher_kind, sport_code, author_account_id, title, area_code, status)
     VALUES ('PLAYER', 'TEST_BASKET', v_player_id, 'Annonce joueur V2', 'TEST-ZONE', 'PUBLISHED');
     BEGIN

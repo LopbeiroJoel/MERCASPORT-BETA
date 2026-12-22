@@ -12,14 +12,14 @@ const timeoutMs = 2500;
 const histogramMaxMs = 10000;
 const operations = {
   ads: {
-    sql: 'SELECT id, title, club_id, position_code, created_at FROM mercasport_v2.ads ' +
-      "WHERE sport_code = $1 AND area_code = $2 AND status = 'PUBLISHED' " +
+    sql: 'SELECT id, title, club_id, position_code, created_at FROM mercasport_v2.published_ads ' +
+      "WHERE sport_code = $1 AND area_code = $2 " +
       'ORDER BY created_at DESC, id DESC LIMIT 20',
     inputs: ['ads', 'sport_code', 'area_code'],
   },
   ads_position: {
-    sql: 'SELECT id, title, club_id, position_code, created_at FROM mercasport_v2.ads ' +
-      "WHERE sport_code = $1 AND area_code = $2 AND position_code = $3 AND status = 'PUBLISHED' " +
+    sql: 'SELECT id, title, club_id, position_code, created_at FROM mercasport_v2.published_ads ' +
+      "WHERE sport_code = $1 AND area_code = $2 AND position_code = $3 " +
       'ORDER BY created_at DESC, id DESC LIMIT 20',
     inputs: ['positions', 'sport_code', 'area_code', 'position_code'],
   },
@@ -166,11 +166,11 @@ async function loadFixtures(pool) {
   );
   if (markers.length !== 1) throw new Error('Synthetic database fixture marker missing');
   const { rows: ads } = await pool.query(
-    "SELECT DISTINCT sport_code, area_code FROM mercasport_v2.ads WHERE status = 'PUBLISHED'",
+    "SELECT DISTINCT sport_code, area_code FROM mercasport_v2.published_ads",
   );
   const { rows: positions } = await pool.query(
-    'SELECT DISTINCT sport_code, area_code, position_code FROM mercasport_v2.ads ' +
-      "WHERE status = 'PUBLISHED' AND position_code IS NOT NULL",
+    'SELECT DISTINCT sport_code, area_code, position_code FROM mercasport_v2.published_ads ' +
+      "WHERE position_code IS NOT NULL",
   );
   const { rows: participants } = await pool.query(
     'SELECT conversation_id, account_id FROM mercasport_v2.conversation_participants ' +

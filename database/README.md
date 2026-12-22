@@ -1,6 +1,6 @@
 # PostgreSQL : clubs, equipes, annonces et candidatures
 
-Le [prototype MercaSport 2.0](v2/README.md) est documenté séparément, avec son instance locale et son test de charge.
+Pour la [base MercaSport 2.0](v2/README.md), consulter le guide des vérifications joueur et club, des contrôles de doublons, des tests locaux et du projet Neon de développement. La suite de cette page décrit la base historique.
 
 Modele principal : **clubs -> teams -> ads -> applications**.
 Un club a plusieurs equipes ; chaque equipe joue dans une division et peut avoir plusieurs annonces.

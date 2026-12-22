@@ -13,8 +13,6 @@ DECLARE
     fixture_scale integer := current_setting('mercasport_v2.fixture_scale')::integer;
     club_count integer := 1000 * fixture_scale;
     account_count integer := 100000 * fixture_scale;
-    ad_count integer := 90000 * fixture_scale;
-    thread_count integer := 30000 * fixture_scale;
     sport_codes text[] := ARRAY['FOOTBALL', 'BASKET', 'VOLLEY'];
     position_codes text[] := ARRAY['GOALKEEPER', 'POINT_GUARD', 'LIBERO'];
     seeded_at timestamptz := now();
@@ -72,7 +70,31 @@ BEGIN
     SELECT i, sport_codes[(i - 1) % 3 + 1], (i - 1) / 3 + 1,
            'COACH', seeded_at - interval '90 days'
     FROM generate_series(1, club_count * 3) AS items(i);
+END
+$$;
 
+CREATE TABLE benchmark_fixture (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id),
+    name text NOT NULL CHECK (name = 'MERCASPORT_V2_SYNTHETIC'),
+    scale integer NOT NULL CHECK (scale BETWEEN 1 AND 10),
+    as_of timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO benchmark_fixture (name, scale)
+VALUES ('MERCASPORT_V2_SYNTHETIC', current_setting('mercasport_v2.fixture_scale')::integer);
+
+\ir fixture_verifications.sql
+
+DO $$
+DECLARE
+    fixture_scale integer := current_setting('mercasport_v2.fixture_scale')::integer;
+    club_count integer := 1000 * fixture_scale;
+    account_count integer := 100000 * fixture_scale;
+    ad_count integer := 90000 * fixture_scale;
+    thread_count integer := 30000 * fixture_scale;
+    sport_codes text[] := ARRAY['FOOTBALL', 'BASKET', 'VOLLEY'];
+    position_codes text[] := ARRAY['GOALKEEPER', 'POINT_GUARD', 'LIBERO'];
+    seeded_at timestamptz := now();
+BEGIN
     INSERT INTO ads (
         id, club_id, team_id, sport_code, author_account_id, title, body,
         area_code, status, position_code, created_at
@@ -125,16 +147,11 @@ BEGIN
 END
 $$;
 
-CREATE TABLE benchmark_fixture (
-    id boolean PRIMARY KEY DEFAULT true CHECK (id),
-    name text NOT NULL CHECK (name = 'MERCASPORT_V2_SYNTHETIC'),
-    scale integer NOT NULL CHECK (scale BETWEEN 1 AND 10),
-    as_of timestamptz NOT NULL DEFAULT now()
-);
-INSERT INTO benchmark_fixture (name, scale)
-VALUES ('MERCASPORT_V2_SYNTHETIC', current_setting('mercasport_v2.fixture_scale')::integer);
+\ir fixture_handball.sql
 
 COMMIT;
+ANALYZE mercasport_v2.club_verifications;
+ANALYZE mercasport_v2.club_memberships;
 ANALYZE mercasport_v2.ads;
 ANALYZE mercasport_v2.applications;
 ANALYZE mercasport_v2.conversation_participants;
