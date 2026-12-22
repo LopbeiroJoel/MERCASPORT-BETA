@@ -75,10 +75,13 @@ test('la migration conserve une fiche V2 existante sans lui attribuer un accès 
     FROM mercasport_v2.accounts a JOIN mercasport_v2.player_profiles p ON p.account_id=a.id
     WHERE a.email='avant@example.fr'`);
   assert.deepEqual(rows, [{ preferred_position_code: 'FORWARD', role: null, password_hash: null }]);
-  const { rows: migrated } = await db.query(`SELECT cv.secondary_position, cv.additional_positions
+  const { rows: migrated } = await db.query(`SELECT cv.secondary_position, cv.additional_positions,
+      cv.available_days, cv.motivations, cv.honours
     FROM sports_cv cv JOIN mercasport_v2.accounts a ON a.id = cv.account_id
     WHERE a.email = 'avant@example.fr'`);
-  assert.deepEqual(migrated, [{ secondary_position: 'AG', additional_positions: ['AG'] }]);
+  assert.deepEqual(migrated, [{
+    secondary_position: 'AG', additional_positions: ['AG'], available_days: [], motivations: [], honours: [],
+  }]);
   await request('POST', '/auth/register', { body: { email: 'avant@example.fr' }, status: 202 });
   assert.equal(mail.has('avant@example.fr'), false);
 });
@@ -96,7 +99,7 @@ const player = {
 test('un compte garde quatre CV distincts, y compris deux clubs la même saison', async () => {
   const alex = await account('alex@example.fr');
   assert.deepEqual(await alex.get(), { role: 'player', profile: null, sports: [] });
-  const { profile } = await alex.save(player);
+  const { profile } = await alex.save({ ...player, honours: [{ title: 'Champion régional' }] });
   assert.equal(profile.adult, true);
   assert.equal(profile.secondary_position, 'AG');
   assert.deepEqual(profile.additional_positions, ['AG']);
@@ -138,6 +141,8 @@ test('un compte garde quatre CV distincts, y compris deux clubs la même saison'
   assert.deepEqual(remaining.rows, []);
   const positions = await db.query('SELECT 1 FROM mercasport_v2.player_additional_positions WHERE account_id = $1', [alexAccount.id]);
   assert.deepEqual(positions.rows, []);
+  const honours = await db.query('SELECT 1 FROM mercasport_v2.player_honours WHERE account_id = $1', [alexAccount.id]);
+  assert.deepEqual(honours.rows, []);
   assert.equal((await beginner.get()).profile.position_code, 'GB');
 });
 
@@ -182,10 +187,68 @@ test('une nouvelle liste remplace les postes, un ancien formulaire préserve les
   assert.deepEqual(await member.get(), cleared);
 });
 
+const project = {
+  available_days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+  motivations: ['find_club', 'promotion', 'playing_time', 'return', 'competition', 'fun', 'trials', 'new_position'],
+  honours: [
+    { title: 'Vainqueur de la coupe', year: 2023, club: 'FC Centre' },
+    { title: 'Montée en R1', year: 2025, club: 'FC Nord' },
+  ],
+};
+
+test('le projet et le palmarès sont facultatifs par sport, même sans saison, et figurent dans l’export', async () => {
+  const member = await account('projet@example.fr');
+  const football = { ...player, seasons: [] };
+  const { profile: initial } = await member.save(football);
+  const { profile: complete } = await member.save({ ...football, ...project });
+  assert.deepEqual(complete, { ...initial, ...project });
+  const { profile: volley } = await member.save({
+    ...football, sport_code: 'volley', position_code: 'LI', secondary_position: null, foot: null,
+    division: null, available_days: ['wed'], motivations: ['fun'], honours: [{ title: '  Meilleur libéro  ' }],
+  });
+  assert.deepEqual(volley.available_days, ['wed']);
+  assert.deepEqual(volley.motivations, ['fun']);
+  assert.deepEqual(volley.honours, [{ title: 'Meilleur libéro', year: null, club: null }]);
+  assert.deepEqual((await member.get('?sport=football')).profile, complete);
+  const { data } = await request('GET', '/my/data', { cookie: member.cookie });
+  assert.deepEqual(data.sport_profiles.find(cv => cv.sport_code === 'football'), complete);
+  assert.deepEqual(data.sport_profiles.find(cv => cv.sport_code === 'volley'), volley);
+
+  // Une ancienne version du formulaire omet les trois champs. Seul un tableau vide les efface.
+  assert.deepEqual((await member.save(football)).profile, complete);
+  const changed = await member.save({ ...football, available_days: ['sat'], motivations: [] });
+  assert.deepEqual(changed.profile, { ...complete, available_days: ['sat'], motivations: [] });
+  await member.save({ ...football, available_days: [], honours: [] });
+  assert.deepEqual((await member.get('?sport=football')).profile, initial);
+  assert.deepEqual((await member.get('?sport=volley')).profile, volley);
+});
+
+test('les choix inconnus, les doublons et les distinctions invalides ne remplacent pas le CV', async () => {
+  const member = await account('validation-projet@example.fr');
+  const initial = await member.save({ ...player, ...project });
+  const award = project.honours[0];
+  for (const change of [
+    { available_days: 'mon' }, { available_days: ['mon', 'mon'] }, { available_days: ['lundi'] },
+    { available_days: [1] }, { available_days: null },
+    { motivations: 'trials' }, { motivations: ['fun', 'fun'] }, { motivations: ['other'] },
+    { motivations: [null] }, { motivations: null },
+    { honours: award }, { honours: null }, { honours: [null] }, { honours: [{ title: '   ' }] },
+    { honours: [{ title: 'x'.repeat(121) }] }, { honours: [{ title: 3 }] },
+    { honours: [{ ...award, club: 'x'.repeat(151) }] }, { honours: [{ ...award, club: [] }] },
+    { honours: [{ ...award, year: '2025' }] }, { honours: [{ ...award, year: 1899 }] },
+    { honours: [{ ...award, year: 2024.5 }] },
+    { honours: [{ ...award, year: new Date().getUTCFullYear() + 2 }] },
+    { honours: [award, { ...award, verified: true }] },
+  ]) {
+    await member.save({ ...player, ...change }, 400);
+  }
+  assert.deepEqual(await member.get(), initial);
+});
+
 test('les validations et une erreur SQL préservent le CV déjà enregistré', async () => {
   await request('GET', '/onboarding', { status: 401 });
   const member = await account('parcours@example.fr');
-  const initial = await member.save({ ...player, additional_positions: ['AG', 'AD', 'MOC'] });
+  const initial = await member.save({ ...player, ...project, additional_positions: ['AG', 'AD', 'MOC'] });
   await member.get('?sport=autre', 400);
   for (const change of [
     { adult: false }, { user_id: 1 }, { position_code: 'LI' }, { secondary_position: 'BU' },
@@ -201,7 +264,10 @@ test('les validations et une erreur SQL préservent le CV déjà enregistré', a
   }
   // Le doublon est détecté après l'écriture du profil et le remplacement des saisons.
   const duplicate = { ...player.seasons[0], club: '  fc   NORD ' };
-  await member.save({ ...player, city: 'Autre ville', additional_positions: ['GB'], seasons: [player.seasons[0], duplicate] }, 400);
+  await member.save({
+    ...player, city: 'Autre ville', additional_positions: ['GB'], seasons: [player.seasons[0], duplicate],
+    available_days: [], motivations: [], honours: [],
+  }, 400);
   assert.deepEqual(await member.get(), initial);
 });
 
@@ -241,10 +307,11 @@ test('le club, son équipe et le mandat en attente sont créés ensemble, sans e
 
 test('la candidature montre au club les libellés complets dans l’ordre du CV de son sport', async () => {
   const member = await account('candidature@example.fr');
-  await member.save({ ...player, additional_positions: ['AG', 'DC', 'MOC'] });
+  await member.save({ ...player, ...project, additional_positions: ['AG', 'DC', 'MOC'] });
   await member.save({
     ...player, sport_code: 'handball', position_code: 'DC', additional_positions: ['PV', 'ARG'],
-    foot: null, division: null, seasons: [],
+    foot: null, division: null, seasons: [], available_days: ['fri'], motivations: ['return'],
+    honours: [{ title: 'Coupe de handball' }],
   });
   const manager = await account('lecture@example.fr', 'club');
   await manager.save({
@@ -271,4 +338,7 @@ test('la candidature montre au club les libellés complets dans l’ordre du CV 
   assert.equal(person.position, 'Buteur');
   assert.equal(person.cv.secondary_position, 'Ailier gauche');
   assert.deepEqual(person.cv.additional_positions, ['Ailier gauche', 'Défenseur central', 'Milieu offensif']);
+  assert.deepEqual(person.cv.available_days, project.available_days);
+  assert.deepEqual(person.cv.motivations, project.motivations);
+  assert.deepEqual(person.cv.honours, project.honours);
 });

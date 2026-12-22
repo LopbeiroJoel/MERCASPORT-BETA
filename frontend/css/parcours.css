@@ -9,11 +9,26 @@
 }
 .profile-layout .field { min-width: 0; }
 .profile-layout .actions { margin-top: 2rem; }
-#other-positions summary { min-height: 2.75rem; padding-block: 0.6rem; }
-#other-positions[open] summary { margin-bottom: 0.25rem; }
-#additional_positions { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 1rem; }
-#additional_positions label { align-items: center; min-height: 2.75rem; margin: 0; }
-#additional_positions input { margin-top: 0; }
+.cv-options summary { min-height: 2.75rem; padding-block: 0.6rem; }
+.cv-options[open] summary { margin-bottom: 0.25rem; }
+.cv-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 1rem; }
+.cv-choices label { align-items: center; min-height: 2.75rem; margin: 0; }
+.cv-choices input { margin-top: 0; }
+#motivations label { line-height: 1.35; padding-block: 0.4rem; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week label {
+  position: relative; display: grid; place-items: center; min-height: 2.9rem;
+  margin: 0; border: 1px solid #7f958a; cursor: pointer;
+}
+.week label + label { border-left: none; }
+.week label:first-child { border-radius: var(--rayon) 0 0 var(--rayon); }
+.week label:last-child { border-radius: 0 var(--rayon) var(--rayon) 0; }
+.week label:hover { background: var(--fond-doux); }
+.week label:has(:checked) { background: var(--gazon); color: var(--fond); }
+.week label:has(:checked)::after {
+  content: ""; position: absolute; bottom: 0.38rem; width: 1.2rem; border-bottom: 2px solid currentColor;
+}
+.week label:has(:focus-visible) { z-index: 1; outline: 3px solid var(--encre); outline-offset: 2px; }
 #preview { min-width: 0; overflow-wrap: anywhere; scroll-margin-top: 1.5rem; }
 .preview-head {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -54,8 +69,10 @@
 #summary .facts:empty { display: none; }
 #summary .facts:first-child { margin-top: 1rem; }
 #summary .prose { font-size: 1rem; }
-#seasons fieldset { border-top: 1px solid var(--ligne); padding-top: 1rem; }
-#seasons .section-head { margin: 0 0 0.5rem; }
+#seasons fieldset, #honours fieldset { border-top: 1px solid var(--ligne); padding-top: 1rem; }
+#honours .honour-error { display: none; color: var(--rouge); }
+#honours [aria-invalid="true"] + .honour-error { display: block; }
+#seasons .section-head, #honours .section-head { margin: 0 0 0.5rem; }
 #seasons .field-row { align-items: end; }
 #seasons .statistics { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
 #done .actions { gap: 1.25rem; }

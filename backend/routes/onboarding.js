@@ -10,7 +10,7 @@ async function playerCV(db, userId, sportCode) {
   const { rows } = await db.query(`
     SELECT p.first_name, p.last_name, p.city, cv.adult, cv.sport_code, cv.position_code,
            cv.secondary_position, cv.additional_positions, cv.foot, cv.hand, cv.height_cm, cv.bio, cv.division,
-           cv.availability, cv.radius_km, cv.seasons
+           cv.availability, cv.radius_km, cv.seasons, cv.available_days, cv.motivations, cv.honours
     FROM public.players p
     JOIN public.sports_cv cv ON cv.account_id = p.user_id
     WHERE p.user_id = $1 AND cv.sport_code = COALESCE($2::text, p.sport_code)
@@ -61,6 +61,18 @@ async function savePositions(db, userId, sport, player) {
   }
 }
 
+async function saveHonours(db, userId, sport, honours) {
+  if (honours === null) return;
+  await db.query('DELETE FROM mercasport_v2.player_honours WHERE account_id = $1 AND sport_code = $2', [userId, sport]);
+  if (honours.length) {
+    await db.query(`
+      INSERT INTO mercasport_v2.player_honours (account_id, sport_code, sequence, title, year, club)
+      SELECT $1, $2, h.sequence, h.title, h.year, h.club
+      FROM jsonb_to_recordset($3::jsonb) AS h(sequence integer, title text, year smallint, club text)
+    `, [userId, sport, JSON.stringify(honours)]);
+  }
+}
+
 async function savePlayer(db, userId, player) {
   // La fiche utilisée par le site correspond au dernier sport modifié.
   // L'upsert sérialise aussi deux sauvegardes concurrentes du même joueur.
@@ -76,17 +88,23 @@ async function savePlayer(db, userId, player) {
   await db.query(`
     INSERT INTO mercasport_v2.player_profiles AS cv
       (account_id, sport_code, preferred_position_code, foot, hand,
-       height_cm, bio, target_division, availability, radius_km, adult_confirmed_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
+       height_cm, bio, target_division, availability, radius_km, adult_confirmed_at,
+       available_days, motivations)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),
+            COALESCE($11::text[], '{}'), COALESCE($12::text[], '{}'))
     ON CONFLICT (account_id, sport_code) DO UPDATE SET
       adult_confirmed_at = COALESCE(cv.adult_confirmed_at, EXCLUDED.adult_confirmed_at),
       preferred_position_code = EXCLUDED.preferred_position_code,
       foot = EXCLUDED.foot, hand = EXCLUDED.hand, height_cm = EXCLUDED.height_cm, bio = EXCLUDED.bio,
       target_division = EXCLUDED.target_division, availability = EXCLUDED.availability,
-      radius_km = EXCLUDED.radius_km
+      radius_km = EXCLUDED.radius_km,
+      available_days = COALESCE($11::text[], cv.available_days),
+      motivations = COALESCE($12::text[], cv.motivations)
   `, [userId, sport, player.primaryCode, player.foot, player.hand,
-    player.height, player.bio, player.division, player.availability, player.radius]);
+    player.height, player.bio, player.division, player.availability, player.radius,
+    player.availableDays, player.motivations]);
   await savePositions(db, userId, sport, player);
+  await saveHonours(db, userId, sport, player.honours);
   await db.query('DELETE FROM mercasport_v2.player_seasons WHERE account_id = $1 AND sport_code = $2', [userId, sport]);
   if (player.seasons.length) {
     await db.query(`

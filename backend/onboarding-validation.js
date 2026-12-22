@@ -3,6 +3,8 @@ const { HttpError, text, choice, website } = require('./validate');
 // Les codes de fédération sont choisis côté serveur. Un numéro reste du texte :
 // les éventuels zéros initiaux identifient le club ou le titulaire de la licence.
 const federations = { football: 'FFF', basket: 'FFBB', volley: 'FFVOLLEY', handball: 'FFHANDBALL' };
+const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const motivations = ['find_club', 'promotion', 'playing_time', 'return', 'competition', 'fun', 'trials', 'new_position'];
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -12,10 +14,10 @@ function empty(value) {
   return value === undefined || value === null || value === '';
 }
 
-function checkFields(value, allowed) {
+function checkFields(value, allowed, message = 'Vérifie les informations du profil.', field) {
   if (!isRecord(value) || Object.keys(value).some(key => !allowed.includes(key)) ||
       Object.values(value).some(v => typeof v === 'string' && v.includes('\u0000'))) {
-    throw new HttpError(400, 'Vérifie les informations du profil.');
+    throw new HttpError(400, message, field);
   }
 }
 
@@ -91,10 +93,44 @@ function additionalPositions(body, primary, codes) {
   return list;
 }
 
+// Une liste absente doit laisser les réponses d'un ancien formulaire intactes.
+// Une liste vide est une demande explicite d'effacement.
+function selectedCodes(body, field, allowed, message) {
+  const list = body[field];
+  if (list === undefined) return null;
+  if (!Array.isArray(list) || list.some(code => !allowed.includes(code)) || new Set(list).size !== list.length) {
+    throw new HttpError(400, message, field);
+  }
+  return list;
+}
+
+function honours(input) {
+  if (input === undefined) return null;
+  const message = 'Vérifie les informations de ton palmarès.';
+  if (!Array.isArray(input)) throw new HttpError(400, message, 'honours');
+  const maxYear = new Date().getUTCFullYear() + 1;
+  return input.map((item, index) => {
+    checkFields(item, ['title', 'year', 'club'], message, 'honours');
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    if (!title || title.length > 120) {
+      throw new HttpError(400, 'Indique un titre de 1 à 120 caractères.', 'honours');
+    }
+    const year = item.year ?? null;
+    if (year !== null && (!Number.isInteger(year) || year < 1900 || year > maxYear)) {
+      throw new HttpError(400, 'Vérifie l’année de cette distinction.', 'honours');
+    }
+    const club = item.club ?? '';
+    if (typeof club !== 'string' || club.trim().length > 150) {
+      throw new HttpError(400, 'Indique un nom de club de 150 caractères maximum.', 'honours');
+    }
+    return { sequence: index + 1, title, year, club: club.trim() || null };
+  });
+}
+
 function player(body, sport, divisions, positions) {
   checkFields(body, ['first_name', 'last_name', 'city', 'adult', 'sport_code', 'position_code',
     'additional_positions', 'secondary_position', 'foot', 'hand', 'height_cm', 'bio', 'division',
-    'availability', 'radius_km', 'seasons']);
+    'availability', 'radius_km', 'seasons', 'available_days', 'motivations', 'honours']);
   if (body.adult !== true) {
     throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
   }
@@ -115,6 +151,9 @@ function player(body, sport, divisions, positions) {
     bio: text(body, 'bio', 'Présentation', { max: 1000, optional: true }),
     division: choice(body, 'division', 'Division', divisions, { optional: true }),
     availability: choice(body, 'availability', 'Disponibilité', ['now', 'next_season', 'discuss']),
+    availableDays: selectedCodes(body, 'available_days', days, 'Vérifie tes jours de disponibilité et retire les doublons.'),
+    motivations: selectedCodes(body, 'motivations', motivations, 'Vérifie tes motivations et retire les doublons.'),
+    honours: honours(body.honours),
     radius: integer(body.radius_km, 0, 1000, 'Indique une distance entre 0 et 1 000 km.', 'radius_km'),
     seasons: seasons(body.seasons, divisions, statKeys(sport, primary)),
   };

@@ -55,9 +55,9 @@
               <select id="position_code" name="position_code" required aria-describedby="position-hint"><option value="">Choisir</option></select>
               <small id="position-hint">Ce poste détermine les statistiques de tes saisons.</small>
             </div>
-            <details id="other-positions" class="field">
+            <details id="other-positions" class="field cv-options">
               <summary id="positions-label">Autres postes (facultatif)</summary>
-              <fieldset class="plain check" id="additional_positions" aria-labelledby="positions-label"></fieldset>
+              <fieldset class="plain check cv-choices" id="additional_positions" aria-labelledby="positions-label"></fieldset>
             </details>
             <a class="pitch-link" href="#preview">Voir mes postes sur le terrain</a>
             <div class="field-row">
@@ -93,15 +93,27 @@
               <label for="radius_km">Distance maximale en km (facultatif)</label>
               <input id="radius_km" name="radius_km" type="number" min="0" max="1000" inputmode="numeric">
             </div>
+            <fieldset class="field">
+              <legend>Mes jours disponibles (facultatif)</legend>
+              <div id="available_days" class="week"></div>
+            </fieldset>
+            <details class="field cv-options" id="project-choices">
+              <summary id="motivations-label">Mes motivations (facultatif)</summary>
+              <fieldset class="plain check cv-choices" id="motivations" aria-labelledby="motivations-label"></fieldset>
+            </details>
             <div class="field">
               <label for="bio">Présentation (facultatif)</label>
               <textarea id="bio" name="bio" rows="3" maxlength="1000" aria-describedby="bio-hint"></textarea>
-              <small id="bio-hint">Tes points forts, tes objectifs et tes créneaux d’entraînement.</small>
+              <small id="bio-hint">Tu peux préciser tes points forts et tes horaires d’entraînement.</small>
             </div>
             <h2 class="form-title">Mes saisons</h2>
             <p class="form-note">Ajoute une ligne par club et par saison. Si tu débutes, tu peux enregistrer ton CV sans saison.</p>
             <div id="seasons"></div>
             <button type="button" class="button quiet" id="add-season">Ajouter une saison</button>
+            <h2 class="form-title">Mon palmarès (facultatif)</h2>
+            <p class="form-note">Ajoute un titre, une montée de division ou une distinction individuelle.</p>
+            <div id="honours"></div>
+            <button type="button" class="button quiet" id="add-honour">Ajouter une distinction</button>
           </fieldset>
 
           <fieldset id="club-fields" class="plain" hidden disabled>

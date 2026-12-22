@@ -41,7 +41,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `008_player_positions.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `009_player_cv_details.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
@@ -92,6 +92,8 @@ dans `public`. Il ne recopie pas les annonces de test du schéma V2.
    Ce poste détermine les statistiques proposées. Il peut aussi cocher tous les autres postes du sport.
    Le CV, l’export et les candidatures conservent les postes supplémentaires dans l’ordre choisi.
    Son identité est commune à ses CV. Sa présentation, ses disponibilités et ses saisons sont propres à chaque sport.
+   Il peut préciser les jours de la semaine où il est disponible, sélectionner plusieurs motivations et ajouter
+   des distinctions à son palmarès, même sans saison. Pour chaque distinction, l’année et le club sont facultatifs.
    Il peut ajouter jusqu'à quinze passages en club par sport. Une statistique inconnue reste distincte d'un zéro.
 4. Le club qui reçoit une candidature consulte le CV à jour du sport de l'offre. Aucun fichier PDF n'est nécessaire.
 
@@ -229,9 +231,13 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007 puis 008, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007, 008 puis 009, en une transaction.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
+   Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
+   La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
+   Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
+   du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
    Les comptes préexistants sans identifiants de connexion ne reçoivent aucun mot de passe automatique.
 3. `npm start`.
 

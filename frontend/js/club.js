@@ -1,7 +1,7 @@
 // Espace club : ses annonces et les candidatures reçues.
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
-import { stats } from "./cv.js";
+import { stats, availableDays, appendProject } from "./cv.js";
 import { t, tPosition } from "./i18n.js";
 import { el, bib, plural, since, STATUS, positionForReaders, showFailure } from "./ui.js";
 
@@ -33,8 +33,10 @@ function sportCV({ cv, sport_code }) {
     [t("Taille (cm)"), cv.height_cm],
     [t("Niveau recherché"), cv.division],
     [t("Disponibilité"), availability[cv.availability]],
+    [t("Jours disponibles"), availableDays(cv)],
     [t("Rayon de recherche (km)"), cv.radius_km],
   ]);
+  appendProject(details, cv, "h4");
   for (const season of cv.seasons) {
     const period = season.year + "–" + (season.year + 1);
     details.append(el("h4", {}, [period, season.club, season.division].filter(Boolean).join(", ")));

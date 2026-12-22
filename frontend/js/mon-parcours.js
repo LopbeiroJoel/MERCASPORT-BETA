@@ -1,13 +1,14 @@
 import { api } from "./api.js";
 import { account, requireAccount, refreshAccount, sports, sportsError, loadSports } from "./layout.js";
 import { COURTS, courtDrawing, placeStyle } from "./courts.js";
-import { stats } from "./cv.js";
+import { stats, days, motivations, availableDays, appendProject } from "./cv.js";
 import { t } from "./i18n.js";
 import { el, bib, nextPage, onSubmit, showFailure } from "./ui.js";
 
 const byId = id => document.getElementById(id);
 const form = byId("form");
 const seasons = byId("seasons");
+const honours = byId("honours");
 const status = byId("status");
 const params = new URLSearchParams(location.search);
 const player = account?.role === "player";
@@ -16,6 +17,7 @@ const currentSeason = new Date().getMonth() < 6 ? year - 1 : year;
 const limit = 15;
 let sport;
 let seasonCount = 0;
+let honourCount = 0;
 const selectedPositions = new Set();
 
 function metrics() {
@@ -60,7 +62,7 @@ function addOptions(select, options, codes = false) {
 }
 
 // Un identifiant propre à chaque ligne garde les labels reliés à leur champ après une suppression.
-function seasonField(row, key, label, input, value) {
+function rowField(row, key, label, input, value) {
   input.id = input.name = row.id + "-" + key;
   input.dataset.key = key;
   input.value = value ?? "";
@@ -86,9 +88,9 @@ function addSeason(data = {}) {
   row.append(
     el("div", { class: "section-head" }, heading, remove),
     el("div", { class: "field-row" },
-      seasonField(row, "year", t("Année de début"), start, data.year ?? currentSeason - seasons.childElementCount),
-      seasonField(row, "division", t("Niveau joué"), division, data.division)),
-    seasonField(row, "club", t("Nom du club"), el("input", { maxlength: 150, required: true }), data.club),
+      rowField(row, "year", t("Année de début"), start, data.year ?? currentSeason - seasons.childElementCount),
+      rowField(row, "division", t("Niveau joué"), division, data.division)),
+    rowField(row, "club", t("Nom du club"), el("input", { maxlength: 150, required: true }), data.club),
     el("p", { class: "form-note" }, t("Laisse vides les statistiques que tu ne connais pas.")),
     el("div", { class: "field-row statistics" }));
   seasons.append(row);
@@ -111,7 +113,7 @@ function updateStatistics(row, values = {}) {
   for (const key of keys) {
     const existing = part.querySelector('[data-key="' + key + '"]');
     if (existing) part.append(existing.closest(".field"));
-    else part.append(seasonField(row, key, stats[key],
+    else part.append(rowField(row, key, stats[key],
       el("input", { type: "number", min: 0, max: 99999, inputmode: "numeric" }), values[key]));
   }
 }
@@ -129,6 +131,62 @@ function readSeasons() {
   });
 }
 
+function addHonour(data = {}) {
+  const row = el("fieldset", { id: "honour-" + ++honourCount });
+  const heading = el("h3", { id: row.id + "-heading" });
+  row.setAttribute("aria-labelledby", heading.id);
+  const title = el("input", { maxlength: 120 });
+  const date = el("input", { type: "number", min: 1900, max: year + 1, inputmode: "numeric" });
+  const club = el("input", { maxlength: 150 });
+  const error = el("small", { id: row.id + "-error", class: "honour-error" });
+  title.setAttribute("aria-describedby", error.id);
+  // Une ligne laissée vide ne bloque jamais l’inscription.
+  row.addEventListener("input", () => {
+    const partial = !title.value.trim() && (date.value || club.value.trim());
+    error.textContent = partial ? t("Ajoute le titre de la distinction ou efface l’année et le club.") : "";
+    title.setCustomValidity(error.textContent);
+    if (!partial) title.removeAttribute("aria-invalid");
+  });
+  const add = byId("add-honour");
+  const remove = el("button", {
+    type: "button", class: "link-button",
+    onclick: () => {
+      const next = row.nextElementSibling?.querySelector("input") ?? add;
+      row.remove();
+      next.focus();
+      updateSummary();
+    },
+  }, t("Retirer cette distinction"));
+  row.append(
+    el("div", { class: "section-head" }, heading, remove),
+    rowField(row, "title", t("Titre ou distinction"), title, data.title),
+    el("div", { class: "field-row" },
+      rowField(row, "year", t("Année (facultatif)"), date, data.year),
+      rowField(row, "club", t("Club (facultatif)"), club, data.club)));
+  title.after(error);
+  honours.append(row);
+  if (!data.title) {
+    updateSummary();
+    title.focus();
+  }
+}
+
+function readHonours() {
+  const entries = [];
+  for (const [index, row] of [...honours.children].entries()) {
+    row.querySelector("h3").textContent = t("Distinction {n}", { n: index + 1 });
+    const [title, date, club] = row.querySelectorAll("input");
+    if (title.value.trim()) entries.push({
+      title: title.value.trim(), year: date.value ? date.valueAsNumber : null, club: club.value.trim() || null,
+    });
+  }
+  return entries;
+}
+
+function selectedCodes(id) {
+  return [...byId(id).querySelectorAll("input:checked")].map(input => input.value);
+}
+
 function playerData() {
   const data = {
     first_name: byId("first_name").value.trim(), last_name: byId("last_name").value.trim(),
@@ -136,6 +194,8 @@ function playerData() {
     sport_code: sport.code, position_code: byId("position_code").value,
     additional_positions: [...selectedPositions],
     division: byId("goal").value, availability: byId("availability").value,
+    available_days: selectedCodes("available_days"), motivations: selectedCodes("motivations"),
+    honours: readHonours(),
     bio: byId("bio").value.trim(), seasons: readSeasons(),
   };
   const side = sport.code === "football" ? "foot" : "hand";
@@ -181,7 +241,7 @@ function updateSummary() {
     byId("preview-title").textContent = byId("name").value.trim() || t("Aperçu du club");
     summary.replaceChildren(
       team || division ? el("div", { class: "preview-role" },
-        el("strong", {}, team || t("Nom de l’équipe")), el("span", {}, division)) : null,
+        el("strong", {}, team || t("Nom de l’équipe")), el("span", {}, division)) : "",
       facts([[t("Ville"), byId("club_city").value]]),
       el("p", { class: "form-note" }, t("MercaSport vérifie le club et ton rôle avant de publier les annonces.")));
     return;
@@ -191,6 +251,8 @@ function updateSummary() {
   const extras = data.additional_positions;
   byId("positions-label").textContent = extras.length
     ? t("Autres postes ({n})", { n: extras.length }) : t("Autres postes (facultatif)");
+  byId("motivations-label").textContent = data.motivations.length
+    ? t("Mes motivations ({n})", { n: data.motivations.length }) : t("Mes motivations (facultatif)");
   // Ne pas reconstruire le terrain à chaque lettre saisie dans le formulaire.
   const positions = [data.position_code, ...extras].filter(Boolean);
   for (const shirt of pitch.querySelectorAll(".bib")) {
@@ -213,15 +275,17 @@ function updateSummary() {
   summary.replaceChildren(
     data.position_code ? el("div", { class: "preview-role" },
       bib(data.position_code, sport.code), el("strong", {}, position(data.position_code)),
-      el("span", {}, t("Poste principal"))) : null,
+      el("span", {}, t("Poste principal"))) : "",
     facts([
       [t("Autres postes"), extras.map(position).join(", ")],
       [t("Ville"), data.city],
       [foot ? t("Pied fort") : t("Main dominante"), side.value && side.selectedOptions[0].text],
       [t("Taille (cm)"), data.height_cm], [t("Niveau recherché"), data.division],
       [t("Disponibilité"), byId("availability").selectedOptions[0]?.text],
+      [t("Jours disponibles"), availableDays(data)],
       [t("Rayon de recherche (km)"), data.radius_km],
     ]));
+  appendProject(summary, data, "h3");
   if (data.bio) summary.append(el("p", { class: "prose" }, data.bio));
   data.seasons.forEach((entry, index) => {
     const period = Number.isInteger(entry.year) ? entry.year + "–" + (entry.year + 1) : t("Saison");
@@ -243,6 +307,17 @@ function fillPlayer(profile) {
     byId("additional_positions").append(el("label", {}, input, label));
   }
   addOptions(byId("goal"), sport.divisions, true);
+  for (const [code, label] of Object.entries(days)) {
+    const input = el("input", { type: "checkbox", name: "available_day", value: code,
+      class: "visually-hidden", "aria-label": label, checked: profile?.available_days?.includes(code) });
+    byId("available_days").append(el("label", { title: label }, input, label.slice(0, 3)));
+  }
+  for (const [code, label] of Object.entries(motivations)) {
+    const input = el("input", { type: "checkbox", name: "motivation", value: code,
+      checked: profile?.motivations?.includes(code) });
+    byId("motivations").append(el("label", {}, input, label));
+  }
+  byId("project-choices").open = Boolean(profile?.motivations?.length);
   const unused = byId(sport.code === "football" ? "hand" : "foot");
   unused.disabled = unused.closest(".field").hidden = true;
   for (const name of ["first_name", "last_name", "city"]) byId(name).value = account.profile?.[name] ?? "";
@@ -253,6 +328,7 @@ function fillPlayer(profile) {
     byId("availability").value = profile.availability || "discuss";
     byId("adult").checked = profile.adult === true;
     for (const season of profile.seasons) addSeason(season);
+    for (const entry of profile.honours ?? []) addHonour(entry);
   }
   updatePositions();
   byId("position_code").addEventListener("input", updatePositions);
@@ -268,6 +344,7 @@ function fillPlayer(profile) {
     document.querySelector(".back-to-form").href = "#form";
   });
   byId("add-season").addEventListener("click", () => addSeason());
+  byId("add-honour").addEventListener("click", () => addHonour());
 }
 
 function finish(saved) {

@@ -71,6 +71,7 @@ module.exports = (pool, sendLink) => {
                'secondary_position', cv.additional_position_labels[1],
                'additional_positions', cv.additional_position_labels, 'hand', cv.hand, 'height_cm', cv.height_cm,
                'division', cv.division, 'availability', cv.availability,
+               'available_days', cv.available_days, 'motivations', cv.motivations, 'honours', cv.honours,
                'radius_km', cv.radius_km, 'seasons', cv.seasons) END AS cv
       FROM visible_applications AS applications
       JOIN ads            ON ads.id = applications.ad_id
