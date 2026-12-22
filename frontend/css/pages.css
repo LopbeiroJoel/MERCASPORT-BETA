@@ -185,3 +185,13 @@ details[open] > summary { margin-bottom: 1rem; }
 .search-line { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 1.25rem; }
 .search-line .field { flex: 1; min-width: 14rem; max-width: 26rem; margin: 0; }
 @media (max-width: 56rem) { .admin-item { grid-template-columns: 1fr; padding-inline: 0; } }
+
+/* ----- Pages légales : une version par langue, on n'affiche que celle du site ----- */
+html[lang="fr"] .legal > [lang="en"], html[lang="en"] .legal > [lang="fr"] { display: none; }
+.wrap.legal { max-width: 46rem; }
+.legal .lead { font-size: 1.15rem; }
+.legal .updated { color: var(--encre-douce); }
+.legal h2 { margin: 2.25rem 0 0.75rem; font-size: 1.4rem; }
+.legal ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 1rem; }
+.legal li { margin-bottom: 0.5rem; }
+.legal mark { background: #ffe2c9; color: var(--encre); padding: 0 0.2em; }

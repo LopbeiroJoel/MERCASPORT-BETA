@@ -5,6 +5,7 @@ const {
   createToken, linkToken, LINK_EXPIRED,
 } = require('../auth');
 const { HttpError, text, choice, email, password, website, sportFields } = require('../validate');
+const { exportData, deleteAccount } = require('../privacy');
 
 // Limite les essais de mot de passe : 10 échecs en 15 minutes, puis pause.
 // La liste vit dans la mémoire du serveur : elle repart de zéro s'il redémarre.
@@ -55,6 +56,11 @@ module.exports = (pool, sendLink) => {
     const names = role === 'club'
       ? clubIdentity(req.body)
       : [text(req.body, 'first_name', 'Prénom', { max: 100 }), text(req.body, 'last_name', 'Nom', { max: 100 })];
+    // Au lancement, toutes les divisions sont seniors : les comptes joueurs sont réservés aux 18 ans et plus.
+    // La page envoie true quand la case est cochée. On ne demande pas la date de naissance.
+    if (role === 'player' && req.body.adult !== true) {
+      throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
+    }
 
     // WITH crée le compte, puis sa fiche, dans une seule requête :
     // soit les deux sont créés, soit aucun. Un club commence « en attente » (voir schema.sql).
@@ -74,7 +80,7 @@ module.exports = (pool, sendLink) => {
       if (error.code === '23505') throw new HttpError(409, 'Un compte existe déjà avec cet e-mail. Connecte-toi.', 'email');
       throw error;
     }
-    await openSession(pool, res, userId);
+    await openSession(pool, res, userId, langOf(req));
     await sendLink('verify', mail, await createToken(pool, userId, 'verify', mail), langOf(req));
     res.status(201).json({ role });
   });
@@ -104,7 +110,7 @@ module.exports = (pool, sendLink) => {
     failures.delete(key);
     // Dit seulement à qui connaît le mot de passe : les autres n'apprennent rien sur ce compte.
     if (rows[0].is_blocked) throw new HttpError(403, 'Ce compte a été bloqué par l’équipe de MercaSport.');
-    await openSession(pool, res, rows[0].id);
+    await openSession(pool, res, rows[0].id, langOf(req));
     res.json({ role: rows[0].role });
   });
 
@@ -200,6 +206,24 @@ module.exports = (pool, sendLink) => {
     if (taken.rows[0]) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email');
     await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail), langOf(req));
     res.json({ message: `Un lien vient d’être envoyé à ${mail}. Ton adresse changera quand tu l’auras ouvert.` });
+  });
+
+  // ----- Mes données -----
+
+  // Télécharger ses données : un fichier JSON, seulement avec celles de la personne connectée.
+  router.get('/my/data', requireLogin, async (req, res) => {
+    res.attachment(`mercasport-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`); // « à enregistrer », pas à afficher
+    res.send(JSON.stringify(await exportData(pool, req.user), null, 2));
+  });
+
+  // Supprimer son compte : le mot de passe est demandé, puis tout est effacé de la base (voir backend/privacy.js).
+  router.delete('/account', requireLogin, async (req, res) => {
+    await confirmPassword(req.user.id, req.body?.password, 'password');
+    if (!await deleteAccount(pool, req.user.id)) {
+      throw new HttpError(409, 'Tu es le dernier administrateur : crée un autre compte admin avant de supprimer le tien.');
+    }
+    await closeSession(pool, req, res);   // efface le cookie
+    res.json({ ok: true });
   });
 
   // PATCH = modifier une donnée qui existe déjà.

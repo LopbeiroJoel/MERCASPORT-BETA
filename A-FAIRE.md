@@ -54,7 +54,7 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 **Terminé quand** les tests prouvent qu'un club non validé n'apparaît nulle part, et qu'un joueur ou un club n'accède à aucune route admin.
 
-## Étape 4 : données personnelles
+## Étape 4 : données personnelles (faite)
 
 - Page `confidentialite.html` : quelles données, pourquoi, qui les voit, combien de temps, quels droits, à qui écrire, quels prestataires (hébergeur, base, e-mails). Dire clairement que le club voit le profil, l'e-mail et le téléphone du joueur qui postule.
 - Page `mentions-legales.html` : éditeur, contact, hébergeur, avec des `[À COMPLÉTER]`.
@@ -96,11 +96,11 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 ## Ce que Thomas et Joel décident ou font eux-mêmes
 
-- [ ] Nom et contact à afficher dans les mentions légales
+- [x] Nom et contact à afficher dans les mentions légales : Thomas Coelho et Joel Lopes Ribeiro, mercasport.contact@gmail.com, sans adresse ni téléphone
 - [ ] Adresse e-mail de contact et nom de domaine
 - [ ] Comptes Brevo, Vercel et base PostgreSQL, et saisie des clés
 - [ ] Qui est admin et comment vérifier un club (appel, e-mail officiel...)
-- [ ] Âge minimum : 18 ans proposé
+- [x] Âge minimum : 18 ans (confirmé)
 - [ ] Vérification des noms de divisions (`database/schema.sql`) avec quelqu'un du basket, du volley et du handball
 - [ ] Relecture des pages légales avant l'ouverture
 

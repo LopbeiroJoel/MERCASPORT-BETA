@@ -34,6 +34,10 @@
         <label for="last_name">Nom</label>
         <input id="last_name" name="last_name" type="text" autocomplete="family-name" maxlength="100" required>
       </div>
+      <div class="field check">
+        <label><input id="adult" name="adult" type="checkbox" value="true" aria-describedby="adult-hint" required> <span>J’ai 18 ans ou plus</span></label>
+        <small id="adult-hint">Pour le moment, toutes les équipes du site sont des équipes seniors.</small>
+      </div>
         </fieldset>
         <fieldset id="club-fields" class="plain" hidden disabled>
       <div class="field">
@@ -70,6 +74,7 @@
         <input id="password" name="password" aria-describedby="password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
         <small id="password-hint">10 caractères minimum.</small>
       </div>
+        <p class="form-note">Tes données servent seulement à faire fonctionner ton compte. <a href="confidentialite.html">Ce que nous en faisons</a></p>
         <button class="button" type="submit">Créer mon compte</button>
       </form>
       <p>Déjà inscrit ? <a id="other" href="connexion.html">Se connecter</a></p>

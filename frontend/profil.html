@@ -123,6 +123,22 @@
           <button class="button" type="submit">Changer de mot de passe</button>
           <p class="form-success" role="status" hidden>Mot de passe changé. Tes autres appareils ont été déconnectés.</p>
         </form>
+
+        <h2>Mes données</h2>
+        <p>Tout ce que MercaSport sait de toi, dans un fichier à enregistrer.</p>
+        <p><a class="button quiet" href="/my/data" download>Télécharger mes données</a></p>
+        <p><a href="confidentialite.html">Ce que nous faisons de tes données</a></p>
+
+        <h2>Supprimer mon compte</h2>
+        <form id="delete-form" novalidate>
+          <p>Ton compte et tes données sont effacés tout de suite : ta fiche, tes annonces, tes candidatures. On ne peut pas revenir en arrière.</p>
+          <p class="form-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="delete_password">Mot de passe actuel</label>
+        <input id="delete_password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+          <button class="button danger" type="submit">Supprimer mon compte</button>
+        </form>
       </section>
     </div>
   </main>

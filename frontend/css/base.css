@@ -103,6 +103,8 @@ a:hover { color: var(--encre); }
 .button:hover { background: var(--chasuble-clair); border-color: var(--chasuble-clair); color: var(--encre); }
 .button.quiet { background: transparent; border-color: var(--ligne); }
 .button.quiet:hover { border-color: var(--encre); }
+.button.danger { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+.button.danger:hover { background: #8f1921; border-color: #8f1921; color: #fff; }
 .button:disabled { opacity: 0.55; cursor: progress; }
 .link-button {
   border: 0; padding: 0.35rem 0; background: none; color: var(--gazon);
@@ -114,7 +116,7 @@ a:hover { color: var(--encre); }
 .field { margin-bottom: 1.15rem; }
 .field label, legend { display: block; margin-bottom: 0.3rem; font-weight: 620; }
 .field small { display: block; margin-top: 0.3rem; color: var(--encre-douce); font-size: 0.9rem; }
-input:not([type="radio"]), select, textarea {
+input:not([type="radio"], [type="checkbox"]), select, textarea {
   width: 100%;
   padding: 0.65rem 0.75rem;
   border: 1.5px solid #7f958a;
@@ -123,7 +125,11 @@ input:not([type="radio"]), select, textarea {
   color: inherit;
   font: inherit;
 }
-input:not([type="radio"]), select { height: 2.9rem; }
+input:not([type="radio"], [type="checkbox"]), select { height: 2.9rem; }
+/* Une case à cocher, avec son texte à droite. */
+.check label { display: flex; align-items: flex-start; gap: 0.6rem; font-weight: 620; cursor: pointer; }
+.check input { accent-color: var(--gazon); width: 1.2rem; height: 1.2rem; margin: 0.15rem 0 0; flex: none; }
+.form-note { color: var(--encre-douce); font-size: 0.95rem; }
 textarea { resize: vertical; }
 ::placeholder { color: #64796f; opacity: 1; }
 [aria-invalid="true"] { border-color: var(--rouge) !important; }
@@ -176,3 +182,6 @@ form + p { margin-top: 1.5rem; }
 #site-footer { background: var(--encre); color: #dbe7e0; }
 .footer-inner { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; padding-block: 1.75rem; }
 .footer-inner p { margin: 0; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+#site-footer a { color: inherit; }
+#site-footer a:hover { color: #fff; }

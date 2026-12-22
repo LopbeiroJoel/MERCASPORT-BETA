@@ -11,8 +11,12 @@ CREATE TABLE users (
   role          VARCHAR(10) NOT NULL CHECK (role IN ('player', 'club', 'admin')),
   email_verified_at TIMESTAMPTZ,                   -- vide tant que l'adresse n'est pas confirmée
   is_blocked    BOOLEAN NOT NULL DEFAULT false,    -- true = bloqué par un admin, ne peut plus se connecter
+  lang          VARCHAR(2) NOT NULL DEFAULT 'fr' CHECK (lang IN ('fr', 'en')),  -- langue des e-mails envoyés sans page ouverte
+  last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),  -- dernière connexion : un compte inactif 2 ans est supprimé
+  inactivity_warned_at TIMESTAMPTZ,                -- quand on a prévenu que le compte allait être supprimé
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Pas de date de naissance : un joueur coche « J'ai 18 ans ou plus » à l'inscription, et on ne garde rien d'autre.
 
 -- 2. Les sessions : une ligne par navigateur connecté.
 CREATE TABLE sessions (

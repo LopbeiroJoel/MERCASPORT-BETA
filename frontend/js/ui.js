@@ -99,6 +99,7 @@ export function linkSport(sports, { sport, position, division, foot }) {
 
 // Le message quand une règle du HTML n'est pas respectée.
 function explain(field) {
+  if (field.type === "checkbox" && field.validity.valueMissing) return t("coche la case.");
   if (field.validity.valueMissing) return t("champ à remplir.");
   if (field.validity.tooShort) return t("{n} caractères minimum.", { n: field.minLength });
   return t("vérifie ce que tu as écrit, par exemple nom@club.fr.");     // il reste le format de l'e-mail

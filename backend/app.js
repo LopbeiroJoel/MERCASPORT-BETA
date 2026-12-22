@@ -11,6 +11,10 @@ const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
 const adminRoutes = require('./routes/admin');
 
+// L'adresse de contact du site, écrite ici seulement : les pages la reçoivent par GET /site
+// (js/layout.js remplit les liens marqués data-contact). Elle changera avec le nom de domaine.
+const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
+
 // « demo » vaut true seulement avec « npm run demo » (base temporaire et données fictives).
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
 function createApp(pool, { demo = false, sendMail } = {}) {
@@ -28,7 +32,7 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
-  app.get('/site', (req, res) => res.json({ demo })); // le bas de page s'en sert
+  app.get('/site', (req, res) => res.json({ demo, contact: CONTACT_EMAIL })); // lu par js/layout.js
   app.use(accountRoutes(pool, sendLink));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));

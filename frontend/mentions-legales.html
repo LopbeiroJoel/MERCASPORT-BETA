@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mentions légales, MercaSport</title>
+  <meta name="description" content="Qui édite et héberge MercaSport.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <script src="js/lang.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <!-- Une version par langue : base.css n'affiche que celle de la langue du site.
+         Ces textes ne passent pas par en.js : on modifie les deux versions ensemble. -->
+    <div class="wrap section legal">
+      <article lang="fr">
+        <h1>Mentions légales</h1>
+
+        <h2>Éditeur du site</h2>
+        <p>MercaSport est édité par Thomas Coelho et Joel Lopes Ribeiro.</p>
+        <ul>
+          <li>Contact : <a data-contact></a></li>
+          <li>Directeur ou directrice de la publication : <mark>[À COMPLÉTER : nom et prénom]</mark></li>
+          <li>Numéro d’immatriculation : <mark>[À COMPLÉTER : numéro SIREN ou RNA, s’il y en a un]</mark></li>
+        </ul>
+
+        <h2>Hébergement</h2>
+        <ul>
+          <li>Site : Vercel, <mark>[À COMPLÉTER : raison sociale, adresse et téléphone de l’hébergeur]</mark></li>
+          <li>Base de données : <mark>[À COMPLÉTER : fournisseur, adresse et téléphone]</mark></li>
+        </ul>
+
+        <h2>Annonces</h2>
+        <p>Les annonces sont écrites par les clubs, sous leur responsabilité. Un club est vérifié par l’équipe avant que ses annonces soient visibles.
+          Pour signaler une annonce, utilise le bouton « Signaler cette annonce » sur sa page, ou écris à <a data-contact></a>.</p>
+
+        <h2>Données personnelles</h2>
+        <p>Tout est expliqué sur la page <a href="confidentialite.html">Confidentialité</a>.</p>
+
+        <h2>Crédits</h2>
+        <p>Police d’écriture : Archivo, par The Archivo Project Authors, sous licence SIL Open Font License 1.1.</p>
+      </article>
+
+      <article lang="en">
+        <h1>Legal notice</h1>
+
+        <h2>Publisher</h2>
+        <p>MercaSport is published by Thomas Coelho and Joel Lopes Ribeiro.</p>
+        <ul>
+          <li>Contact: <a data-contact></a></li>
+          <li>Publication director: <mark>[À COMPLÉTER: full name]</mark></li>
+          <li>Registration number: <mark>[À COMPLÉTER: SIREN or RNA number, if any]</mark></li>
+        </ul>
+
+        <h2>Hosting</h2>
+        <ul>
+          <li>Website: Vercel, <mark>[À COMPLÉTER: company name, address and phone number of the host]</mark></li>
+          <li>Database: <mark>[À COMPLÉTER: provider, address and phone number]</mark></li>
+        </ul>
+
+        <h2>Openings</h2>
+        <p>Openings are written by the clubs, who are responsible for them. The team verifies a club before its openings become visible.
+          To report an opening, use the “Report this opening” button on its page, or write to <a data-contact></a>.</p>
+
+        <h2>Personal data</h2>
+        <p>Everything is explained on the <a href="confidentialite.html">Privacy</a> page.</p>
+
+        <h2>Credits</h2>
+        <p>Font: Archivo, by The Archivo Project Authors, under the SIL Open Font License 1.1.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/layout.js"></script>
+</body>
+</html>

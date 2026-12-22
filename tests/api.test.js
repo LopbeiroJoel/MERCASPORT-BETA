@@ -6,6 +6,8 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
 const { createAdmin } = require('../scripts/create-admin');
+const { createMailer } = require('../backend/mail');
+const { cleanupInactive } = require('../backend/privacy');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 let db, server, base;
@@ -48,7 +50,7 @@ async function hoursLeft(email) {
 const expire = email => db.query(`UPDATE tokens SET expires_at = now() - INTERVAL '1 minute'
   WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
 
-const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
+const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar', adult: true };
 const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat',
   contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr' };
 const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
@@ -233,10 +235,10 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
 
 test('mode démo : le site le dit seulement en démo', async () => {
   // Le bas de page affiche « annonces fictives » seulement si /site répond demo: true.
-  assert.deepEqual((await call('GET', '/site')).body, { demo: false });
+  assert.equal((await call('GET', '/site')).body.demo, false);
   const demo = await new Promise(resolve => { const s = createApp(db, { demo: true }).listen(0, () => resolve(s)); });
   const response = await fetch(`http://localhost:${demo.address().port}/site`);
-  assert.deepEqual(await response.json(), { demo: true });
+  assert.equal((await response.json()).demo, true);
   demo.closeAllConnections(); demo.close();
 });
 
@@ -549,6 +551,200 @@ test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces e
 
   // Un admin ne peut pas être bloqué, même par lui-même.
   assert.equal((await block('admin@test.fr', true)).status, 404);
+});
+
+// ----- Étape 4 : données personnelles -----
+
+// Tout le contenu de la base, en un seul texte : pour vérifier qu'une donnée n'y est plus nulle part.
+async function wholeDatabase() {
+  const { rows } = await db.query(`SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
+  let dump = '';
+  for (const { table_name } of rows) dump += JSON.stringify((await db.query(`SELECT * FROM "${table_name}"`)).rows);
+  return dump;
+}
+const userIdOf = async email => (await db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0]?.id;
+
+test('inscription joueur : la case « 18 ans ou plus » est obligatoire, et vérifiée par le serveur', async () => {
+  const register = changes => call('POST', '/auth/register', { body: { ...player, email: 'mineur@test.fr', ...changes } });
+  for (const adult of [undefined, false, 'true', 'on', 1]) {
+    const refused = await register({ adult });
+    assert.equal(refused.status, 400, String(adult));
+    assert.equal(refused.body.field, 'adult');
+  }
+  assert.equal((await register({ adult: true })).status, 201);
+  // Un club n'a pas cette case : c'est la personne qui le représente qui s'inscrit.
+  const { adult, ...clubOnly } = { ...club, email: 'club-sans-case@test.fr' };
+  assert.equal((await call('POST', '/auth/register', { body: clubOnly })).status, 201);
+  // On ne garde aucune date de naissance.
+  const { rows } = await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'");
+  assert.deepEqual(rows.filter(row => /birth|naissance|^age$|_age$/.test(row.column_name)), []);
+});
+
+test('télécharger mes données : seulement celles de la personne connectée', async () => {
+  assert.equal((await call('GET', '/my/data')).status, 401);
+  await signUp('exporter', { email: 'export@test.fr', first_name: 'Exportine' });
+  await verify(lastToken('export@test.fr'));
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  await call('POST', `/ads/${adId}/applications`, { who: 'exporter', body: { message: 'Message de la personne qui exporte.' } });
+  await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message: 'Message de Léa, à ne pas montrer.' } });
+  await call('POST', `/ads/${adId}/reports`, { who: 'exporter', body: { reason: 'other', details: 'Détail du signalement exporté.' } });
+
+  const response = await fetch(base + '/my/data', { headers: { Cookie: people.exporter } });
+  assert.match(response.headers.get('content-disposition'), /^attachment; filename="?mercasport-mes-donnees-.*\.json/);
+  const data = await response.json();
+  assert.equal(data.account.email, 'export@test.fr');
+  assert.equal(data.profile.first_name, 'Exportine');
+  assert.deepEqual(data.applications.map(item => item.message), ['Message de la personne qui exporte.']);
+  assert.deepEqual(data.reports.map(item => item.details), ['Détail du signalement exporté.']);
+  const text = JSON.stringify(data);
+  for (const secret of ['password_hash', 'token_hash', 'lea@test.fr', 'club@test.fr', 'Message de Léa']) {
+    assert.ok(!text.includes(secret), secret);
+  }
+
+  // Un club reçoit sa fiche et ses annonces, mais pas les candidatures des joueurs : ce sont leurs données.
+  const clubData = await (await fetch(base + '/my/data', { headers: { Cookie: people.club } })).json();
+  assert.equal(clubData.profile.contact_name, 'Ana Test');
+  assert.ok(clubData.ads.some(item => item.id === adId));
+  const clubText = JSON.stringify(clubData);
+  for (const other of ['export@test.fr', 'lea@test.fr', 'Exportine', 'Message de la personne', 'Détail du signalement']) {
+    assert.ok(!clubText.includes(other), other);
+  }
+});
+
+test('supprimer son compte joueur : plus aucune donnée personnelle dans la base', async () => {
+  const person = { email: 'efface@test.fr', first_name: 'Prénomunique', last_name: 'Nomunique', city: 'Villeunique' };
+  await signUp('leaving', person);
+  await verify(lastToken('efface@test.fr'));
+  await call('PATCH', '/profile', { who: 'leaving', body: { ...person, phone: '0611223344', bio: 'Biographieunique' } });
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  await call('POST', `/ads/${adId}/applications`, { who: 'leaving', body: { message: 'Candidatureunique, je suis motivé.' } });
+  await call('POST', `/ads/${adId}/reports`, { who: 'leaving', body: { reason: 'other' } });
+  await call('POST', '/auth/forgot-password', { body: { email: 'efface@test.fr' } });     // un lien e-mail en attente
+  const userId = await userIdOf('efface@test.fr');
+
+  assert.equal((await call('DELETE', '/account', { body: { password: player.password } })).status, 401);
+  const wrong = await call('DELETE', '/account', { who: 'leaving', body: { password: 'pas-le-bon-mot' } });
+  assert.equal(wrong.status, 400);
+  assert.equal(wrong.body.field, 'password');
+  const deleted = await call('DELETE', '/account', { who: 'leaving', body: { password: player.password } });
+  assert.equal(deleted.status, 200);
+  assert.match(deleted.fullCookie, /mercasport_session=;/);                  // le cookie est effacé
+  assert.equal((await call('GET', '/auth/me', { who: 'leaving' })).body, null);
+  assert.equal((await login('efface@test.fr', player.password)).status, 401);
+
+  const dump = await wholeDatabase();
+  for (const value of ['efface@test.fr', 'Prénomunique', 'Nomunique', 'Villeunique', '0611223344', 'Biographieunique', 'Candidatureunique']) {
+    assert.ok(!dump.includes(value), value);
+  }
+  for (const table of ['sessions', 'tokens', 'players']) {
+    assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE user_id = $1`, [userId])).rows[0].n, 0, table);
+  }
+  // Le signalement reste, pour l'admin, mais sans lien avec la personne.
+  assert.deepEqual((await db.query('SELECT user_id FROM reports WHERE ad_id = $1', [adId])).rows, [{ user_id: null }]);
+});
+
+test('supprimer son compte club : fiche, contact, annonces et candidatures reçues effacés', async () => {
+  const leavingClub = { ...club, email: 'club-efface@test.fr', name: 'Clubunique', contact_name: 'Contactunique', website: 'www.clubunique.fr' };
+  await signUp('leavingClub', leavingClub);
+  await verify(lastToken('club-efface@test.fr'));
+  await review('club-efface@test.fr', 'approved');
+  const adId = (await call('POST', '/ads', { who: 'leavingClub', body: { ...ad, title: 'Annonceunique du club' } })).body.id;
+  assert.equal((await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } })).status, 201);
+
+  assert.equal((await call('DELETE', '/account', { who: 'leavingClub', body: { password: club.password } })).status, 200);
+  const dump = await wholeDatabase();
+  for (const value of ['club-efface@test.fr', 'Clubunique', 'Contactunique', 'clubunique.fr', 'Annonceunique']) assert.ok(!dump.includes(value), value);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM applications WHERE ad_id = $1', [adId])).rows[0].n, 0);
+  // Le joueur garde son compte ; sa candidature a disparu avec l'annonce.
+  assert.ok((await call('GET', '/my/applications', { who: 'player' })).body.every(item => item.ad_id !== adId));
+});
+
+test('le dernier compte admin ne peut pas être supprimé', async () => {
+  const token = (await createAdmin(db, 'admin2@test.fr')).split('#')[1];
+  await call('POST', '/auth/reset-password', { body: { token, password: 'motdepasse1' } });
+  people.admin2 = (await login('admin2@test.fr', 'motdepasse1')).cookie;
+  assert.equal((await call('DELETE', '/account', { who: 'admin2', body: { password: 'motdepasse1' } })).status, 200);
+  const last = await call('DELETE', '/account', { who: 'admin', body: { password: 'motdepasse1' } });
+  assert.equal(last.status, 409);
+  assert.notEqual((await call('GET', '/auth/me', { who: 'admin' })).body, null);
+});
+
+test('comptes inactifs : avertis 30 jours avant, supprimés après 2 ans sans connexion', async () => {
+  const mails = [];
+  const mailer = createMailer(async item => { mails.push(item); });
+  const age = (email, lastSeen, warned = null) => db.query(`UPDATE users SET last_seen_at = now() - $2::interval,
+    inactivity_warned_at = now() - $3::interval WHERE email = $1`, [email, lastSeen, warned]);
+  await signUp('sleepy', { email: 'dormeur@test.fr' });
+  await signUp('awake', { email: 'reveille@test.fr' });
+  await call('POST', '/auth/register', { body: { ...player, email: 'english@test.fr' }, lang: 'en' });
+  // Une nouvelle inscription compte comme une connexion.
+  assert.ok((await db.query("SELECT last_seen_at > now() - INTERVAL '1 minute' AS fresh FROM users WHERE email = 'dormeur@test.fr'")).rows[0].fresh);
+
+  await age('dormeur@test.fr', '710 days');      // 2 ans moins 20 jours : à prévenir
+  await age('english@test.fr', '710 days');
+  await age('reveille@test.fr', '690 days');     // encore trop tôt
+  await age('admin@test.fr', '3 years');         // un admin n'est jamais supprimé automatiquement
+  assert.deepEqual(await cleanupInactive(db, mailer), { warned: 2, deleted: 0 });
+  const warning = to => mails.find(item => item.to === to);
+  assert.match(warning('dormeur@test.fr').subject, /supprimé/);
+  assert.match(warning('english@test.fr').subject, /deleted/);
+  assert.match(warning('dormeur@test.fr').text, /\/connexion\.html/);
+  assert.equal(warning('reveille@test.fr'), undefined);
+  // Relancer la commande n'envoie pas un deuxième e-mail.
+  assert.deepEqual(await cleanupInactive(db, mailer), { warned: 0, deleted: 0 });
+  // Se reconnecter annule l'avertissement.
+  await login('english@test.fr', player.password);
+  assert.equal((await db.query("SELECT inactivity_warned_at FROM users WHERE email = 'english@test.fr'")).rows[0].inactivity_warned_at, null);
+
+  // 2 ans sans connexion et averti depuis plus de 30 jours : supprimé. Averti il y a 10 jours : pas encore.
+  await age('dormeur@test.fr', '731 days', '31 days');
+  await age('reveille@test.fr', '731 days', '10 days');
+  // Un compte bloqué ne peut pas se reconnecter : pas d'avertissement, supprimé après 2 ans.
+  await signUp('blockedSleeper', { email: 'bloque-inactif@test.fr' });
+  await db.query("UPDATE users SET is_blocked = true WHERE email = 'bloque-inactif@test.fr'");
+  await age('bloque-inactif@test.fr', '731 days');
+  const before = mails.length;
+  assert.deepEqual(await cleanupInactive(db, mailer), { warned: 0, deleted: 2 });
+  assert.equal(mails.length, before);
+  assert.equal(await userIdOf('dormeur@test.fr'), undefined);
+  assert.equal(await userIdOf('bloque-inactif@test.fr'), undefined);
+  assert.notEqual(await userIdOf('reveille@test.fr'), undefined);
+  assert.notEqual(await userIdOf('admin@test.fr'), undefined);
+
+  // Si l'e-mail ne part pas, le compte n'est pas marqué « averti » : il ne sera pas supprimé sans avertissement.
+  await signUp('unlucky', { email: 'sans-email@test.fr' });
+  await age('sans-email@test.fr', '710 days');
+  const { error } = console;
+  console.error = () => {};
+  try {
+    assert.deepEqual(await cleanupInactive(db, createMailer(async () => { throw new Error('panne'); })), { warned: 0, deleted: 0 });
+  } finally {
+    console.error = error;
+  }
+  assert.equal((await db.query("SELECT inactivity_warned_at FROM users WHERE email = 'sans-email@test.fr'")).rows[0].inactivity_warned_at, null);
+});
+
+test('adresse de contact : donnée par /site, écrite à un seul endroit du code', async () => {
+  const contact = 'mercasport.contact@gmail.com';
+  assert.equal((await call('GET', '/site')).body.contact, contact);
+  // Elle changera avec le nom de domaine : une seule ligne à modifier.
+  const root = path.join(__dirname, '..');
+  const files = ['backend', 'frontend', 'scripts', 'database'].flatMap(folder =>
+    fs.readdirSync(path.join(root, folder), { recursive: true }).map(name => path.join(folder, name)))
+    .filter(name => /\.(js|html|css|sql)$/.test(name) && !name.includes('node_modules'));
+  const found = files.filter(name => fs.readFileSync(path.join(root, name), 'utf8').includes(contact));
+  assert.deepEqual(found, ['backend/app.js']);
+});
+
+test('aucun traceur : rien n’est chargé depuis un autre site, un seul cookie', async () => {
+  const front = path.join(__dirname, '../frontend');
+  const files = fs.readdirSync(front, { recursive: true }).filter(name => /\.(html|js|css)$/.test(name));
+  const outside = files.filter(name => /(src=|import\s|url\(|fetch\()\s*["'(]?https?:/i.test(fs.readFileSync(path.join(front, name), 'utf8')));
+  assert.deepEqual(outside, []);
+  const response = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'lea@test.fr', password: player.password }) });
+  assert.deepEqual(response.headers.getSetCookie().map(cookie => cookie.split('=')[0]), ['mercasport_session']);
 });
 
 test('adresse inconnue : 404', async () => {

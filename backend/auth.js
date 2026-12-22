@@ -44,8 +44,11 @@ function readToken(req) {
   return found ? found.slice(COOKIE.length + 1) : null;
 }
 
-async function openSession(pool, res, userId) {
+// « lang » : la langue de la page, gardée pour les e-mails envoyés plus tard (voir backend/privacy.js).
+async function openSession(pool, res, userId, lang) {
   const token = randomBytes(32).toString('hex');
+  // Chaque connexion repousse la suppression pour inactivité et annule l'avertissement déjà envoyé.
+  await pool.query('UPDATE users SET last_seen_at = now(), inactivity_warned_at = NULL, lang = $2 WHERE id = $1', [userId, lang]);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   await pool.query('DELETE FROM sessions WHERE expires_at < now()'); // ménage
   await pool.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',

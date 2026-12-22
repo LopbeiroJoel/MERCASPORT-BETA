@@ -22,7 +22,8 @@ before(async () => {
 test('pages HTML : tous les textes sont traduits', () => {
   const missing = [];
   for (const file of list('frontend', '.html')) {
-    const html = read(file).replace(/<!--[\s\S]*?-->/g, '');
+    // Les pages légales ont une version complète par langue (<article lang="...">) : vérifiées plus bas.
+    const html = read(file).replace(/<!--[\s\S]*?-->/g, '').replace(/<article lang="(fr|en)">[\s\S]*?<\/article>/g, '');
     const texts = [...matches(html, />([^<]+)</g), ...matches(html, /(?:placeholder|aria-label)="([^"]+)"/g), ...matches(html, /name="description" content="([^"]+)"/g)];
     for (const text of texts.map(item => item.trim())) {
       if (/\p{L}{2}/u.test(text) && !(text in EN) && !['MercaSport', 'Colmar'].includes(text)) missing.push(`${file} : ${text}`);
@@ -70,4 +71,16 @@ test('base et serveur : postes, divisions et messages d’erreur sont traduits',
 test('les mots entre accolades sont les mêmes dans les deux langues', () => {
   const names = text => matches(text, /\{(\w+)\}/g).sort();
   for (const [french, english] of Object.entries(EN)) assert.deepEqual(names(english), names(french), french);
+});
+
+test('pages légales : une version française et une version anglaise, avec les mêmes parties', () => {
+  for (const file of ['frontend/confidentialite.html', 'frontend/mentions-legales.html']) {
+    const html = read(file);
+    const versions = Object.fromEntries(['fr', 'en'].map(lang => [lang, html.match(new RegExp(`<article lang="${lang}">([\\s\\S]*?)</article>`))?.[1] ?? '']));
+    const count = (text, regex) => (text.match(regex) || []).length;
+    for (const [what, regex] of [['titres', /<h2>/g], ['points', /<li>/g], ['[À COMPLÉTER]', /\[À COMPLÉTER/g], ['liens de contact', /data-contact/g]]) {
+      assert.equal(count(versions.en, regex), count(versions.fr, regex), `${file} : pas le même nombre de ${what}`);
+    }
+    assert.ok(count(versions.fr, /<h2>/g) >= 4, file);
+  }
 });

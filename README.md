@@ -46,6 +46,9 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
+| Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
+| L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
+| Les pages légales | `frontend/confidentialite.html`, `frontend/mentions-legales.html` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
 | L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
@@ -103,6 +106,32 @@ La commande affiche un lien, valable 1 heure, pour choisir le mot de passe sur l
 de mot de passe dans le terminal. La relancer avec la même adresse donne un nouveau lien.
 L'adresse ne doit pas déjà servir à un compte joueur ou club.
 
+## Données personnelles
+
+La page `confidentialite.html` explique aux visiteurs ce que le site garde, pourquoi, qui le voit et combien de temps.
+**Si une règle ci-dessous change, il faut changer cette page aussi**, dans ses deux langues.
+
+- **Âge** : un joueur coche « J'ai 18 ans ou plus », et le serveur refuse l'inscription sinon. Aucune date de naissance n'est gardée.
+- **Télécharger mes données** (profil) : `GET /my/data` donne un fichier JSON avec les seules données de la personne connectée.
+  Un club n'y trouve pas les candidatures reçues : ce sont les données des joueurs.
+- **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
+  les annonces, les candidatures (envoyées ou reçues), les sessions et les liens e-mail. Un signalement envoyé
+  par ce compte reste, sans lien avec la personne. Le dernier admin ne peut pas être supprimé.
+- **Comptes inactifs** : chaque connexion note la date dans `users.last_seen_at`. La commande ci-dessous prévient par e-mail
+  les comptes sans connexion depuis 2 ans moins 30 jours, puis supprime ceux qui ne sont pas revenus 2 ans après leur
+  dernière connexion. Les admins ne sont jamais concernés ; un compte bloqué est supprimé sans e-mail.
+
+```bash
+npm run accounts:cleanup   # à lancer chaque jour ; on la programmera à la mise en ligne (étape 7)
+```
+
+- **Aucun traceur** : le seul cookie est celui de la connexion, et rien n'est chargé depuis un autre site. Un test le vérifie.
+- **Adresse de contact** : écrite une seule fois, dans `backend/app.js`. Les pages la reçoivent par `GET /site`
+  et l'affichent dans les liens marqués `data-contact`.
+
+Les pages légales ont une version complète par langue (`<article lang="fr">` et `<article lang="en">`) au lieu de passer par `en.js` :
+un texte juridique se relit mieux d'un seul tenant. Modifier les deux versions ensemble ; `npm test` vérifie qu'elles ont les mêmes parties.
+
 ## Ajouter un sport
 
 1. `database/schema.sql` : une ligne dans `sports`, puis ses postes et ses divisions.
@@ -129,7 +158,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 
 | Méthode et adresse | Pour qui | Rôle |
 |---|---|---|
-| `GET /site` | tous | `{ demo: true }` en démo : le bas de page affiche alors « annonces fictives » |
+| `GET /site` | tous | l'adresse de contact, et `demo: true` en démo (le bas de page affiche alors « annonces fictives ») |
 | `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
 | `GET /ads?sport=&position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
 | `GET /ads/:id` | tous | lire une annonce |
@@ -143,6 +172,8 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `PATCH /auth/password` | connecté | changer de mot de passe (l'ancien est demandé) |
 | `PATCH /auth/email` | connecté | changer d'e-mail (mot de passe demandé, nouvelle adresse à confirmer) |
 | `PATCH /profile` | connecté | modifier sa fiche |
+| `GET /my/data` | connecté | télécharger ses données (fichier JSON) |
+| `DELETE /account` | connecté | supprimer son compte (mot de passe demandé) |
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
 | `GET /my/applications` | joueur | ses candidatures |
 | `POST /ads` | club, e-mail confirmé | publier |
@@ -195,7 +226,6 @@ Si un envoi échoue, l'action du site réussit quand même (l'inscription par ex
 ## Limites connues
 
 - Le compteur d'essais de connexion vit dans la mémoire du serveur : il repart de zéro à chaque redémarrage.
-- Pas de suppression de compte depuis le site.
 - Seule la connexion limite les essais. Mot de passe oublié, renvoi du lien et « mot de passe actuel » n'ont pas encore de limite (étape 6).
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.

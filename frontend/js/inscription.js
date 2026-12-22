@@ -19,6 +19,7 @@ form.querySelectorAll("[name=role]").forEach(radio => radio.addEventListener("ch
 showFields();
 
 onSubmit(form, async data => {
-  const { role } = await api("POST", "/auth/register", data);
+  // Une case cochée arrive sous forme de texte ("true") : le serveur attend le vrai booléen true.
+  const { role } = await api("POST", "/auth/register", { ...data, adult: data.adult === "true" });
   location.href = nextPage(role);
 });

@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports, requireAccount } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
-import { onSubmit, linkSport } from "./ui.js";
+import { el, onSubmit, linkSport } from "./ui.js";
 
 if (requireAccount()) {
   document.getElementById("status").hidden = true;
@@ -51,5 +51,17 @@ if (requireAccount()) {
     await api("PATCH", "/auth/password", data);
     passwordSuccess.hidden = false;
     passwordForm.reset();
+  });
+
+  // Supprimer son compte : une dernière question, puis le serveur efface tout.
+  onSubmit(document.getElementById("delete-form"), async data => {
+    if (!confirm(t("Supprimer ton compte pour de bon ? Tes données seront effacées."))) return;
+    await api("DELETE", "/account", data);
+    // On n'est plus connecté : on retire le menu du compte et on l'annonce.
+    document.querySelectorAll("#menu, .menu-toggle, .notice").forEach(node => node.remove());
+    document.querySelector("main .wrap").replaceChildren(
+      el("h1", {}, t("Compte supprimé")),
+      el("p", {}, t("Ton compte et tes données ont été effacés. Merci d’avoir utilisé MercaSport.")),
+      el("a", { class: "button", href: "index.html" }, t("Retour à l’accueil")));
   });
 }

@@ -55,7 +55,11 @@ function drawTabs() {
       }, sport.label)))));
 }
 
-const footer = el("div", { class: "wrap footer-inner" }, el("p", {}, t("MercaSport, le mercato du sport amateur.")));
+const footer = el("div", { class: "wrap footer-inner" },
+  el("p", {}, t("MercaSport, le mercato du sport amateur.")),
+  el("p", { class: "footer-links" },
+    el("a", { href: "confidentialite.html" }, t("Confidentialité")),
+    el("a", { href: "mentions-legales.html" }, t("Mentions légales"))));
 document.getElementById("site-footer").append(footer);
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
@@ -63,7 +67,7 @@ document.getElementById("site-footer").append(footer);
 const [me, allSports, site] = await Promise.all([
   api("GET", "/auth/me").catch(() => null),
   api("GET", "/sports").catch(() => []),
-  api("GET", "/site").catch(() => ({ demo: false })),
+  api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);
 export const account = me;
 // Les noms des sports, postes et divisions viennent de la base : on les traduit ici, une fois pour toutes les pages.
@@ -113,6 +117,12 @@ function drawClubNotice({ status, review_note }) {
 
 if (account && !account.verified && page !== "verifier-email.html") drawEmailNotice();
 else if (account?.role === "club" && account.profile.status !== "approved") drawClubNotice(account.profile);
+
+// L'adresse de contact vient du serveur (backend/app.js) : elle n'est écrite qu'à un seul endroit.
+document.querySelectorAll("[data-contact]").forEach(link => {
+  link.href = "mailto:" + site.contact;
+  link.textContent = site.contact;
+});
 
 // En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));

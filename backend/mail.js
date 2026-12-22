@@ -111,9 +111,36 @@ ${link}
 It is valid for 1 hour and works only once. If you did not ask for this, ignore this message: your password does not change.`,
     },
   },
+  // Envoyé par « npm run accounts:cleanup » (backend/privacy.js). Le lien mène à la connexion, sans jeton.
+  inactive: {
+    page: 'connexion.html',
+    fr: {
+      subject: 'Ton compte MercaSport va être supprimé',
+      text: link => `Bonjour,
+
+Tu ne t'es pas connecté à MercaSport depuis presque 2 ans. Sans nouvelle connexion de ta part, ton compte et tes données seront supprimés dans 30 jours.
+
+Pour garder ton compte, il suffit de te connecter :
+${link}
+
+Si tu n'en veux plus, tu n'as rien à faire.`,
+    },
+    en: {
+      subject: 'Your MercaSport account will be deleted',
+      text: link => `Hello,
+
+You have not logged in to MercaSport for almost 2 years. Unless you log in again, your account and your data will be deleted in 30 days.
+
+To keep your account, just log in:
+${link}
+
+If you no longer want it, you do not need to do anything.`,
+    },
+  },
 };
 
 // Renvoie la fonction sendLink(type, destinataire, jeton, langue), utilisée par les routes.
+// Elle renvoie true si l'e-mail est parti, false sinon. Le jeton peut être null (lien sans jeton).
 // Le jeton est placé après « # » : le navigateur n'envoie jamais cette partie au serveur,
 // elle ne finit donc pas dans les journaux de l'hébergeur.
 // Si l'envoi échoue, l'erreur est notée ici et l'action du site réussit quand même.
@@ -122,9 +149,11 @@ function createMailer(send = chooseSender()) {
     const { page, ...versions } = MESSAGES[kind];
     const message = versions[lang] || versions.fr;
     try {
-      await send({ to, subject: message.subject, text: message.text(`${siteUrl()}/${page}#${token}`) });
+      await send({ to, subject: message.subject, text: message.text(`${siteUrl()}/${page}${token ? '#' + token : ''}`) });
+      return true;
     } catch (error) {
       console.error('E-mail non envoyé :', error.message);
+      return false;
     }
   };
 }
