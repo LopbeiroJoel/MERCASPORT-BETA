@@ -1,0 +1,101 @@
+/* Même choix de terrain qu'à l'accueil et mêmes repères que dans une offre. */
+#intro .sports { margin-top: 1.75rem; }
+#editor > .section-head { justify-content: flex-start; margin-bottom: 2rem; }
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  align-items: start;
+}
+.profile-layout .field { min-width: 0; }
+.profile-layout .actions { margin-top: 2rem; }
+.cv-options summary { min-height: 2.75rem; padding-block: 0.6rem; }
+.cv-options[open] summary { margin-bottom: 0.25rem; }
+.cv-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 1rem; }
+.cv-choices label { align-items: center; min-height: 2.75rem; margin: 0; }
+.cv-choices input { margin-top: 0; }
+#motivations label { line-height: 1.35; padding-block: 0.4rem; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week label {
+  position: relative; display: grid; place-items: center; min-height: 2.9rem;
+  margin: 0; border: 1px solid #7f958a; cursor: pointer;
+}
+.week label + label { border-left: none; }
+.week label:first-child { border-radius: var(--rayon) 0 0 var(--rayon); }
+.week label:last-child { border-radius: 0 var(--rayon) var(--rayon) 0; }
+.week label:hover { background: var(--fond-doux); }
+.week label:has(:checked) { background: var(--gazon); color: var(--fond); }
+.week label:has(:checked)::after {
+  content: ""; position: absolute; bottom: 0.38rem; width: 1.2rem; border-bottom: 2px solid currentColor;
+}
+.week label:has(:focus-visible) { z-index: 1; outline: 3px solid var(--encre); outline-offset: 2px; }
+#preview { min-width: 0; overflow-wrap: anywhere; scroll-margin-top: 1.5rem; }
+.preview-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 0.25rem 1rem; margin-bottom: 1rem;
+}
+#preview h2 { font-size: clamp(1.25rem, 2vw, 1.5rem); }
+#sport-label { color: var(--encre-douce); font-weight: 620; }
+#preview .sport-hero { padding: clamp(1rem, 1.5vw, 1.25rem); }
+.preview-court { position: relative; aspect-ratio: 2; background: var(--terrain); container-type: inline-size; }
+[data-sport="basket"] .preview-court, [data-sport="volley"] .preview-court {
+  width: min(100%, 16rem); aspect-ratio: var(--ratio); margin: auto;
+}
+.preview-court .bib {
+  position: absolute;
+  left: clamp(1.35rem, calc(var(--depth) * 1%), 100% - 1.35rem);
+  top: clamp(1.4rem, calc(var(--side) * 1%), 100% - 1.4rem);
+  transform: translate(-50%, -50%);
+  width: 2.7rem; height: 2.8rem;
+  font-size: 0.85rem;
+}
+/* Sur un terrain entier, même les deux postes les plus proches restent séparés. */
+[data-sport="football"] .preview-court .bib, [data-sport="handball"] .preview-court .bib {
+  left: clamp(7.5%, calc(var(--depth) * 1%), 92.5%);
+  top: clamp(14%, calc(var(--side) * 1%), 86%);
+  width: min(2.625rem, 10cqw); height: min(2.75rem, 10.5cqw);
+  padding-top: min(0.55rem, 2cqw);
+  font-size: min(0.85rem, 3.5cqw);
+}
+.preview-court .secondary { opacity: 0.88; }
+.preview-role {
+  display: flex; align-items: center; gap: 0.75rem; padding-block: 1rem;
+}
+.preview-role .bib { flex: none; width: 2.375rem; height: 2.5rem; font-size: 0.8rem; }
+.preview-role strong { font-size: 1.125rem; line-height: 1.3; }
+.preview-role > span:last-child { color: var(--encre-douce); font-size: 0.9375rem; margin-left: auto; text-align: right; }
+#summary h3 { margin: 1.5rem 0 0.75rem; }
+#summary .facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); margin: 0 0 1.25rem; }
+#summary .facts:empty { display: none; }
+#summary .facts:first-child { margin-top: 1rem; }
+#summary .prose { font-size: 1rem; }
+#seasons fieldset, #honours fieldset { border-top: 1px solid var(--ligne); padding-top: 1rem; }
+#honours .honour-error { display: none; color: var(--rouge); }
+#honours [aria-invalid="true"] + .honour-error { display: block; }
+#seasons .section-head, #honours .section-head { margin: 0 0 0.5rem; }
+#seasons .field-row { align-items: end; }
+#seasons .statistics { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+#done .actions { gap: 1.25rem; }
+@media (min-width: 56.01rem) {
+  #view-preview, .back-to-form, .pitch-link { display: none; }
+  #preview { position: sticky; top: 1.5rem; }
+}
+@media (max-width: 56rem) {
+  #editor { max-width: 34rem; }
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+  #preview { border-top: 1px solid var(--ligne); padding-top: 2rem; }
+  .pitch-link { display: inline-flex; min-height: 2.75rem; align-items: center; margin: -1rem 0 1rem; }
+  #position_code { scroll-margin-top: 3rem; }
+}
+@media (max-width: 40rem) {
+  .profile-layout .link-button, .profile-layout a, #change-sport, #done a {
+    display: inline-flex; min-height: 2.75rem; align-items: center;
+  }
+}
+@media (max-width: 28rem) {
+  .preview-court .bib { width: 1.75rem; height: 1.85rem; font-size: 0.6rem; }
+  .preview-role { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.75rem; }
+  .preview-role .bib { grid-row: span 2; }
+  .preview-role > span:last-child { text-align: left; margin-left: 0; }
+  .preview-role:not(:has(.bib)) { grid-template-columns: minmax(0, 1fr); }
+}

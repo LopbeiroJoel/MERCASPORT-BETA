@@ -209,3 +209,15 @@ form + p { margin-top: 1.5rem; }
 #site-footer a { color: inherit; }
 #site-footer :focus-visible { outline-color: var(--chasuble); }   /* l'encre ne se verrait pas sur l'encre */
 #site-footer a:hover { color: #fff; }
+
+/* La commande laisse la place aux gestionnaires de mots de passe dans le champ. */
+.password-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  column-gap: 0.6rem;
+  align-items: center;
+}
+.password-field label, .password-field small { grid-column: 1 / -1; }
+.password-field input { min-width: 0; }
+.password-field input::-ms-reveal { display: none; }
+.password-field .link-button { min-height: 2.75rem; }

@@ -41,12 +41,12 @@ function email(body) {
   return value;
 }
 
-function password(body) {
+async function password(body) {
+  const { validPassword } = await import('../frontend/js/password-rules.mjs');
   const value = body?.password;
-  if (typeof value !== 'string' || value.length < 10) {
-    throw new HttpError(400, 'Mot de passe : 10 caractères minimum.', 'password');
+  if (!validPassword(value)) {
+    throw new HttpError(400, 'Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.', 'password');
   }
-  if (value.length > 200) throw new HttpError(400, 'Mot de passe : 200 caractères maximum.', 'password');
   return value;
 }
 

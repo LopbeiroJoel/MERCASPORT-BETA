@@ -13,10 +13,12 @@ const LIMITS = {
   login:             { max: 10, minutes: 15 },     // mauvais mot de passe : une adresse IP sur un e-mail
   loginAddress:      { max: 50, minutes: 15 },     // mauvais mot de passe : une adresse IP sur tous les e-mails
   password:          { max: 10, minutes: 15 },     // « mot de passe actuel », dans le profil
-  register:          { max: 20, minutes: HOUR },   // par adresse IP : une équipe peut s'inscrire depuis le wifi du club
+  register:          { max: 50, minutes: 15 },     // demandes d'inscription, par adresse IP : une équipe peut s'inscrire depuis le wifi du club
+  registerEmail:     { max: 5, minutes: 15 },      // demandes d'inscription, par e-mail
+  registerFinish:    { max: 5, minutes: 15 },      // choix du mot de passe, par lien d'inscription
   forgotAddress:     { max: 10, minutes: HOUR },   // mot de passe oublié, par adresse IP
   forgotEmail:       { max: 3, minutes: HOUR },    // mot de passe oublié, par e-mail : on ne remplit pas la boîte de quelqu'un
-  link:              { max: 5, minutes: HOUR },    // liens demandés depuis un compte (confirmer ou changer son e-mail)
+  link:              { max: 5, minutes: HOUR },    // liens demandés depuis un compte (changer son e-mail)
   application:       { max: 20, minutes: DAY },    // candidatures d'un joueur
   report:            { max: 10, minutes: DAY },    // signalements d'un compte
   answerAlert:       { max: 2, minutes: DAY },     // e-mails « le club a répondu », pour une même candidature

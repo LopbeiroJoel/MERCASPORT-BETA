@@ -8,17 +8,19 @@ const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
 const { printMail } = require('../backend/mail');
 const { hashPassword } = require('../backend/auth');
+const { installSite } = require('./site-database');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
   const db = new PGlite();
-  await db.exec(read('schema.sql'));
+  await installSite(db);
   await db.exec(read('seed.sql'));
   // L'admin de démo est créé ici, et pas dans seed.sql : son mot de passe est public,
   // il ne doit jamais pouvoir se retrouver dans une vraie base.
   await db.query("INSERT INTO users (email, password_hash, role, email_verified_at) VALUES ($1, $2, 'admin', now())",
     ['admin@mercasport.example', await hashPassword('mercasport')]);
+  await db.query("INSERT INTO mercasport_v2.verification_reviewers (account_id) SELECT id FROM users WHERE role='admin'");
   const port = Number(process.env.PORT || 3000);
   // En démo, les e-mails sont affichés ici, dans le terminal : rien ne part.
   const site = createApp(db, { demo: true, sendMail: printMail });

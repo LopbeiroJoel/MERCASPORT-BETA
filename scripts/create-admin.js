@@ -19,9 +19,11 @@ async function createAdmin(pool, address) {
   if (!userId) {
     const secret = await hashPassword(randomBytes(32).toString('hex')); // provisoire : personne ne le connaît
     const created = await pool.query(
-      "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'admin') RETURNING id", [mail, secret]);
+      "INSERT INTO users (email, password_hash, role, email_verified_at) VALUES ($1, $2, 'admin', now()) RETURNING id", [mail, secret]);
     userId = created.rows[0].id;
   }
+  // Ne jamais réactiver une habilitation qui a été retirée.
+  await pool.query('INSERT INTO mercasport_v2.verification_reviewers (account_id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
   return `${siteUrl()}/nouveau-mot-de-passe.html#${await createToken(pool, userId, 'reset')}`;
 }
 

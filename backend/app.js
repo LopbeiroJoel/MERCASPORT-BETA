@@ -8,6 +8,8 @@ const { createMailer } = require('./mail');
 const { createLimits } = require('./limits');
 const { SECURITY_HEADERS } = require('./headers');
 const accountRoutes = require('./routes/account');
+const registrationRoutes = require('./routes/registration');
+const onboardingRoutes = require('./routes/onboarding');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
@@ -24,7 +26,7 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   const sendLink = createMailer(sendMail);
   const limits = createLimits(pool);
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // derrière Vercel, donne la vraie adresse IP du visiteur
+  if (process.env.VERCEL) app.set('trust proxy', 1);
 
   // Les consignes de sécurité, sur toutes les réponses (voir backend/headers.js).
   app.use((req, res, next) => { res.set(SECURITY_HEADERS); next(); });
@@ -39,7 +41,9 @@ function createApp(pool, { demo = false, sendMail } = {}) {
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
   app.get('/site', (req, res) => res.json({ demo, contact: CONTACT_EMAIL })); // lu par js/layout.js
+  app.use(registrationRoutes(pool, sendLink, limits));
   app.use(accountRoutes(pool, sendLink, limits));
+  app.use(onboardingRoutes(pool));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool, limits));
   app.use(applicationRoutes(pool, sendLink, limits));

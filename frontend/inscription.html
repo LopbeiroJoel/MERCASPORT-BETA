@@ -18,66 +18,19 @@
 
   <main id="main">
     <div class="wrap section narrow">
-      <h1>Créer un compte</h1>
+      <h1 id="title">Créer un compte</h1>
       <form id="form" method="post" novalidate>
+        <p id="intro">Confirme ton e-mail, puis choisis ton mot de passe et complète ton profil joueur ou club.</p>
         <p class="form-error" role="alert" hidden></p>
-        <fieldset class="role-choice">
-          <legend>Je suis</legend>
-          <label><input type="radio" name="role" value="player" checked> <span>un joueur</span></label>
-          <label><input type="radio" name="role" value="club"> <span>un club</span></label>
-        </fieldset>
-        <!-- Le script affiche l'un ou l'autre de ces deux groupes. -->
-        <fieldset id="player-fields" class="plain">
-      <div class="field">
-        <label for="first_name">Prénom</label>
-        <input id="first_name" name="first_name" type="text" autocomplete="given-name" maxlength="100" required>
-      </div>
-      <div class="field">
-        <label for="last_name">Nom</label>
-        <input id="last_name" name="last_name" type="text" autocomplete="family-name" maxlength="100" required>
-      </div>
-      <div class="field check">
-        <label><input id="adult" name="adult" type="checkbox" value="true" aria-describedby="adult-hint" required> <span>J’ai 18 ans ou plus</span></label>
-        <small id="adult-hint">Pour le moment, toutes les équipes du site sont des équipes seniors.</small>
-      </div>
-        </fieldset>
-        <fieldset id="club-fields" class="plain" hidden disabled>
-      <div class="field">
-        <label for="name">Nom du club</label>
-        <input id="name" name="name" type="text" autocomplete="organization" maxlength="150" required>
-      </div>
-        <p>On vérifie chaque club avant d’afficher ses annonces. Les trois informations suivantes servent à ça et ne sont pas publiées.</p>
-      <div class="field">
-        <label for="contact_name">Ton nom</label>
-        <input id="contact_name" name="contact_name" type="text" autocomplete="name" maxlength="150" required>
-      </div>
-      <div class="field">
-        <label for="contact_role">Ton rôle dans le club</label>
-        <input id="contact_role" name="contact_role" aria-describedby="contact_role-hint" type="text" maxlength="100" required>
-        <small id="contact_role-hint">Par exemple : secrétaire, entraîneur.</small>
-      </div>
-      <div class="field">
-        <label for="website">Site ou page officielle du club</label>
-        <input id="website" name="website" aria-describedby="website-hint" type="text" inputmode="url" autocomplete="url" maxlength="250" required>
-        <small id="website-hint">Le site du club, sa page Facebook ou sa page sur le site de la fédération.</small>
-      </div>
-        </fieldset>
-      <div class="field">
-        <label for="city">Ville</label>
-        <input id="city" name="city" type="text" autocomplete="address-level2" maxlength="100" required>
-      </div>
-      <div class="field">
-        <label for="email">E-mail</label>
-        <input id="email" name="email" aria-describedby="email-hint" type="email" autocomplete="email" maxlength="255" required>
-        <small id="email-hint">Tu recevras un lien pour la confirmer.</small>
-      </div>
-      <div class="field">
-        <label for="password">Mot de passe</label>
-        <input id="password" name="password" aria-describedby="password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
-        <small id="password-hint">10 caractères minimum.</small>
-      </div>
+        <p id="status" role="status" hidden></p>
+        <div class="field">
+          <label for="email">Adresse e-mail</label>
+          <input id="email" name="email" aria-describedby="email-hint" type="email" autocomplete="email" maxlength="254" required>
+          <small id="email-hint">Le lien de confirmation est valable 30 minutes.</small>
+        </div>
         <p class="form-note">Tes données servent seulement à faire fonctionner ton compte. <a href="confidentialite.html">Ce que nous en faisons</a></p>
-        <button class="button" type="submit">Créer mon compte</button>
+        <button class="button" type="submit">Recevoir le lien</button>
+        <button class="link-button" id="edit" type="button" hidden>Changer d’adresse</button>
       </form>
       <p>Déjà inscrit ? <a id="other" href="connexion.html">Se connecter</a></p>
     </div>

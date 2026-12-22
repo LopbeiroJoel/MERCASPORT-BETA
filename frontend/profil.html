@@ -21,6 +21,7 @@
       <h1>Mon profil</h1>
       <p id="status" role="status">Chargement du profil…</p>
       <form id="player-form" method="post" novalidate hidden>
+        <p><a class="button" href="mon-parcours.html">Mon CV sportif</a></p>
         <p>Les clubs voient ces informations quand tu postules chez eux.</p>
         <p class="form-error" role="alert" hidden></p>
       <div class="field">
@@ -119,8 +120,8 @@
       </div>
       <div class="field">
         <label for="new_password">Nouveau mot de passe</label>
-        <input id="new_password" name="password" aria-describedby="new-password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
-        <small id="new-password-hint">10 caractères minimum.</small>
+        <input id="new_password" name="password" aria-describedby="new-password-hint" type="password" autocomplete="new-password" required>
+        <small id="new-password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
       </div>
           <button class="button" type="submit">Changer de mot de passe</button>
           <p class="form-success" role="status" hidden>Mot de passe changé. Tes autres appareils ont été déconnectés.</p>

@@ -1,30 +1,57 @@
-// Inscription d'un joueur ou d'un club.
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { onSubmit, nextPage } from "./ui.js";
 
 const form = document.getElementById("form");
-const groups = { player: document.getElementById("player-fields"), club: document.getElementById("club-fields") };
+const address = form.elements.email;
+const submit = form.querySelector("[type=submit]");
+const edit = document.getElementById("edit");
+const status = document.getElementById("status");
+const retour = new URLSearchParams(location.search).get("retour");
+document.getElementById("other").search = location.search;
 
-// Montre les champs du type choisi. Un groupe « disabled » n'est ni vérifié ni envoyé.
-function showFields() {
-  for (const [role, group] of Object.entries(groups)) {
-    group.hidden = group.disabled = form.elements.role.value !== role;
-  }
+function showRequest(sent) {
+  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Créer un compte");
+  document.getElementById("intro").hidden = sent;
+  form.querySelector(".form-note").hidden = sent;
+  document.getElementById("email-hint").textContent = sent
+    ? t("Pense à vérifier tes courriers indésirables. Seul le dernier lien fonctionne.")
+    : t("Le lien de confirmation est valable 30 minutes.");
+  edit.hidden = !sent;
+  address.readOnly = sent;
+  submit.textContent = sent ? t("Renvoyer le lien") : t("Recevoir le lien");
 }
-form.querySelectorAll("[name=role]").forEach(radio => radio.addEventListener("change", showFields));
-// On arrive de « Publier une annonce » (?retour=publier.html) : c'est un club, on coche « un club ».
-// C'est fait tout de suite, sans attendre le serveur : la case ne change pas sous les yeux de la personne.
-if (new URLSearchParams(location.search).get("retour") === "publier.html") form.elements.role.value = "club";
-showFields();
-document.getElementById("other").search = location.search;   // garde la page de retour
 
-onSubmit(form, async data => {
-  // Une case cochée arrive sous forme de texte ("true") : le serveur attend le vrai booléen true.
-  const { role } = await api("POST", "/auth/register", { ...data, adult: data.adult === "true" });
-  location.href = nextPage(role);
+edit.addEventListener("click", () => {
+  status.hidden = true;
+  form.querySelector(".form-error").hidden = true;
+  showRequest(false);
+  address.focus();
+  address.select();
 });
 
-// Le menu, puis le compte. layout.js attend la réponse du serveur : on le charge en dernier,
-// avec import(), pour que le formulaire soit prêt avant. Déjà connecté : pas besoin de s'inscrire.
+onSubmit(form, async ({ email }) => {
+  const resending = address.readOnly;
+  status.hidden = true;
+  address.readOnly = edit.disabled = true;
+  try {
+    await api("POST", "/auth/register", { email, ...(retour && { retour }) });
+    showRequest(true);
+    // Le même message protège les adresses déjà inscrites.
+    status.textContent = resending
+      ? t("Si cette adresse est disponible, tu recevras un nouveau lien valable 30 minutes.")
+      : t("Si cette adresse est disponible, tu recevras un lien valable 30 minutes.");
+    status.hidden = false;
+  } catch (error) {
+    address.readOnly = resending;
+    throw error;
+  } finally {
+    edit.disabled = false;
+  }
+});
+
 const { account } = await import("./layout.js");
-if (account) location.replace(nextPage(account.role));
+if (account) {
+  const incomplete = account.role !== "admin" && !account.profile;
+  location.replace(incomplete ? "mon-parcours.html" + location.search : nextPage(account.role));
+}

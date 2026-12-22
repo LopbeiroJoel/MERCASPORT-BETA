@@ -14,11 +14,15 @@ module.exports = (pool, sendLink, limits) => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
     const ad = await pool.query(`
-      SELECT ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, ads.title, visible_clubs.user_id AS club_user_id
-      FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
+      SELECT ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, ads.title, visible_clubs.user_id AS club_user_id,
+             EXISTS (SELECT 1 FROM mercasport_v2.player_profiles cv WHERE cv.account_id=$2)
+             AND NOT EXISTS (SELECT 1 FROM mercasport_v2.player_profiles cv
+                              WHERE cv.account_id=$2 AND cv.catalog_sport=ads.sport_code) AS missing_cv
+      FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId, req.user.id]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     if (ad.rows[0].is_expired) throw new HttpError(409, 'Cette annonce a été fermée après 60 jours.');
     if (!ad.rows[0].is_open) throw new HttpError(409, 'Le club a clôturé cette annonce.');
+    if (ad.rows[0].missing_cv) throw new HttpError(409, 'Complète ton CV dans ce sport pour postuler.');
     if (await limits.tooMany('application', req.user.id)) {
       throw new HttpError(429, 'Tu as envoyé 20 candidatures en 24 heures, le maximum. Réessaie demain.');
     }
@@ -64,13 +68,24 @@ module.exports = (pool, sendLink, limits) => {
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
-             players.first_name, players.last_name, players.city, players.phone, players.foot, players.bio,
-             players.sport_code, sports.label AS sport, positions.label AS position, users.email
+             players.first_name, players.last_name, players.city, players.phone, users.email,
+             COALESCE(cv.foot, CASE WHEN players.sport_code=ads.sport_code THEN players.foot END) AS foot,
+             COALESCE(cv.bio, CASE WHEN players.sport_code=ads.sport_code THEN players.bio END) AS bio,
+             ads.sport_code, sports.label AS sport, positions.label AS position,
+             CASE WHEN cv.account_id IS NOT NULL THEN jsonb_build_object(
+               'secondary_position', cv.additional_position_labels[1],
+               'additional_positions', cv.additional_position_labels, 'hand', cv.hand, 'height_cm', cv.height_cm,
+               'division', cv.division, 'availability', cv.availability,
+               'available_days', cv.available_days, 'motivations', cv.motivations, 'honours', cv.honours,
+               'radius_km', cv.radius_km, 'seasons', cv.seasons) END AS cv
       FROM visible_applications AS applications
+      JOIN ads            ON ads.id = applications.ad_id
       JOIN players        ON players.id = applications.player_id
       JOIN users          ON users.id = players.user_id
-      LEFT JOIN sports    ON sports.code = players.sport_code
-      LEFT JOIN positions ON positions.sport_code = players.sport_code AND positions.code = players.position_code
+      JOIN sports         ON sports.code = ads.sport_code
+      LEFT JOIN sports_cv cv ON cv.account_id = users.id AND cv.sport_code = ads.sport_code
+      LEFT JOIN positions ON positions.sport_code = ads.sport_code AND positions.code =
+        COALESCE(cv.position_code, CASE WHEN players.sport_code=ads.sport_code THEN players.position_code END)
       WHERE applications.ad_id = $1
       ORDER BY applications.created_at, applications.id`, [adId]);
     res.json(rows);

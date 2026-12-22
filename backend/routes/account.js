@@ -21,11 +21,15 @@ module.exports = (pool, sendLink, limits) => {
     const account = { role: user.role, email: user.email, verified: user.verified, email_alerts: user.email_alerts, profile: null };
     if (user.role === 'admin') return account;           // un admin n'a pas de fiche
     const table = user.role === 'club'
-      ? `SELECT id, name, city, description, contact_name, contact_role, website, status, review_note
-         FROM clubs WHERE user_id = $1`
-      : 'SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio FROM players WHERE user_id = $1';
+      ? `SELECT c.id, c.name, c.city, c.description, c.contact_name, c.contact_role, c.website, c.status, c.review_note,
+                t.catalog_sport AS team_sport, t.name AS team_name, t.division AS team_division
+         FROM clubs c LEFT JOIN mercasport_v2.teams t ON t.club_id=c.id
+         WHERE c.user_id=$1 ORDER BY t.id LIMIT 1`
+      : `SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio,
+           ARRAY(SELECT catalog_sport FROM mercasport_v2.player_profiles WHERE account_id = $1 ORDER BY 1) AS cv_sports
+         FROM players WHERE user_id = $1`;
     const { rows } = await pool.query(table, [user.id]);
-    return { ...account, profile: rows[0] };
+    return { ...account, profile: rows[0] ?? null, incomplete: !rows[0] };
   }
 
   // Ce qu'on demande à un club pour vérifier qui il est.
@@ -40,56 +44,15 @@ module.exports = (pool, sendLink, limits) => {
   async function confirmPassword(userId, value, field) {
     if (await limits.tooMany('password', userId)) throw new HttpError(429, 'Trop d’essais. Attends 15 minutes avant de recommencer.');
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
-    const valid = typeof value === 'string' && value.length <= 200 && await checkPassword(value, rows[0].password_hash);
+    const valid = typeof value === 'string' && Array.from(value).length <= 200 && await checkPassword(value, rows[0].password_hash);
     if (!valid) throw new HttpError(400, 'Mot de passe actuel incorrect.', field);
     await limits.reset('password', userId);
   }
 
-  router.post('/auth/register', async (req, res) => {
-    const role = choice(req.body, 'role', 'Type de compte', ['player', 'club']);
-    const mail = email(req.body);
-    const secret = password(req.body);
-    const city = text(req.body, 'city', 'Ville', { max: 100 });
-    const names = role === 'club'
-      ? clubIdentity(req.body)
-      : [text(req.body, 'first_name', 'Prénom', { max: 100 }), text(req.body, 'last_name', 'Nom', { max: 100 })];
-    // Au lancement, toutes les divisions sont seniors : les comptes joueurs sont réservés aux 18 ans et plus.
-    // La page envoie true quand la case est cochée. On ne demande pas la date de naissance.
-    if (role === 'player' && req.body.adult !== true) {
-      throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
-    }
-
-    // Compté ici, une fois les champs corrects : une faute de frappe ne coûte pas un essai.
-    if (await limits.tooMany('register', network(req.ip))) {
-      throw new HttpError(429, 'Trop d’inscriptions depuis cette connexion. Réessaie dans une heure.');
-    }
-
-    // WITH crée le compte, puis sa fiche, dans une seule requête :
-    // soit les deux sont créés, soit aucun. Un club commence « en attente » (voir schema.sql).
-    const profileSql = role === 'club'
-      ? `INSERT INTO clubs (user_id, city, name, contact_name, contact_role, website)
-         SELECT id, $4, $5, $6, $7, $8 FROM new_user RETURNING user_id`
-      : 'INSERT INTO players (user_id, city, first_name, last_name) SELECT id, $4, $5, $6 FROM new_user RETURNING user_id';
-    let userId;
-    try {
-      const { rows } = await pool.query(`
-        WITH new_user AS (
-          INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id
-        ) ${profileSql}`, [mail, await hashPassword(secret), role, city, ...names]);
-      userId = rows[0].user_id;
-    } catch (error) {
-      // 23505 est le code PostgreSQL de « cette valeur existe déjà ».
-      if (error.code === '23505') throw new HttpError(409, 'Un compte existe déjà avec cet e-mail. Connecte-toi.', 'email');
-      throw error;
-    }
-    await openSession(pool, res, userId, langOf(req));
-    await sendLink('verify', mail, await createToken(pool, userId, 'verify', mail), langOf(req));
-    res.status(201).json({ role });
-  });
-
   router.post('/auth/login', async (req, res) => {
     const mail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const secret = typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '';
+    // Garder les mots de passe existants utilisables et ne jamais tronquer une saisie.
+    const secret = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!mail || !secret) throw new HttpError(400, 'Remplis ton e-mail et ton mot de passe.');
 
     // Deux comptes : cette adresse IP sur cet e-mail, et cette adresse IP sur tous les e-mails.
@@ -109,7 +72,9 @@ module.exports = (pool, sendLink, limits) => {
     // Dit seulement à qui connaît le mot de passe : les autres n'apprennent rien sur ce compte.
     if (rows[0].is_blocked) throw new HttpError(403, 'Ce compte a été bloqué par l’équipe de MercaSport.');
     await openSession(pool, res, rows[0].id, langOf(req));
-    res.json({ role: rows[0].role });
+    const { role, id } = rows[0];
+    const account = await findAccount({ role, id });
+    res.json({ role, incomplete: !!account.incomplete });
   });
 
   router.post('/auth/logout', async (req, res) => {
@@ -123,14 +88,6 @@ module.exports = (pool, sendLink, limits) => {
   });
 
   // ----- Confirmer son adresse e-mail -----
-
-  // Renvoyer le lien de confirmation. L'ancien lien ne marche plus.
-  router.post('/auth/send-verification', requireLogin, async (req, res) => {
-    if (req.user.verified) throw new HttpError(409, 'Ton adresse e-mail est déjà confirmée.');
-    if (await limits.tooMany('link', req.user.id)) throw new HttpError(429, 'Trop de demandes. Regarde dans tes courriers indésirables, ou réessaie dans une heure.');
-    await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email), langOf(req));
-    res.json({ message: `Un nouveau lien vient d’être envoyé à ${req.user.email}.` });
-  });
 
   // La page verifier-email.html envoie ici le jeton du lien.
   // Le compte prend l'adresse à qui le lien a été envoyé : c'est aussi ce qui sert à changer d'e-mail.
@@ -172,7 +129,7 @@ module.exports = (pool, sendLink, limits) => {
   // La page nouveau-mot-de-passe.html envoie ici le jeton et le nouveau mot de passe.
   router.post('/auth/reset-password', async (req, res) => {
     const hash = linkToken(req.body);
-    const secret = password(req.body);   // vérifié avant d'utiliser le lien : une faute de frappe ne le gâche pas
+    const secret = await password(req.body);   // vérifié avant d'utiliser le lien : une faute de frappe ne le gâche pas
     // Ouvrir le lien prouve qu'on lit cette boîte e-mail : l'adresse devient confirmée.
     const { rows } = await pool.query(`
       WITH used AS (
@@ -190,7 +147,7 @@ module.exports = (pool, sendLink, limits) => {
 
   // Changer de mot de passe : l'ancien est demandé. Les autres navigateurs sont déconnectés.
   router.patch('/auth/password', requireLogin, async (req, res) => {
-    const secret = password(req.body);
+    const secret = await password(req.body);
     await confirmPassword(req.user.id, req.body?.current_password, 'current_password');
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(secret), req.user.id]);
     await closeSessions(pool, req.user.id, req);   // sauf celui qui fait la demande
@@ -241,6 +198,7 @@ module.exports = (pool, sendLink, limits) => {
 
   // PATCH = modifier une donnée qui existe déjà.
   router.patch('/profile', requireRole('player', 'club'), async (req, res) => {
+    if (!req.user.club_id && !req.user.player_id) throw new HttpError(403, 'Termine ton profil pour continuer.');
     const city = text(req.body, 'city', 'Ville', { max: 100 });
     if (req.user.role === 'club') {
       const description = text(req.body, 'description', 'Présentation', { max: 1000, optional: true });
@@ -253,18 +211,23 @@ module.exports = (pool, sendLink, limits) => {
           status = CASE WHEN status = 'rejected' OR name <> $1::text OR website <> $4::text THEN 'pending' ELSE status END
         WHERE id = $7`, [...clubIdentity(req.body), city, description, req.user.club_id]);
     } else {
-      const { sport, position, foot } = await sportFields(pool, req.body, { optional: true });
-      await pool.query(`
-        UPDATE players SET first_name = $1, last_name = $2, city = $3, phone = $4,
-          sport_code = $5, position_code = $6, foot = $7, bio = $8 WHERE id = $9`, [
+      const identity = [
         text(req.body, 'first_name', 'Prénom', { max: 100 }),
         text(req.body, 'last_name', 'Nom', { max: 100 }),
         city,
         text(req.body, 'phone', 'Téléphone', { max: 30, optional: true }) || null,
-        sport, position, foot,
-        text(req.body, 'bio', 'Présentation', { max: 1000, optional: true }),
         req.user.player_id,
-      ]);
+      ];
+      // Une modification des coordonnées ne remplace jamais le dernier CV actif.
+      if ((await findAccount(req.user)).profile.cv_sports.length) {
+        await pool.query('UPDATE players SET first_name=$1, last_name=$2, city=$3, phone=$4 WHERE id=$5', identity);
+      } else {
+        const { sport, position, foot } = await sportFields(pool, req.body, { optional: true });
+        await pool.query(`UPDATE players SET first_name=$1, last_name=$2, city=$3, phone=$4,
+          sport_code=$6, position_code=$7, foot=$8, bio=$9 WHERE id=$5`, [
+          ...identity, sport, position, foot, text(req.body, 'bio', 'Présentation', { max: 1000, optional: true }),
+        ]);
+      }
     }
     res.json(await findAccount(req.user));
   });

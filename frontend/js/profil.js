@@ -4,12 +4,17 @@ import { account, sports, requireAccount, whenSportsReady } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
 import { el, onSubmit, linkSport } from "./ui.js";
 import { holdToConfirm } from "./motion.js";
+import { checkNewPassword } from "./password.js";
 
 if (requireAccount()) {
   const status = document.getElementById("status");
   // La fiche d'un joueur attend la liste des sports : enregistrée sans elle, elle perdrait son sport et son poste.
-  if (account.role === "player") whenSportsReady(status, showProfile);
-  else {
+  if (account.incomplete) {
+    status.hidden = true;
+    status.after(el("a", { class: "button", href: "mon-parcours.html" }, t("Terminer mon profil")));
+  } else if (account.role === "player") {
+    whenSportsReady(status, showProfile);
+  } else {
     status.hidden = true;
     if (account.role === "club") showProfile();          // un admin n'a pas de fiche
   }
@@ -18,7 +23,17 @@ if (requireAccount()) {
     const form = document.getElementById(account.role + "-form");
     const success = form.querySelector(".form-success");
 
-    if (account.role === "player") {
+    if (account.profile.team_sport) {
+      const { team_name, team_sport, team_division } = account.profile;
+      const sport = sports.find(item => item.code === team_sport);
+      form.prepend(el("p", {}, [team_name, sport?.label, team_division].filter(Boolean).join(", ")));
+    } else if (account.profile.cv_sports?.length) {
+      for (const name of ["sport_code", "position_code", "foot", "bio"]) {
+        const field = form.elements[name];
+        field.disabled = true;
+        field.closest(".field").hidden = true;
+      }
+    } else if (account.role === "player") {
       const { sport_code, position_code, foot } = form.elements;
       const updateSport = linkSport(sports, { sport: sport_code, position: position_code, foot });
       sport_code.value = account.profile.sport_code ?? "";
@@ -56,6 +71,7 @@ if (requireAccount()) {
   const passwordSuccess = passwordForm.querySelector(".form-success");
   onSubmit(passwordForm, async data => {
     passwordSuccess.hidden = true;
+    checkNewPassword(data.password);
     await api("PATCH", "/auth/password", data);
     passwordSuccess.hidden = false;
     passwordForm.reset();

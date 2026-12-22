@@ -11,7 +11,7 @@
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",
     "accounts:cleanup": "node --env-file-if-exists=.env scripts/cleanup-inactive.js",
-    "test": "node --test tests/api.test.js tests/traduction.test.js",
+    "test": "node --test tests/api.test.js tests/onboarding.test.js tests/traduction.test.js",
     "build": "node scripts/build.js"
   },
   "dependencies": {

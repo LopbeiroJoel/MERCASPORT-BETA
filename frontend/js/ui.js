@@ -130,6 +130,7 @@ export function linkSport(sports, { sport, position, division, foot }) {
 function explain(field) {
   if (field.type === "checkbox" && field.validity.valueMissing) return t("coche la case.");
   if (field.validity.valueMissing) return t("champ à remplir.");
+  if (field.type === "number") return field.validationMessage;
   if (field.validity.tooShort) return t("{n} caractères minimum.", { n: field.minLength });
   return t("vérifie ce que tu as écrit, par exemple nom@club.fr.");     // il reste le format de l'e-mail
 }
@@ -153,6 +154,12 @@ export function onSubmit(form, send) {
 
     // Premier contrôle, dans le navigateur, avec les règles écrites dans le HTML (required, minlength...).
     const invalid = [...form.elements].find(field => field.willValidate && !field.validity.valid);
+    // Une erreur personnalisée déjà expliquée sous le champ reste à côté de la saisie.
+    if (invalid?.validity.customError && invalid.hasAttribute("aria-describedby")) {
+      invalid.setAttribute("aria-invalid", "true");
+      invalid.focus();
+      return;
+    }
     if (invalid) return showError(t("{field} : {rule}", { field: invalid.labels[0].textContent, rule: explain(invalid) }), invalid);
 
     button.disabled = true;                            // évite un double envoi

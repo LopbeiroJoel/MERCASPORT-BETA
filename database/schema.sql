@@ -1,28 +1,10 @@
--- MercaSport V2 : les 12 tables du site.
--- À lancer sur une base NEUVE. Si une table du même nom existe déjà,
--- PostgreSQL s'arrête avec une erreur et ne modifie rien (BEGIN ... COMMIT).
+-- Tables du site après la migration V2 006. Les vues users et clubs utilisent les identités V2.
 BEGIN;
-
--- 1. Les comptes : ce qui sert à se connecter, et rien d'autre.
-CREATE TABLE users (
-  id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  email         VARCHAR(255) NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,                     -- jamais le mot de passe en clair
-  role          VARCHAR(10) NOT NULL CHECK (role IN ('player', 'club', 'admin')),
-  email_verified_at TIMESTAMPTZ,                   -- vide tant que l'adresse n'est pas confirmée
-  is_blocked    BOOLEAN NOT NULL DEFAULT false,    -- true = bloqué par un admin, ne peut plus se connecter
-  lang          VARCHAR(2) NOT NULL DEFAULT 'fr' CHECK (lang IN ('fr', 'en')),  -- langue des e-mails envoyés sans page ouverte
-  last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),  -- dernière connexion : un compte inactif 2 ans est supprimé
-  inactivity_warned_at TIMESTAMPTZ,                -- quand on a prévenu que le compte allait être supprimé
-  email_alerts  BOOLEAN NOT NULL DEFAULT true,     -- false = ne plus recevoir les alertes (les e-mails de sécurité partent toujours)
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
--- Pas de date de naissance : un joueur coche « J'ai 18 ans ou plus » à l'inscription, et on ne garde rien d'autre.
 
 -- 2. Les sessions : une ligne par navigateur connecté.
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,                     -- empreinte du jeton rangé dans le cookie
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    BIGINT NOT NULL REFERENCES mercasport_v2.accounts(id) ON DELETE CASCADE,
   expires_at TIMESTAMPTZ NOT NULL
 );
 
@@ -55,7 +37,7 @@ CREATE TABLE divisions (
 -- 6. Les joueurs : une fiche par compte joueur.
 CREATE TABLE players (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id       INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  user_id       BIGINT NOT NULL UNIQUE REFERENCES mercasport_v2.accounts(id) ON DELETE CASCADE,
   first_name    VARCHAR(100) NOT NULL,
   last_name     VARCHAR(100) NOT NULL,
   city          VARCHAR(100) NOT NULL,
@@ -69,34 +51,28 @@ CREATE TABLE players (
   CHECK (foot IS NULL OR sport_code = 'football')
 );
 
--- 7. Les clubs : une fiche par compte club.
-CREATE TABLE clubs (
-  id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id      INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-  name         VARCHAR(150) NOT NULL,
-  city         VARCHAR(100) NOT NULL,
-  description  VARCHAR(1000) NOT NULL DEFAULT '',
-  -- De quoi vérifier que la personne représente bien le club. Seuls les admins le voient.
-  contact_name VARCHAR(150) NOT NULL,              -- ex. Camille Martin
-  contact_role VARCHAR(100) NOT NULL,              -- ex. Secrétaire
-  website      VARCHAR(300) NOT NULL,              -- site ou page officielle du club
-  status       VARCHAR(10) NOT NULL DEFAULT 'pending'
-               CHECK (status IN ('pending', 'approved', 'rejected')),
-  review_note  VARCHAR(500) NOT NULL DEFAULT ''    -- la raison d'un refus, montrée au club
-);
-
 -- Une « vue » est une requête enregistrée, qu'on lit comme une table.
 -- Celle-ci ne contient que les clubs validés et non bloqués : les pages publiques
 -- la lisent à la place de « clubs », et ne peuvent donc pas montrer un club non vérifié.
 CREATE VIEW visible_clubs AS
 SELECT clubs.id, clubs.user_id, clubs.name, clubs.city, clubs.description
 FROM clubs JOIN users ON users.id = clubs.user_id
-WHERE clubs.status = 'approved' AND NOT users.is_blocked;
+WHERE clubs.status = 'approved' AND NOT users.is_blocked AND (
+  NOT EXISTS (SELECT 1 FROM mercasport_v2.teams t WHERE t.club_id = clubs.id)
+  OR EXISTS (
+    SELECT 1 FROM mercasport_v2.club_verifications v
+    JOIN mercasport_v2.club_memberships m ON m.club_id = v.club_id AND m.account_id = v.applicant_account_id
+    WHERE v.club_id = clubs.id AND m.account_id = clubs.user_id
+      AND m.approved_at IS NOT NULL AND m.revoked_at IS NULL
+      AND v.status = 'APPROVED' AND (v.valid_until IS NULL OR v.valid_until > statement_timestamp())
+      AND v.sport_code = (SELECT t.sport_code FROM mercasport_v2.teams t WHERE t.club_id = clubs.id ORDER BY t.id LIMIT 1)
+  )
+);
 
 -- 8. Les annonces publiées par les clubs.
 CREATE TABLE ads (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  club_id       INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  club_id       BIGINT NOT NULL REFERENCES mercasport_v2.clubs(id) ON DELETE CASCADE,
   sport_code    VARCHAR(20) NOT NULL REFERENCES sports(code),
   position_code VARCHAR(3) NOT NULL,
   division      VARCHAR(3) NOT NULL,
@@ -105,35 +81,12 @@ CREATE TABLE ads (
   description   VARCHAR(3000) NOT NULL,
   is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = annonce clôturée
   closed_by_admin BOOLEAN NOT NULL DEFAULT false,  -- true = retirée par un admin : le club ne peut pas la rouvrir
-  open_until    TIMESTAMPTZ NOT NULL DEFAULT now() + INTERVAL '60 days',  -- après cette date, l'annonce se ferme toute seule
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- Ces deux liens empêchent de publier un pivot de football ou une division d'un autre sport.
   FOREIGN KEY (sport_code, position_code) REFERENCES positions(sport_code, code),
   FOREIGN KEY (sport_code, division)      REFERENCES divisions(sport_code, code),
   CHECK (foot IS NULL OR sport_code = 'football')
 );
-
--- Une annonce est ouverte si « is_open » vaut true ET si sa date de fin n'est pas passée.
--- Aucune tâche programmée : la date est comparée à chaque lecture. En JavaScript, cette règle
--- est écrite dans backend/open-ads.js.
-
--- Un club a 20 annonces ouvertes au plus. La règle est ici, dans un « trigger » (déclencheur : une action que
--- PostgreSQL lance tout seul), pour que publier, rouvrir ou rétablir une annonce ne puisse pas l'oublier.
--- « FOR NO KEY UPDATE » réserve la ligne du club un instant : si deux annonces partent au même moment,
--- la deuxième attend, puis compte la première. Sans lui, un club pourrait dépasser la limite.
-CREATE FUNCTION limit_open_ads() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF NOT NEW.is_open OR NEW.open_until <= now() THEN RETURN NEW; END IF;                        -- elle ne s'ouvre pas
-  IF TG_OP = 'UPDATE' AND OLD.is_open AND OLD.open_until > now() THEN RETURN NEW; END IF;       -- elle l'était déjà
-  PERFORM 1 FROM clubs WHERE id = NEW.club_id FOR NO KEY UPDATE;
-  IF (SELECT count(*) FROM ads WHERE club_id = NEW.club_id AND id <> NEW.id AND is_open AND open_until > now()) >= 20 THEN
-    RAISE EXCEPTION '20 annonces ouvertes au plus par club' USING ERRCODE = 'MS020';            -- lu par backend/open-ads.js
-  END IF;
-  RETURN NEW;
-END;
-$$;
-CREATE TRIGGER ads_limit_open BEFORE INSERT OR UPDATE ON ads
-  FOR EACH ROW EXECUTE FUNCTION limit_open_ads();
 
 -- 9. Les candidatures : le lien entre un joueur et une annonce.
 CREATE TABLE applications (
@@ -151,7 +104,7 @@ CREATE TABLE applications (
 -- Comme pour sessions, la base ne garde que l'empreinte du jeton. Un lien qui a servi est effacé.
 CREATE TABLE tokens (
   token_hash TEXT PRIMARY KEY,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    BIGINT NOT NULL REFERENCES mercasport_v2.accounts(id) ON DELETE CASCADE,
   purpose    VARCHAR(10) NOT NULL CHECK (purpose IN ('verify', 'reset')),  -- verify : confirmer ; reset : mot de passe
   email      VARCHAR(255),                         -- verify : l'adresse à qui le lien a été envoyé
   expires_at TIMESTAMPTZ NOT NULL
@@ -170,7 +123,7 @@ WHERE NOT users.is_blocked;
 CREATE TABLE reports (
   id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   ad_id      INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
-  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- qui a signalé
+  user_id    BIGINT REFERENCES mercasport_v2.accounts(id) ON DELETE SET NULL,   -- qui a signalé
   reason     VARCHAR(10) NOT NULL CHECK (reason IN ('fake', 'abusive', 'scam', 'other')),
   details    VARCHAR(1000) NOT NULL DEFAULT '',
   is_handled BOOLEAN NOT NULL DEFAULT false,       -- true = un admin s'en est occupé
@@ -181,23 +134,16 @@ CREATE TABLE reports (
 -- Quand un compte est supprimé (par la personne, ou pour inactivité), ses signalements restent pour les admins :
 -- motif, date et annonce. Mais « user_id » devient vide (ON DELETE SET NULL, plus haut), et le commentaire aussi,
 -- car il peut contenir un nom ou un téléphone.
--- Le déclencheur agit juste avant chaque suppression dans users : aucune façon de supprimer un compte ne peut l'oublier.
+-- Un « trigger » (déclencheur) est une action que PostgreSQL lance tout seul : ici, juste avant chaque
+-- suppression dans users. Ainsi, aucune façon de supprimer un compte ne peut l'oublier.
 CREATE FUNCTION forget_report_details() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE reports SET details = '' WHERE user_id = OLD.id;   -- OLD : le compte en train d'être supprimé
   RETURN OLD;
 END;
 $$;
-CREATE TRIGGER users_forget_report_details BEFORE DELETE ON users
+CREATE TRIGGER users_forget_report_details BEFORE DELETE ON mercasport_v2.accounts
   FOR EACH ROW EXECUTE FUNCTION forget_report_details();
-
--- 12. Les essais récents, pour arrêter ceux qui insistent trop (voir backend/limits.js).
--- « key_hash » est une empreinte : on ne peut pas y lire l'adresse IP, l'e-mail ou le compte.
-CREATE TABLE attempts (
-  key_hash   TEXT PRIMARY KEY,
-  count      INTEGER NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL                  -- la ligne ne compte plus après cette date, puis elle est effacée
-);
 
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.
 CREATE INDEX ads_club_idx ON ads(club_id);
@@ -205,7 +151,6 @@ CREATE INDEX ads_position_idx ON ads(sport_code, position_code);
 CREATE INDEX applications_player_idx ON applications(player_id);
 CREATE INDEX sessions_user_idx ON sessions(user_id);
 CREATE INDEX tokens_user_idx ON tokens(user_id);
-CREATE INDEX attempts_expires_idx ON attempts(expires_at);
 
 -- Le catalogue. Pour ajouter un sport : une ligne dans sports, ses postes, ses divisions,
 -- puis le dessin de son terrain dans frontend/js/courts.js et ses couleurs dans base.css.

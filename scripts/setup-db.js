@@ -3,11 +3,26 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const pool = require('../backend/db');
+const { installSite } = require('./site-database');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
-  await pool.query(read('schema.sql'));
+  // Une seule option à la fois : la dernière étape déjà installée. Sans option, la base doit être neuve.
+  const flags = { '--existing-v2': 'existingV2', '--after-007': 'after007', '--after-008': 'after008', '--after-009': 'after009' };
+  const given = Object.keys(flags).filter(flag => process.argv.includes(flag));
+  if (given.length > 1 || (given.some(flag => flag !== '--existing-v2') && process.argv.includes('--demo'))) {
+    throw new Error('Choisis une seule option, selon la dernière migration installée : ' + Object.keys(flags).join(', ') + '.');
+  }
+  const client = await pool.connect();
+  try {
+    await installSite(client, { [flags[given[0]]]: true });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
   console.log('Tables créées.');
   if (process.argv.includes('--demo')) {
     await pool.query(read('seed.sql'));

@@ -5,6 +5,8 @@ const { forgetOldAttempts } = require('./limits');
 // Un compte sans connexion depuis 2 ans est supprimé, après un e-mail envoyé 30 jours avant.
 // Le texte de cet e-mail (backend/mail.js, « inactive ») parle aussi de 30 jours.
 const WARNING_DAYS = 30;
+const { playerCV } = require('./routes/onboarding');
+const { HttpError } = require('./validate');
 
 // Tout ce que la base sait de la personne connectée, et rien sur les autres.
 // Un club ne reçoit pas les candidatures qu'on lui a envoyées : ce sont les données des joueurs.
@@ -25,6 +27,8 @@ async function exportData(pool, user) {
   if (user.role === 'player') {
     data.profile = await one(`SELECT first_name, last_name, city, phone, sport_code, position_code, foot, bio
       FROM players WHERE user_id = $1`, [user.id]);
+    const sports = await all('SELECT catalog_sport FROM mercasport_v2.player_profiles WHERE account_id=$1 ORDER BY catalog_sport', [user.id]);
+    data.sport_profiles = await Promise.all(sports.map(sport => playerCV(pool, user.id, sport.catalog_sport)));
     data.applications = await all(`
       SELECT applications.created_at, applications.message, applications.status,
              ads.id AS ad_id, ads.title AS ad_title, clubs.name AS club
@@ -37,6 +41,10 @@ async function exportData(pool, user) {
   if (user.role === 'club') {
     data.profile = await one(`SELECT name, city, description, contact_name, contact_role, website, status, review_note
       FROM clubs WHERE user_id = $1`, [user.id]);
+    data.teams = await all(`SELECT lower(t.sport_code) AS sport_code, t.name, t.division
+      FROM mercasport_v2.teams t JOIN clubs c ON c.id=t.club_id WHERE c.user_id=$1`, [user.id]);
+    data.verifications = await all(`SELECT sport_code, status, reason, created_at, reviewed_at
+      FROM mercasport_v2.club_verifications WHERE applicant_account_id=$1`, [user.id]);
     data.ads = await all(`
       SELECT ads.id, ads.created_at, ads.sport_code, ads.position_code, ads.division, ads.foot, ads.title, ads.description,
              ads.is_open, ads.open_until, ads.closed_by_admin, count(applications.id)::int AS applications_received
@@ -59,7 +67,10 @@ async function deleteAccount(pool, userId) {
   const { rows } = await pool.query(`
     DELETE FROM users
     WHERE id = $1 AND (role <> 'admin' OR (SELECT count(*) FROM users WHERE role = 'admin') > 1)
-    RETURNING id`, [userId]);
+    RETURNING id`, [userId]).catch(error => {
+    if (error.code === '23503') throw new HttpError(409, 'Ce compte est encore lié à une équipe ou une vérification. Contacte l’administration.');
+    throw error;
+  });
   return rows.length > 0;
 }
 
@@ -69,6 +80,7 @@ async function deleteAccount(pool, userId) {
 // La suppression est la même que celle de deleteAccount : mêmes cascades, et commentaires des signalements vidés.
 // sendLink vient de backend/mail.js. Renvoie le nombre de comptes prévenus et supprimés.
 async function cleanupInactive(pool, sendLink) {
+  await pool.query('SELECT mercasport_v2.purge_expired_email_registrations()');
   const { rows: toWarn } = await pool.query(`
     SELECT id, email, lang FROM users
     WHERE role <> 'admin' AND NOT is_blocked AND inactivity_warned_at IS NULL
