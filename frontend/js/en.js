@@ -353,6 +353,7 @@ export const EN = {
   "Aucun club ici.": "No clubs here.",
   "Retirée par MercaSport": "Removed by MercaSport",
   "Expirée après 60 jours": "Expired after 60 days",
+  "Ton club ne peut publier dans aucun sport pour le moment.": "Your club cannot post in any sport right now.",
   "Clôturée par le club": "Closed by the club",
   "Signalé {date} par {email}.": "Reported {date} by {email}.",
   "Signalé {date}.": "Reported {date}.",

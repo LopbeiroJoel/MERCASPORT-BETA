@@ -22,7 +22,9 @@ module.exports = (pool, sendLink, limits) => {
     if (user.role === 'admin') return account;           // un admin n'a pas de fiche
     const table = user.role === 'club'
       ? `SELECT c.id, c.name, c.city, c.description, c.contact_name, c.contact_role, c.website, c.status, c.review_note,
-                t.catalog_sport AS team_sport, t.name AS team_name, t.division AS team_division
+                t.catalog_sport AS team_sport, t.name AS team_name, t.division AS team_division,
+                ARRAY(SELECT a.sport_code FROM club_ad_sports a
+                      WHERE a.id = c.id AND a.user_id = c.user_id ORDER BY a.sport_code) AS ad_sports
          FROM clubs c LEFT JOIN mercasport_v2.teams t ON t.club_id=c.id
          WHERE c.user_id=$1 ORDER BY t.id LIMIT 1`
       : `SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio,

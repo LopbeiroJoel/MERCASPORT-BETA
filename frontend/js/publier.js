@@ -14,10 +14,17 @@ if (account && account.role !== "club") {
 function showForm() {
   const form = document.getElementById("form");
   const { sport_code, position_code, division, foot } = form.elements;
-  const teamSport = account.profile.team_sport;
-  const available = teamSport ? sports.filter(item => item.code === teamSport) : sports;
+  // Le club peut avoir plusieurs équipes. Les sports autorisés viennent du serveur.
+  const allowed = account.profile.ad_sports;
+  const available = sports.filter(item => allowed.includes(item.code));
+  if (!available.length) {
+    status.textContent = t("Ton club ne peut publier dans aucun sport pour le moment.");
+    status.hidden = false;
+    return;
+  }
   const updateSport = linkSport(available, { sport: sport_code, position: position_code, division, foot });
-  sport_code.value = teamSport || new URLSearchParams(location.search).get("sport") || "";
+  const requested = new URLSearchParams(location.search).get("sport");
+  sport_code.value = available.length === 1 ? available[0].code : allowed.includes(requested) ? requested : "";
   updateSport();
   form.hidden = false;
   onSubmit(form, async data => {

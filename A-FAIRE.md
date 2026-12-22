@@ -1,13 +1,22 @@
 # MercaSport : ce qu'il reste à faire avant d'ouvrir le site
 
-## Où on en est
+## Avant de modifier main
+
+Sur la branche d’intégration, le CV par sport, le menu et la discussion privée après acceptation sont raccordés. La liste de Thomas ci-dessous décrit son travail sur `v2` et garde son ordre de travail.
+
+- [ ] Finaliser la publication d’annonces par les joueurs et les écrans de la V1 encore absents, dont « À propos ».
+- [ ] Une fois Gmail autorisé par Joel, tester un envoi réel depuis la boîte MercaSport vers elle-même. Vérifier la réception et le passage au choix du mot de passe.
+- [ ] Reprendre les derniers changements de Joel et Thomas et vérifier les parcours ensemble avant la fusion dans `main`.
+
+Pour mettre à niveau une base déjà créée, suivre les migrations du [README](README.md). Ne jamais réinitialiser une base existante avec le script de démo.
+
+## Suivi initial de Thomas sur v2
 
 MercaSport met en relation des joueurs et des clubs amateurs (football, basket, volley, handball).
 C'est un projet personnel de Thomas et Joel. But : l'ouvrir à de vrais clubs.
 
 La V2 fonctionne en local : comptes joueur et club, recherche, publication, candidatures, réponses.
 Lire `README.md` avant de commencer : il explique les fichiers, les tables et l'API.
-Aucune base V2 n'existe en ligne : `database/schema.sql` peut donc encore être modifié directement.
 
 ## Règles de travail
 

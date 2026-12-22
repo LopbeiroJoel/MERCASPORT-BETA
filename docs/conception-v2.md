@@ -1,6 +1,8 @@
 # MercaSport V2 : ce qu'on construit et pourquoi
 
-Validé par Thomas le 22 décembre 2026.
+Document initial validé par Thomas le 22 décembre 2026.
+
+> La branche d’intégration ajoute le CV par sport et la discussion privée après acceptation. Elle utilise les comptes et les vérifications de Joel. Les compteurs sont dans `mercasport_v2.registration_limits`. Le [README](../README.md) décrit le schéma intégré et les migrations.
 
 **But.** Repartir sur un site plus petit, que chaque membre de l'équipe sait expliquer ligne par ligne.
 

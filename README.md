@@ -78,6 +78,7 @@ users ─── sessions
 sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
 
+applications ─── mercasport_v2.conversations ─── mercasport_v2.messages
 mercasport_v2.registration_limits (compteurs d’essais temporaires)
 ```
 
@@ -153,7 +154,7 @@ La lecture renvoie jusqu’à 50 messages par page, par ordre chronologique. Les
 | Signalements | 10 en 24 heures | compte |
 | E-mails « le club a répondu » | 2 en 24 heures | candidature |
 
-Le compte est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
+Le compteur est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
 écrite : on garde son **empreinte**, calculée avec la clé secrète `LIMIT_SECRET`. Les empreintes qui ne servent plus sont
 effacées à chaque nouvel essai, et chaque jour par `npm run accounts:cleanup`.
 
@@ -165,7 +166,7 @@ ne passent pas par Express : la même liste est donc dans `vercel.json`. `npm te
 ## Vérifier les clubs
 
 1. L'inscription rattache un responsable à une première équipe et dépose une demande de vérification V2.
-   Le club peut préparer des annonces dans ce sport. Elles restent invisibles en attente de validation.
+   Le formulaire propose chaque sport du club une seule fois, selon les droits renvoyés dans `profile.ad_sports` par `GET /auth/me`. Le club peut préparer ses annonces en attente de validation. Seules celles d’un sport approuvé deviennent visibles.
 2. Dans `admin.html`, un administrateur habilité vérifie le contact, le site et le justificatif fédéral.
    Sa décision et son motif sont enregistrés dans l'historique V2. Une approbation valide également le mandat.
 3. Un club refusé corrige sa fiche dans son profil : cela renvoie une demande.

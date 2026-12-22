@@ -48,6 +48,9 @@ test('annonces multisports : dossiers, quota par sport et échéance indépendan
     assert.equal(response.status, status, JSON.stringify(result));
     return result;
   }
+  // Le formulaire doit proposer les deux sports, sans répéter celui des deux équipes de football.
+  const sports = async () => (await call('GET', '/auth/me')).profile.ad_sports;
+  assert.deepEqual(await sports(), ['basket', 'football']);
   const pending = await call('GET', '/admin/clubs?status=pending');
   assert.equal(pending.length, 2);
   const approve = (sport, expected) => call('PATCH', '/admin/clubs/4294967297', {
@@ -92,4 +95,7 @@ test('annonces multisports : dossiers, quota par sport et échéance indépendan
   const closed = await moderate(true);
   assert.deepEqual([closed.is_open, closed.is_expired, closed.closed_by_admin], [false, false, false]);
   assert.deepEqual(await expiry(), renewed);
+  await db.query('UPDATE mercasport_v2.club_memberships SET revoked_at=now() WHERE club_id=4294967297');
+  assert.deepEqual(await sports(), []);
+  await call('POST', '/ads', { ...ad, sport_code: 'basket', position_code: 'PV' }, 403);
 });
