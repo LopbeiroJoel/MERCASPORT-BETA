@@ -1,0 +1,33 @@
+name: mercasport-db-v2-local
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: mercasport_v2_load
+      POSTGRES_USER: mercasport_v2
+      POSTGRES_PASSWORD: mercasport-v2-local-only
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./002_catalog.sql:/docker-entrypoint-initdb.d/002_catalog.sql:ro
+      - ./003_email.sql:/docker-entrypoint-initdb.d/003_email.sql:ro
+      - ./004_clubs.sql:/docker-entrypoint-initdb.d/004_clubs.sql:ro
+      - ./005_handball.sql:/docker-entrypoint-initdb.d/005_handball.sql:ro
+      - ./fixture_handball.sql:/workload/fixture_handball.sql:ro
+      - ./seed.sql:/workload/seed.sql:ro
+      - ./fixture_verifications.sql:/workload/fixture_verifications.sql:ro
+      - ./check_duplicates.sql:/workload/check_duplicates.sql:ro
+      - ./test_email.sql:/workload/test_email.sql:ro
+      - ./test_clubs.sql:/workload/test_clubs.sql:ro
+      - ./test.sql:/workload/test.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mercasport_v2", "-d", "mercasport_v2_load"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
