@@ -49,7 +49,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
 | Les transitions, et les favoris gardés dans le navigateur | `frontend/js/motion.js`, `frontend/js/favoris.js`, `frontend/css/motion.css`, règles dans `docs/style.md` |
-| Le logo (menu, et version simplifiée pour l'onglet du navigateur) | `frontend/img/logo.svg`, `frontend/img/favicon.svg` |
+| Le logo (menu et bas de page, onglet du navigateur, écran d'accueil d'un téléphone) | `frontend/img/logo.svg`, `favicon.svg`, `icone-telephone.png` |
 | Les pages légales | `frontend/confidentialite.html`, `frontend/mentions-legales.html` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |

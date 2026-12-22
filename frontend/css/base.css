@@ -182,7 +182,9 @@ form + p { margin-top: 1.5rem; }
 /* ----- Pied de page ----- */
 #site-footer { background: var(--encre); color: #dbe7e0; }
 .footer-inner { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; padding-block: 1.75rem; }
+.footer-inner { align-items: center; }
 .footer-inner p { margin: 0; }
+.footer-inner .wordmark { margin-bottom: 0.4rem; color: #fff; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 #site-footer a { color: inherit; }
 #site-footer a:hover { color: #fff; }

@@ -70,7 +70,9 @@ function drawTabs() {
 }
 
 const footer = el("div", { class: "wrap footer-inner" },
-  el("p", {}, t("MercaSport, le mercato du sport amateur.")),
+  el("div", {},
+    el("p", { class: "wordmark" }, el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), "MercaSport"),
+    el("p", {}, t("Le mercato du sport amateur."))),
   el("p", { class: "footer-links" },
     el("a", { href: "confidentialite.html" }, t("Confidentialité")),
     el("a", { href: "mentions-legales.html" }, t("Mentions légales"))));

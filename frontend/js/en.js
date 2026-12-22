@@ -15,7 +15,7 @@ export const EN = {
   "Se déconnecter": "Log out",
   "Créer un compte": "Sign up",
   "Publier une annonce": "Post an opening",
-  "MercaSport, le mercato du sport amateur.": "MercaSport, the transfer market for amateur sport.",
+  "Le mercato du sport amateur.": "The transfer market for amateur sport.",
   "Site de démonstration : les clubs et les annonces sont fictifs.": "Demo site: the clubs and openings are made up.",
   "offre": "opening",
   "annonce": "opening",
