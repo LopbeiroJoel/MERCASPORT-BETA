@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account } from "./layout.js";
 import { t, tPosition } from "./i18n.js";
-import { el, since, onSubmit, STATUS } from "./ui.js";
+import { el, since, onSubmit, STATUS, REASONS } from "./ui.js";
 
 const id = new URLSearchParams(location.search).get("id");
 const status = document.getElementById("status");
@@ -32,14 +32,61 @@ function showForm() {
   apply.replaceChildren(form);
 }
 
+// Pour un admin : retirer l'annonce, ou la rétablir.
+function showAdminTools(ad) {
+  const error = el("p", { class: "form-error", role: "alert", hidden: "" });
+  const button = el("button", {
+    type: "button", class: "button",
+    onclick: async () => {
+      try {
+        await api("PATCH", "/admin/ads/" + ad.id, { is_open: !ad.is_open });
+        location.reload();
+      } catch (problem) {
+        error.textContent = problem.message;
+        error.hidden = false;
+      }
+    },
+  }, ad.is_open ? t("Retirer l’annonce") : t("Rétablir l’annonce"));
+  apply.replaceChildren(
+    ad.is_visible ? "" : el("p", {}, t("Annonce invisible : ce club n’est pas validé, ou son compte est bloqué.")),
+    error, button);
+}
+
+// Signaler l'annonce à un admin.
+function showReport(ad) {
+  const report = document.getElementById("report");
+  if (!account) {
+    const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
+    return report.append(el("a", { href: "connexion.html" + back }, t("Se connecter pour signaler cette annonce")));
+  }
+  const form = el("form", { novalidate: "" },
+    el("p", { class: "form-error", role: "alert", hidden: "" }),
+    el("div", { class: "field" },
+      el("label", { for: "reason" }, t("Motif")),
+      el("select", { id: "reason", name: "reason", required: "" },
+        el("option", { value: "" }, t("Choisir")),
+        ...Object.entries(REASONS).map(([code, label]) => el("option", { value: code }, label)))),
+    el("div", { class: "field" },
+      el("label", { for: "details" }, t("Précisions (facultatif)")),
+      el("textarea", { id: "details", name: "details", rows: 4, maxlength: 1000 })),
+    el("button", { class: "button quiet", type: "submit" }, t("Envoyer le signalement")));
+  onSubmit(form, async data => {
+    await api("POST", `/ads/${ad.id}/reports`, data);
+    report.replaceChildren(el("p", { role: "status" }, t("Signalement envoyé. Merci, on va regarder cette annonce.")));
+  });
+  report.append(el("details", {}, el("summary", {}, t("Signaler cette annonce")), form));
+}
+
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
+  if (account?.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
+  if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
   if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
   if (account?.role === "player") return showForm();
   if (account?.role === "club") {
     return apply.replaceChildren(account.profile.id === ad.club_id
-      ? el("a", { class: "button", href: "club.html" }, t("Voir les candidatures"))
+      ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))
       : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
   }
   const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
@@ -67,6 +114,8 @@ try {
   document.getElementById("ad-facts").append(
     ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
   showApply(ad);
+  const isMine = account?.role === "club" && account.profile.id === ad.club_id;
+  if (!isMine && account?.role !== "admin") showReport(ad);
   status.hidden = true;
   document.getElementById("ad").hidden = false;
 } catch (error) {

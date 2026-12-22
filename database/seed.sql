@@ -23,13 +23,16 @@ INSERT INTO demo_clubs VALUES
   ('Basket Club du Ried', 'Sélestat', 'ried@mercasport.example'),
   ('Volley des Remparts', 'Obernai', 'remparts@mercasport.example'),
   ('Handball de la Bruche', 'Molsheim', 'bruche@mercasport.example'),
-  ('Omnisports de l''Ill', 'Strasbourg', 'ill@mercasport.example');   -- un club, plusieurs sports
+  ('Omnisports de l''Ill', 'Strasbourg', 'ill@mercasport.example'),   -- un club, plusieurs sports
+  ('Basket des Trois Ponts', 'Haguenau', 'trois-ponts@mercasport.example');   -- pas encore validé : à traiter par l'admin
 
 INSERT INTO users (email, password_hash, role, email_verified_at)
 SELECT email, 'a5b895bc61d7d40e9643503dc9cf28ae:63f307c8e318032b2d95c4c2c08c3cbead3374c7e74415d1de48ff3fe23ab5c3', 'club', now() FROM demo_clubs;
 
-INSERT INTO clubs (user_id, name, city, description)
-SELECT users.id, demo_clubs.name, demo_clubs.city, 'Club amateur de ' || demo_clubs.city || '.'
+INSERT INTO clubs (user_id, name, city, description, contact_name, contact_role, website, status)
+SELECT users.id, demo_clubs.name, demo_clubs.city, 'Club amateur de ' || demo_clubs.city || '.',
+       'Camille Exemple', 'Secrétaire', 'https://club.example/',
+       CASE WHEN demo_clubs.email = 'trois-ponts@mercasport.example' THEN 'pending' ELSE 'approved' END
 FROM demo_clubs JOIN users ON users.email = demo_clubs.email;
 
 -- Les joueurs.
@@ -343,7 +346,9 @@ Viens faire un entraînement avec nous avant de te décider.', 150),
 
 Ce qu''on recherche : quelqu''un de régulier, tous niveaux acceptés.
 
-Match le dimanche matin.', 165);
+Match le dimanche matin.', 165),
+  ('Basket des Trois Ponts', 'basket', 'AR', 'R2', NULL, 'Arrière pour notre équipe R2',
+   'Annonce préparée par un club en attente : elle devient visible quand un admin valide le club.', 6);
 
 INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description, created_at)
 SELECT clubs.id, sport_code, position_code, division, foot, title, demo_ads.description, now() - hours * INTERVAL '1 hour'
@@ -367,5 +372,12 @@ JOIN clubs   ON clubs.name = demo_applications.club
 JOIN ads     ON ads.club_id = clubs.id AND ads.sport_code = demo_applications.sport_code
             AND ads.division = demo_applications.division
             AND ads.position_code = demo_applications.position_code;
+
+-- Un signalement, pour essayer l'espace admin.
+INSERT INTO reports (ad_id, user_id, reason, details)
+SELECT ads.id, users.id, 'fake', 'Je connais ce club, il n''a pas d''équipe à ce niveau.'
+FROM ads JOIN clubs ON clubs.id = ads.club_id, users
+WHERE clubs.name = 'Olympique des Moulins' AND ads.division = 'N3' AND users.email = 'lina@mercasport.example'
+LIMIT 1;
 
 COMMIT;

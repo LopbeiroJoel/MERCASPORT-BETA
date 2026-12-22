@@ -11,8 +11,11 @@ module.exports = pool => {
     const positions = await pool.query(`
       SELECT positions.sport_code, positions.code, positions.label, count(ads.id)::int AS open_ads
       FROM positions
-      LEFT JOIN ads ON ads.sport_code = positions.sport_code
-                   AND ads.position_code = positions.code AND ads.is_open
+      LEFT JOIN (
+        SELECT ads.id, ads.sport_code, ads.position_code
+        FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id
+        WHERE ads.is_open
+      ) AS ads ON ads.sport_code = positions.sport_code AND ads.position_code = positions.code
       GROUP BY positions.sport_code, positions.code
       ORDER BY positions.sort_order`);
 

@@ -161,3 +161,27 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* ----- Profil : adresse e-mail et mot de passe ----- */
 .settings h2 { margin: 3rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--ligne); font-size: 1.5rem; }
+
+/* ----- Formulaires en plusieurs parties, et blocs à déplier ----- */
+.form-title { margin: 2.25rem 0 0.75rem; font-size: 1.35rem; }
+summary { width: fit-content; color: var(--gazon); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+summary:hover { color: var(--encre); }
+details[open] > summary { margin-bottom: 1rem; }
+.report:empty { display: none; }
+.report { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--ligne); }
+
+/* ----- Espace admin ----- */
+.admin-section { margin-top: 3.5rem; }
+.admin-section h2 { margin-bottom: 1.25rem; }
+.admin-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: 1.25rem 3rem; padding: 1.5rem 0.5rem; }
+.admin-item p { margin: 0.35rem 0 0.75rem; }
+.admin-item .prose { font-size: 1rem; line-height: 1.55; }
+.admin-item .facts { max-width: 34rem; margin: 0 0 0.75rem; border-top: 1px solid var(--ligne); }
+.admin-item .facts dd { text-align: left; overflow-wrap: anywhere; }
+.admin-actions { display: grid; gap: 0.75rem; align-content: start; justify-items: start; }
+.admin-actions details, .admin-actions form { width: 100%; }
+.field.inline { display: flex; align-items: center; gap: 0.75rem; margin: 0; }
+.field.inline label { margin: 0; }
+.search-line { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-bottom: 1.25rem; }
+.search-line .field { flex: 1; min-width: 14rem; max-width: 26rem; margin: 0; }
+@media (max-width: 56rem) { .admin-item { grid-template-columns: 1fr; padding-inline: 0; } }

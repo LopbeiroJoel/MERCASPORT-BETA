@@ -129,4 +129,4 @@ function createMailer(send = chooseSender()) {
   };
 }
 
-module.exports = { createMailer, printMail };
+module.exports = { createMailer, printMail, siteUrl };

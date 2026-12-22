@@ -5,27 +5,31 @@ import { t, tMessage } from "./i18n.js";
 import { onSubmit, linkSport } from "./ui.js";
 
 if (requireAccount()) {
-  const form = document.getElementById(account.role + "-form");
-  const success = form.querySelector(".form-success");
-
-  if (account.role === "player") {
-    const { sport_code, position_code, foot } = form.elements;
-    const updateSport = linkSport(sports, { sport: sport_code, position: position_code, foot });
-    sport_code.value = account.profile.sport_code ?? "";
-    updateSport();                                     // affiche les postes de ce sport avant de choisir le sien
-  }
-  for (const field of form.elements) if (field.name) field.value = account.profile[field.name] ?? "";
   document.getElementById("status").hidden = true;
-  form.hidden = false;
+  if (account.role !== "admin") {                        // un admin n'a pas de fiche
+    const form = document.getElementById(account.role + "-form");
+    const success = form.querySelector(".form-success");
 
-  form.addEventListener("input", () => { success.hidden = true; });
-  onSubmit(form, async data => {
-    success.hidden = true;
-    await api("PATCH", "/profile", data);
-    success.hidden = false;
-  });
+    if (account.role === "player") {
+      const { sport_code, position_code, foot } = form.elements;
+      const updateSport = linkSport(sports, { sport: sport_code, position: position_code, foot });
+      sport_code.value = account.profile.sport_code ?? "";
+      updateSport();                                     // affiche les postes de ce sport avant de choisir le sien
+    }
+    for (const field of form.elements) if (field.name) field.value = account.profile[field.name] ?? "";
+    form.hidden = false;
 
-  // Adresse e-mail et mot de passe : les mêmes pour les joueurs et les clubs.
+    form.addEventListener("input", () => { success.hidden = true; });
+    onSubmit(form, async data => {
+      success.hidden = true;
+      const { profile } = await api("PATCH", "/profile", data);
+      // Le statut du club a changé (nouvelle vérification) : on recharge pour mettre le bandeau à jour.
+      if (profile.status !== account.profile.status) return location.reload();
+      success.hidden = false;
+    });
+  }
+
+  // Adresse e-mail et mot de passe : les mêmes pour tous les comptes.
   document.getElementById("email-status").textContent = account.verified
     ? t("Ton adresse : {email} (confirmée).", { email: account.email })
     : t("Ton adresse : {email} (pas encore confirmée).", { email: account.email });

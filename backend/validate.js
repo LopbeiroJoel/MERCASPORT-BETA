@@ -50,6 +50,18 @@ function password(body) {
   return value;
 }
 
+// Un site web. On n'accepte que http et https : un lien « javascript: » exécuterait du code
+// chez l'admin qui clique dessus.
+function website(body) {
+  const value = text(body, 'website', 'Site ou page officielle du club', { max: 250 });
+  let url;
+  try { url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value); } catch { url = null; }
+  if (!url || !url.hostname.includes('.') || url.username || url.href.length > 300) {
+    throw new HttpError(400, 'Site ou page officielle du club : adresse à vérifier, par exemple www.monclub.fr.', 'website');
+  }
+  return url.href;
+}
+
 // Un identifiant dans l'adresse arrive en texte : « 7 » devient 7.
 function id(value) {
   const number = Number(value);
@@ -74,4 +86,4 @@ async function sportFields(pool, body, { optional = false } = {}) {
   };
 }
 
-module.exports = { HttpError, text, choice, email, password, id, sportFields };
+module.exports = { HttpError, text, choice, email, password, website, id, sportFields };

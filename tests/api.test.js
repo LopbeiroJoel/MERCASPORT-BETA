@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
+const { createAdmin } = require('../scripts/create-admin');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 let db, server, base;
@@ -48,9 +49,18 @@ const expire = email => db.query(`UPDATE tokens SET expires_at = now() - INTERVA
   WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
 
 const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
-const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat' };
+const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat',
+  contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr' };
 const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
 const message = 'Bonjour, je suis disponible dès jeudi.';
+
+// L'admin traite la fiche d'un club, telle qu'il la voit dans sa liste.
+async function review(email, status, changes) {
+  for (const list of ['pending', 'approved', 'rejected']) {
+    const found = (await call('GET', '/admin/clubs?status=' + list, { who: 'admin' })).body.find(item => item.email === email);
+    if (found) return call('PATCH', '/admin/clubs/' + found.id, { who: 'admin', body: { status, name: found.name, website: found.website, note: 'Site introuvable.', ...changes } });
+  }
+}
 
 before(async () => {
   db = new PGlite();
@@ -64,6 +74,11 @@ before(async () => {
   // Les deux comptes principaux confirment leur e-mail, sinon ils ne pourraient ni postuler ni publier.
   await verify(lastToken('lea@test.fr'));
   await verify(lastToken('club@test.fr'));
+  // Le compte admin vient de la commande « npm run admin:create » : elle donne un lien pour choisir le mot de passe.
+  const token = (await createAdmin(db, 'Admin@test.fr')).split('#')[1];
+  await call('POST', '/auth/reset-password', { body: { token, password: 'motdepasse1' } });
+  people.admin = (await login('admin@test.fr', 'motdepasse1')).cookie;
+  assert.equal((await review('club@test.fr', 'approved')).status, 200);
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
 after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
@@ -183,7 +198,9 @@ test('profil : modification et vérification', async () => {
   assert.equal(saved.body.profile.position_code, 'MC');
   assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...good, position_code: 'XX' } })).status, 400);
   assert.equal((await call('PATCH', '/profile', { body: good })).status, 401);
-  assert.equal((await call('PATCH', '/profile', { who: 'club', body: { name: 'FC Test 2', city: 'Sélestat' } })).body.profile.name, 'FC Test 2');
+  const renamed = await call('PATCH', '/profile', { who: 'club', body: { ...club, description: 'Un club sympa.' } });
+  assert.equal(renamed.body.profile.description, 'Un club sympa.');
+  assert.equal(renamed.body.profile.status, 'approved');   // ni le nom ni le site n'ont changé
 });
 
 test('sports : les postes et les divisions restent dans leur sport', async () => {
@@ -386,6 +403,152 @@ test('e-mails : envoyés dans la langue de la page', async () => {
     assert.equal(sent.at(-1).subject, subject);
     assert.match(sent.at(-1).text, /nouveau-mot-de-passe\.html#[a-f0-9]{64}/);
   }
+});
+
+// ----- Étape 3 : clubs vérifiés, espace admin, signalements, blocage -----
+
+// Le nombre d'endroits publics où cette annonce apparaît : recherche, page du club, détail, compteur du sport.
+async function placesOf(adId, clubId) {
+  const count = async () => (await call('GET', '/sports')).body.find(sport => sport.code === 'volley').open_ads;
+  return {
+    search: (await call('GET', '/ads')).body.some(item => item.id === adId),
+    club: (await call('GET', `/clubs/${clubId}/ads`)).status,
+    detail: (await call('GET', '/ads/' + adId)).status,
+    count: await count(),
+  };
+}
+const volleyAd = { sport_code: 'volley', position_code: 'LI', division: 'R1', title: 'Libéro pour la R1', description: ad.description };
+
+test('club en attente : il prépare ses annonces, mais personne ne les voit avant sa validation', async () => {
+  await signUp('newClub', { ...club, email: 'attente@test.fr', name: 'Volley Attente' });
+  await verify(lastToken('attente@test.fr'));
+  const me = (await call('GET', '/auth/me', { who: 'newClub' })).body;
+  assert.equal(me.profile.status, 'pending');
+  assert.equal(me.profile.website, 'https://www.fc-test.fr/');
+  const before = await placesOf(0, 0);
+
+  const adId = (await call('POST', '/ads', { who: 'newClub', body: volleyAd })).body.id;
+  assert.deepEqual(await placesOf(adId, me.profile.id), { search: false, club: 404, detail: 404, count: before.count });
+  assert.equal((await call('GET', '/ads/' + adId, { who: 'player' })).status, 404);
+  assert.equal((await call('GET', '/ads/' + adId, { who: 'otherClub' })).status, 404);
+  assert.equal((await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } })).status, 404);
+  assert.equal((await call('POST', `/ads/${adId}/reports`, { who: 'player', body: { reason: 'fake' } })).status, 404);
+  // Lui la relit, et l'admin aussi.
+  const own = await call('GET', '/ads/' + adId, { who: 'newClub' });
+  assert.equal(own.status, 200);
+  assert.equal(own.body.is_visible, false);
+  assert.equal((await call('GET', '/ads/' + adId, { who: 'admin' })).status, 200);
+
+  // Refusé : toujours invisible, et le club lit la raison. Elle est obligatoire.
+  assert.equal((await review('attente@test.fr', 'rejected', { note: '' })).status, 400);
+  assert.equal((await review('attente@test.fr', 'rejected')).status, 200);
+  assert.equal((await call('GET', '/auth/me', { who: 'newClub' })).body.profile.review_note, 'Site introuvable.');
+  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+
+  // Il corrige sa fiche : nouvelle demande. Validé : l'annonce apparaît partout.
+  const fixed = { ...club, name: 'Volley Attente', website: 'https://volley-attente.fr' };
+  assert.equal((await call('PATCH', '/profile', { who: 'newClub', body: fixed })).body.profile.status, 'pending');
+  assert.equal((await review('attente@test.fr', 'approved')).status, 200);
+  assert.deepEqual(await placesOf(adId, me.profile.id), { search: true, club: 200, detail: 200, count: before.count + 1 });
+
+  // Il prend le nom d'un autre club : retour en vérification, l'annonce disparaît.
+  const stolen = await call('PATCH', '/profile', { who: 'newClub', body: { ...fixed, name: 'Racing des Quais' } });
+  assert.equal(stolen.body.profile.status, 'pending');
+  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+});
+
+test('validation : refusée si la fiche a changé depuis que l’admin l’a lue', async () => {
+  await signUp('fast', { ...club, email: 'rapide@test.fr', name: 'Nom Honnête' });
+  assert.equal((await review('rapide@test.fr', 'approved', { name: 'Ancien nom' })).status, 409);
+  assert.equal((await call('GET', '/auth/me', { who: 'fast' })).body.profile.status, 'pending');
+});
+
+test('inscription d’un club : contact et site demandés, liens dangereux refusés', async () => {
+  const register = changes => call('POST', '/auth/register', { body: { ...club, email: 'autre-club@test.fr', ...changes } });
+  for (const changes of [{ contact_name: '' }, { contact_role: '' }, { website: '' }, { website: 'monclub' },
+    { website: 'javascript:alert(1)' }, { website: 'ftp://club.fr' }, { website: 'https://moi:secret@club.fr' }]) {
+    assert.equal((await register(changes)).status, 400, JSON.stringify(changes));
+  }
+  // On ne choisit ni son statut ni son rôle.
+  await register({ status: 'approved', is_blocked: false });
+  const { rows } = await db.query("SELECT clubs.status, users.role FROM clubs JOIN users ON users.id = clubs.user_id WHERE users.email = 'autre-club@test.fr'");
+  assert.deepEqual(rows, [{ status: 'pending', role: 'club' }]);
+});
+
+test('espace admin : fermé aux visiteurs, aux joueurs et aux clubs', async () => {
+  const routes = [['GET', '/clubs?status=pending'], ['PATCH', '/clubs/1', { status: 'approved', name: 'x', website: 'x' }],
+    ['GET', '/reports'], ['PATCH', '/reports/1', { is_handled: true }], ['PATCH', '/ads/1', { is_open: false }],
+    ['GET', '/accounts'], ['PATCH', '/accounts/1', { is_blocked: true }]];
+  for (const [method, route, body] of routes) {
+    assert.equal((await call(method, '/admin' + route, { body })).status, 401, route);
+    assert.equal((await call(method, '/admin' + route, { who: 'player', body })).status, 403, route);
+    assert.equal((await call(method, '/admin' + route, { who: 'club', body })).status, 403, route);
+  }
+  assert.equal((await call('GET', '/admin/reports', { who: 'admin' })).status, 200);
+  // Un admin ne publie pas et ne postule pas.
+  assert.equal((await call('POST', '/ads', { who: 'admin', body: ad })).status, 403);
+  assert.equal((await call('POST', '/ads/1/applications', { who: 'admin', body: { message } })).status, 403);
+});
+
+test('commande admin:create : un compte joueur ne devient pas admin, la relancer redonne un lien', async () => {
+  await assert.rejects(createAdmin(db, 'lea@test.fr'), /déjà un compte/);
+  await assert.rejects(createAdmin(db, 'pasunmail'));
+  assert.match(await createAdmin(db, 'admin@test.fr'), /nouveau-mot-de-passe\.html#[a-f0-9]{64}$/);
+  const { rows } = await db.query("SELECT count(*)::int AS admins FROM users WHERE role = 'admin'");
+  assert.equal(rows[0].admins, 1);
+});
+
+test('signaler, puis retirer l’annonce : le club ne peut pas la rouvrir', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const report = (who, body) => call('POST', `/ads/${adId}/reports`, { who, body });
+  assert.equal((await report(undefined, { reason: 'fake' })).status, 401);
+  assert.equal((await report('player', { reason: 'nimporte' })).status, 400);
+  assert.equal((await report('player', { reason: 'scam', details: 'On m’a demandé de l’argent.' })).status, 201);
+  assert.equal((await report('player', { reason: 'scam' })).status, 409);
+  const listed = (await call('GET', '/admin/reports', { who: 'admin' })).body.find(item => item.ad_id === adId);
+  assert.equal(listed.reporter, 'lea@test.fr');
+  assert.equal(listed.club, 'FC Test');
+
+  assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } })).status, 200);
+  assert.ok((await call('GET', '/ads')).body.every(item => item.id !== adId));
+  assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
+  assert.ok((await call('GET', '/admin/reports', { who: 'admin' })).body.every(item => item.ad_id !== adId)); // classé
+  assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: true } })).status, 200);
+  assert.ok((await call('GET', '/ads')).body.some(item => item.id === adId));
+});
+
+test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces et candidatures masquées', async () => {
+  const block = async (email, is_blocked) => {
+    const found = (await call('GET', '/admin/accounts?q=' + email, { who: 'admin' })).body.find(item => item.email === email);
+    return call('PATCH', '/admin/accounts/' + found.id, { who: 'admin', body: { is_blocked } });
+  };
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  await signUp('troll', { email: 'troll@test.fr' });
+  await verify(lastToken('troll@test.fr'));
+  await call('POST', `/ads/${adId}/applications`, { who: 'troll', body: { message } });
+  const received = async () => (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.length;
+  const counted = async () => (await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === adId).total;
+  assert.deepEqual([await received(), await counted()], [1, 1]);
+
+  // Le joueur.
+  assert.equal((await block('troll@test.fr', true)).status, 200);
+  assert.equal((await call('GET', '/auth/me', { who: 'troll' })).body, null);
+  assert.equal((await login('troll@test.fr', player.password)).status, 403);
+  assert.equal((await login('troll@test.fr', 'mauvais-mot')).status, 401);   // ne révèle rien sans le bon mot de passe
+  assert.deepEqual([await received(), await counted()], [0, 0]);
+
+  // Le club : ses annonces disparaissent, puis reviennent quand on le débloque.
+  assert.equal((await block('club@test.fr', true)).status, 200);
+  assert.equal((await call('GET', '/auth/me', { who: 'club' })).body, null);
+  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+  assert.ok((await call('GET', '/ads')).body.every(item => item.club !== 'FC Test'));
+  assert.equal((await block('club@test.fr', false)).status, 200);
+  assert.equal((await call('GET', '/ads/' + adId)).status, 200);
+  people.club = (await login('club@test.fr', club.password)).cookie;
+  assert.notEqual((await call('GET', '/auth/me', { who: 'club' })).body, null);
+
+  // Un admin ne peut pas être bloqué, même par lui-même.
+  assert.equal((await block('admin@test.fr', true)).status, 404);
 });
 
 test('adresse inconnue : 404', async () => {

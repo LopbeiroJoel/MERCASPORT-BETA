@@ -25,6 +25,8 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Joueur | `thomas@mercasport.example` | `mercasport` |
 | Club de football | `cerf-volant@mercasport.example` | `mercasport` |
 | Club multisport | `ill@mercasport.example` | `mercasport` |
+| Club en attente | `trois-ponts@mercasport.example` | `mercasport` |
+| Admin | `admin@mercasport.example` | `mercasport` |
 
 ## Le trajet d'une demande
 
@@ -39,13 +41,14 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les 10 tables, la liste des sports, postes et divisions | `database/schema.sql` |
+| Les 11 tables, la liste des sports, postes et divisions | `database/schema.sql` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
+| L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
 | La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
@@ -59,7 +62,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 users ─── sessions
   ├────── tokens   (les liens envoyés par e-mail)
   ├────── players ─── applications ─── ads
-  └────── clubs ────────────────────────┘
+  └────── clubs ────────────────────────┴── reports   (les signalements d'annonces)
 
 sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
@@ -73,6 +76,32 @@ mot de passe (1 h). Comme pour `sessions`, la base n'en garde que l'empreinte, e
 
 Un club n'a pas de sport attitré : il le choisit à chaque annonce, car certains clubs en ont plusieurs.
 La base refuse un poste ou une division qui n'appartient pas au sport de l'annonce.
+
+Deux « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
+`visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
+de joueurs non bloqués. **Une page publique doit toujours lire `visible_clubs`, jamais `clubs`.**
+
+## Vérifier les clubs
+
+1. Un club s'inscrit : il est « en attente ». Il peut préparer ses annonces, mais personne d'autre ne les voit.
+2. Un admin ouvre `admin.html`, vérifie le contact et le site du club, puis valide ou refuse en donnant la raison.
+3. Un club refusé corrige sa fiche dans son profil : cela renvoie une demande.
+
+Un club validé qui change de nom ou de site repasse en attente. Sans cette règle, il pourrait se faire valider
+puis prendre le nom d'un autre club.
+
+Dans le même espace, un admin lit les signalements, retire une annonce (le club ne peut pas la rouvrir)
+et bloque un compte (déconnecté tout de suite, annonces et candidatures masquées).
+
+Créer un admin, sur une vraie base :
+
+```bash
+npm run admin:create -- ton@adresse.fr
+```
+
+La commande affiche un lien, valable 1 heure, pour choisir le mot de passe sur le site. On ne tape jamais
+de mot de passe dans le terminal. La relancer avec la même adresse donne un nouveau lien.
+L'adresse ne doit pas déjà servir à un compte joueur ou club.
 
 ## Ajouter un sport
 
@@ -120,6 +149,11 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `PATCH /ads/:id` | club | clôturer ou rouvrir |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
+| `POST /ads/:id/reports` | joueur ou club | signaler une annonce |
+| `GET /admin/clubs?status=`, `PATCH /admin/clubs/:id` | admin | lister, valider ou refuser les clubs |
+| `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements |
+| `PATCH /admin/ads/:id` | admin | retirer ou rétablir une annonce |
+| `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
 Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas connecté,
 `403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait, `429` trop d'essais.
@@ -139,7 +173,7 @@ elle ne peut pas se brancher par erreur sur la base de la V1.
 2. `npm run db:setup` crée les tables. Ajoute `-- --demo` pour les données fictives, **jamais sur le site en ligne** : leur mot de passe est public.
 3. `npm start`.
 
-Si tu as déjà créé une base V2 avant l'arrivée des e-mails, elle n'a pas la table `tokens` : recrée-la.
+Si tu as déjà créé une base V2, elle n'a pas les dernières tables et colonnes (e-mails, vérification des clubs) : recrée-la.
 
 Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la V2 ne démarre pas.
 
@@ -165,4 +199,6 @@ Si un envoi échoue, l'action du site réussit quand même (l'inscription par ex
 - Seule la connexion limite les essais. Mot de passe oublié, renvoi du lien et « mot de passe actuel » n'ont pas encore de limite (étape 6).
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
-- Pas encore de messagerie, de modération ni d'administration.
+- Un club n'est pas prévenu par e-mail quand il est validé ou refusé : il le voit en revenant sur le site (étape 5).
+- Il faut un compte confirmé pour signaler une annonce. Le nombre de signalements n'est pas encore limité (étape 6).
+- Pas encore de messagerie.

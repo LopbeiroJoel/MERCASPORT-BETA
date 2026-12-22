@@ -40,6 +40,21 @@
         <label for="name">Nom du club</label>
         <input id="name" name="name" type="text" autocomplete="organization" maxlength="150" required>
       </div>
+        <p>On vérifie chaque club avant d’afficher ses annonces. Les trois informations suivantes servent à ça et ne sont pas publiées.</p>
+      <div class="field">
+        <label for="contact_name">Ton nom</label>
+        <input id="contact_name" name="contact_name" type="text" autocomplete="name" maxlength="150" required>
+      </div>
+      <div class="field">
+        <label for="contact_role">Ton rôle dans le club</label>
+        <input id="contact_role" name="contact_role" aria-describedby="contact_role-hint" type="text" maxlength="100" required>
+        <small id="contact_role-hint">Par exemple : secrétaire, entraîneur.</small>
+      </div>
+      <div class="field">
+        <label for="website">Site ou page officielle du club</label>
+        <input id="website" name="website" aria-describedby="website-hint" type="text" inputmode="url" autocomplete="url" maxlength="250" required>
+        <small id="website-hint">Le site du club, sa page Facebook ou sa page sur le site de la fédération.</small>
+      </div>
         </fieldset>
       <div class="field">
         <label for="city">Ville</label>

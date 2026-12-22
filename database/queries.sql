@@ -3,7 +3,7 @@
 -- 1. Toutes les annonces ouvertes, avec le nom du club et du poste.
 SELECT ads.id, ads.title, ads.division, clubs.name AS club, clubs.city, sports.label AS sport, positions.label AS poste
 FROM ads
-JOIN clubs     ON clubs.id = ads.club_id
+JOIN visible_clubs AS clubs ON clubs.id = ads.club_id
 JOIN sports    ON sports.code = ads.sport_code
 JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
 WHERE ads.is_open

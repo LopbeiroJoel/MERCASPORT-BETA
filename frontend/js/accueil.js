@@ -23,5 +23,5 @@ function sportTile(sport) {
 
 document.getElementById("sports").append(...sports.map(sportTile));
 document.getElementById("sports-status").hidden = sports.length > 0;
-if (account?.role === "player") document.getElementById("club-call").hidden = true;
+if (account && account.role !== "club") document.getElementById("club-call").hidden = true;
 showLatest("/ads", { showSport: true });

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
 const { printMail } = require('../backend/mail');
+const { hashPassword } = require('../backend/auth');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
@@ -13,13 +14,19 @@ async function main() {
   const db = new PGlite();
   await db.exec(read('schema.sql'));
   await db.exec(read('seed.sql'));
+  // L'admin de démo est créé ici, et pas dans seed.sql : son mot de passe est public,
+  // il ne doit jamais pouvoir se retrouver dans une vraie base.
+  await db.query("INSERT INTO users (email, password_hash, role, email_verified_at) VALUES ($1, $2, 'admin', now())",
+    ['admin@mercasport.example', await hashPassword('mercasport')]);
   const port = Number(process.env.PORT || 3000);
   // En démo, les e-mails sont affichés ici, dans le terminal : rien ne part.
   createApp(db, { demo: true, sendMail: printMail }).listen(port, () => {
     console.log(`\n  MercaSport (démo) : http://localhost:${port}\n`);
     console.log('  Joueur                : thomas@mercasport.example       Mot de passe : mercasport');
     console.log('  Club de football      : cerf-volant@mercasport.example  Mot de passe : mercasport');
-    console.log('  Club multisport       : ill@mercasport.example          Mot de passe : mercasport\n');
+    console.log('  Club multisport       : ill@mercasport.example          Mot de passe : mercasport');
+    console.log('  Club en attente       : trois-ponts@mercasport.example  Mot de passe : mercasport');
+    console.log('  Admin                 : admin@mercasport.example        Mot de passe : mercasport\n');
   });
 }
 main();

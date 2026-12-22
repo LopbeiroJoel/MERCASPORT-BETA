@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration, MercaSport</title>
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Espace réservé aux administrateurs.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <script src="js/lang.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section">
+      <h1>Administration</h1>
+      <p id="error" class="form-error" role="alert" hidden></p>
+
+      <section aria-labelledby="clubs-title">
+        <div class="section-head">
+          <h2 id="clubs-title">Clubs</h2>
+          <div class="field inline">
+            <label for="club-status">Afficher</label>
+            <select id="club-status">
+              <option value="pending">À vérifier</option>
+              <option value="approved">Validés</option>
+              <option value="rejected">Refusés</option>
+            </select>
+          </div>
+        </div>
+        <p id="clubs-info" role="status">Chargement…</p>
+        <ul id="clubs" class="ad-list"></ul>
+      </section>
+
+      <section class="admin-section" aria-labelledby="reports-title">
+        <h2 id="reports-title">Signalements</h2>
+        <p id="reports-info" role="status">Chargement…</p>
+        <ul id="reports" class="ad-list"></ul>
+      </section>
+
+      <section class="admin-section" aria-labelledby="accounts-title">
+        <h2 id="accounts-title">Comptes</h2>
+        <form id="search" class="search-line" role="search">
+          <div class="field">
+            <label for="q">Nom ou e-mail</label>
+            <input id="q" name="q" type="search" maxlength="100">
+          </div>
+          <button class="button" type="submit">Rechercher</button>
+        </form>
+        <p id="accounts-info" role="status">Chargement…</p>
+        <ul id="accounts" class="ad-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

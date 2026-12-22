@@ -47,7 +47,9 @@ async function adItem(ad) {
       el("div", {}, el("h3", {}, el("a", { href: `offre.html?id=${ad.id}` }, ad.title)),
         el("p", {}, ad.is_open
           ? t("{sport}, publiée {date}", { sport: t(ad.sport), date: since(ad.created_at) })
-          : t("{sport}, annonce clôturée", { sport: t(ad.sport) }))),
+          : ad.closed_by_admin
+            ? t("{sport}, annonce retirée par MercaSport", { sport: t(ad.sport) })
+            : t("{sport}, annonce clôturée", { sport: t(ad.sport) }))),
       el("span", { class: "side" }, ad.pending ? t("{n} à traiter", { n: ad.pending }) : null)),
     el("div", { class: "ad-tools" },
       ad.total
@@ -56,7 +58,7 @@ async function adItem(ad) {
           onclick: () => run(() => { if (!opened.delete(ad.id)) opened.add(ad.id); }),
         }, isOpened ? t("Masquer les candidatures") : ad.total > 1 ? t("Voir les {n} candidatures", { n: ad.total }) : t("Voir la candidature"))
         : el("span", {}, t("Aucune candidature")),
-      el("button", {
+      ad.closed_by_admin ? null : el("button", {
         type: "button", class: "link-button",
         onclick: () => run(() => api("PATCH", `/ads/${ad.id}`, { is_open: !ad.is_open })),
       }, ad.is_open ? t("Clôturer l’annonce") : t("Rouvrir l’annonce"))),

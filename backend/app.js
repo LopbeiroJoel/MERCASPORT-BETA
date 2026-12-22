@@ -9,6 +9,7 @@ const accountRoutes = require('./routes/account');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
+const adminRoutes = require('./routes/admin');
 
 // « demo » vaut true seulement avec « npm run demo » (base temporaire et données fictives).
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
@@ -32,6 +33,7 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));
   app.use(applicationRoutes(pool));
+  app.use('/admin', adminRoutes(pool));
 
   // 4. Aucune adresse n'a répondu.
   app.use((req, res) => res.status(404).json({ error: 'Page ou donnée introuvable.' }));

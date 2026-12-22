@@ -1,4 +1,4 @@
--- MercaSport V2 : les 10 tables du site.
+-- MercaSport V2 : les 11 tables du site.
 -- À lancer sur une base NEUVE. Si une table du même nom existe déjà,
 -- PostgreSQL s'arrête avec une erreur et ne modifie rien (BEGIN ... COMMIT).
 BEGIN;
@@ -8,8 +8,9 @@ CREATE TABLE users (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email         VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,                     -- jamais le mot de passe en clair
-  role          VARCHAR(10) NOT NULL CHECK (role IN ('player', 'club')),
+  role          VARCHAR(10) NOT NULL CHECK (role IN ('player', 'club', 'admin')),
   email_verified_at TIMESTAMPTZ,                   -- vide tant que l'adresse n'est pas confirmée
+  is_blocked    BOOLEAN NOT NULL DEFAULT false,    -- true = bloqué par un admin, ne peut plus se connecter
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -65,12 +66,27 @@ CREATE TABLE players (
 
 -- 7. Les clubs : une fiche par compte club.
 CREATE TABLE clubs (
-  id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id     INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-  name        VARCHAR(150) NOT NULL,
-  city        VARCHAR(100) NOT NULL,
-  description VARCHAR(1000) NOT NULL DEFAULT ''
+  id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id      INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  name         VARCHAR(150) NOT NULL,
+  city         VARCHAR(100) NOT NULL,
+  description  VARCHAR(1000) NOT NULL DEFAULT '',
+  -- De quoi vérifier que la personne représente bien le club. Seuls les admins le voient.
+  contact_name VARCHAR(150) NOT NULL,              -- ex. Camille Martin
+  contact_role VARCHAR(100) NOT NULL,              -- ex. Secrétaire
+  website      VARCHAR(300) NOT NULL,              -- site ou page officielle du club
+  status       VARCHAR(10) NOT NULL DEFAULT 'pending'
+               CHECK (status IN ('pending', 'approved', 'rejected')),
+  review_note  VARCHAR(500) NOT NULL DEFAULT ''    -- la raison d'un refus, montrée au club
 );
+
+-- Une « vue » est une requête enregistrée, qu'on lit comme une table.
+-- Celle-ci ne contient que les clubs validés et non bloqués : les pages publiques
+-- la lisent à la place de « clubs », et ne peuvent donc pas montrer un club non vérifié.
+CREATE VIEW visible_clubs AS
+SELECT clubs.id, clubs.user_id, clubs.name, clubs.city, clubs.description
+FROM clubs JOIN users ON users.id = clubs.user_id
+WHERE clubs.status = 'approved' AND NOT users.is_blocked;
 
 -- 8. Les annonces publiées par les clubs.
 CREATE TABLE ads (
@@ -82,7 +98,8 @@ CREATE TABLE ads (
   foot          VARCHAR(20) CHECK (foot IN ('Droit', 'Gauche', 'Deux pieds')),  -- NULL = peu importe
   title         VARCHAR(120) NOT NULL,
   description   VARCHAR(3000) NOT NULL,
-  is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = le club a clôturé l'annonce
+  is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = annonce clôturée
+  closed_by_admin BOOLEAN NOT NULL DEFAULT false,  -- true = retirée par un admin : le club ne peut pas la rouvrir
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- Ces deux liens empêchent de publier un pivot de football ou une division d'un autre sport.
   FOREIGN KEY (sport_code, position_code) REFERENCES positions(sport_code, code),
@@ -110,6 +127,27 @@ CREATE TABLE tokens (
   purpose    VARCHAR(10) NOT NULL CHECK (purpose IN ('verify', 'reset')),  -- verify : confirmer ; reset : mot de passe
   email      VARCHAR(255),                         -- verify : l'adresse à qui le lien a été envoyé
   expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- Les candidatures sans celles des joueurs bloqués : ce que voit un club.
+CREATE VIEW visible_applications AS
+SELECT applications.id, applications.ad_id, applications.player_id, applications.message,
+       applications.status, applications.created_at
+FROM applications
+JOIN players ON players.id = applications.player_id
+JOIN users   ON users.id = players.user_id
+WHERE NOT users.is_blocked;
+
+-- 11. Les signalements d'annonces, à lire par un admin.
+CREATE TABLE reports (
+  id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ad_id      INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- qui a signalé
+  reason     VARCHAR(10) NOT NULL CHECK (reason IN ('fake', 'abusive', 'scam', 'other')),
+  details    VARCHAR(1000) NOT NULL DEFAULT '',
+  is_handled BOOLEAN NOT NULL DEFAULT false,       -- true = un admin s'en est occupé
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (ad_id, user_id)                          -- un seul signalement par personne et par annonce
 );
 
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.

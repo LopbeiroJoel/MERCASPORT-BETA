@@ -1,10 +1,10 @@
 // Compte : inscription, connexion, déconnexion, profil, e-mail et mot de passe.
 const express = require('express');
 const {
-  hashPassword, checkPassword, openSession, closeSession, closeSessions, requireRole,
+  hashPassword, checkPassword, openSession, closeSession, closeSessions, requireRole, requireLogin,
   createToken, linkToken, LINK_EXPIRED,
 } = require('../auth');
-const { HttpError, text, choice, email, password, sportFields } = require('../validate');
+const { HttpError, text, choice, email, password, website, sportFields } = require('../validate');
 
 // Limite les essais de mot de passe : 10 échecs en 15 minutes, puis pause.
 // La liste vit dans la mémoire du serveur : elle repart de zéro s'il redémarre.
@@ -22,12 +22,23 @@ module.exports = (pool, sendLink) => {
 
   // La fiche complète de la personne connectée.
   async function findAccount(user) {
+    const account = { role: user.role, email: user.email, verified: user.verified, profile: null };
+    if (user.role === 'admin') return account;           // un admin n'a pas de fiche
     const table = user.role === 'club'
-      ? 'SELECT id, name, city, description FROM clubs WHERE user_id = $1'
+      ? `SELECT id, name, city, description, contact_name, contact_role, website, status, review_note
+         FROM clubs WHERE user_id = $1`
       : 'SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio FROM players WHERE user_id = $1';
     const { rows } = await pool.query(table, [user.id]);
-    return { role: user.role, email: user.email, verified: user.verified, profile: rows[0] };
+    return { ...account, profile: rows[0] };
   }
+
+  // Ce qu'on demande à un club pour vérifier qui il est.
+  const clubIdentity = body => [
+    text(body, 'name', 'Nom du club', { max: 150 }),
+    text(body, 'contact_name', 'Ton nom', { max: 150 }),
+    text(body, 'contact_role', 'Ton rôle dans le club', { max: 100 }),
+    website(body),
+  ];
 
   // Redemande le mot de passe avant une action sensible. « field » : le champ à signaler en cas d'erreur.
   async function confirmPassword(userId, value, field) {
@@ -42,13 +53,14 @@ module.exports = (pool, sendLink) => {
     const secret = password(req.body);
     const city = text(req.body, 'city', 'Ville', { max: 100 });
     const names = role === 'club'
-      ? [text(req.body, 'name', 'Nom du club', { max: 150 })]
+      ? clubIdentity(req.body)
       : [text(req.body, 'first_name', 'Prénom', { max: 100 }), text(req.body, 'last_name', 'Nom', { max: 100 })];
 
     // WITH crée le compte, puis sa fiche, dans une seule requête :
-    // soit les deux sont créés, soit aucun.
+    // soit les deux sont créés, soit aucun. Un club commence « en attente » (voir schema.sql).
     const profileSql = role === 'club'
-      ? 'INSERT INTO clubs (user_id, city, name) SELECT id, $4, $5 FROM new_user RETURNING user_id'
+      ? `INSERT INTO clubs (user_id, city, name, contact_name, contact_role, website)
+         SELECT id, $4, $5, $6, $7, $8 FROM new_user RETURNING user_id`
       : 'INSERT INTO players (user_id, city, first_name, last_name) SELECT id, $4, $5, $6 FROM new_user RETURNING user_id';
     let userId;
     try {
@@ -79,7 +91,7 @@ module.exports = (pool, sendLink) => {
       throw new HttpError(429, 'Trop d’essais. Attends 15 minutes avant de recommencer.');
     }
 
-    const { rows } = await pool.query('SELECT id, role, password_hash FROM users WHERE email = $1', [mail]);
+    const { rows } = await pool.query('SELECT id, role, password_hash, is_blocked FROM users WHERE email = $1', [mail]);
     fakeHash ??= await hashPassword('aucun-compte');
     const valid = await checkPassword(secret, rows[0]?.password_hash || fakeHash);
     if (!rows[0] || !valid) {
@@ -90,6 +102,8 @@ module.exports = (pool, sendLink) => {
       throw new HttpError(401, 'E-mail ou mot de passe incorrect.');
     }
     failures.delete(key);
+    // Dit seulement à qui connaît le mot de passe : les autres n'apprennent rien sur ce compte.
+    if (rows[0].is_blocked) throw new HttpError(403, 'Ce compte a été bloqué par l’équipe de MercaSport.');
     await openSession(pool, res, rows[0].id);
     res.json({ role: rows[0].role });
   });
@@ -107,7 +121,7 @@ module.exports = (pool, sendLink) => {
   // ----- Confirmer son adresse e-mail -----
 
   // Renvoyer le lien de confirmation. L'ancien lien ne marche plus.
-  router.post('/auth/send-verification', requireRole('player', 'club'), async (req, res) => {
+  router.post('/auth/send-verification', requireLogin, async (req, res) => {
     if (req.user.verified) throw new HttpError(409, 'Ton adresse e-mail est déjà confirmée.');
     await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email), langOf(req));
     res.json({ message: `Un nouveau lien vient d’être envoyé à ${req.user.email}.` });
@@ -166,7 +180,7 @@ module.exports = (pool, sendLink) => {
   // ----- Depuis le profil -----
 
   // Changer de mot de passe : l'ancien est demandé. Les autres navigateurs sont déconnectés.
-  router.patch('/auth/password', requireRole('player', 'club'), async (req, res) => {
+  router.patch('/auth/password', requireLogin, async (req, res) => {
     const secret = password(req.body);
     await confirmPassword(req.user.id, req.body?.current_password, 'current_password');
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(secret), req.user.id]);
@@ -178,7 +192,7 @@ module.exports = (pool, sendLink) => {
   // Changer d'e-mail : un lien part à la nouvelle adresse, qui ne remplace l'ancienne qu'une fois ouvert.
   // Le mot de passe est demandé : sinon, quelqu'un qui trouve une session ouverte pourrait
   // mettre son adresse, puis faire « mot de passe oublié » et prendre le compte.
-  router.patch('/auth/email', requireRole('player', 'club'), async (req, res) => {
+  router.patch('/auth/email', requireLogin, async (req, res) => {
     const mail = email(req.body);
     await confirmPassword(req.user.id, req.body?.password, 'password');
     if (mail === req.user.email) throw new HttpError(400, 'C’est déjà ton adresse e-mail.', 'email');
@@ -192,10 +206,15 @@ module.exports = (pool, sendLink) => {
   router.patch('/profile', requireRole('player', 'club'), async (req, res) => {
     const city = text(req.body, 'city', 'Ville', { max: 100 });
     if (req.user.role === 'club') {
-      const name = text(req.body, 'name', 'Nom du club', { max: 150 });
       const description = text(req.body, 'description', 'Présentation', { max: 1000, optional: true });
-      await pool.query('UPDATE clubs SET name = $1, city = $2, description = $3 WHERE id = $4',
-        [name, city, description, req.user.club_id]);
+      // Un club validé qui change de nom ou de site repasse en vérification : sinon il suffirait
+      // d'être validé une fois pour prendre ensuite le nom d'un autre club.
+      // Un club refusé qui corrige sa fiche demande une nouvelle vérification.
+      await pool.query(`
+        UPDATE clubs SET name = $1::text, contact_name = $2, contact_role = $3, website = $4::text,
+          city = $5, description = $6,
+          status = CASE WHEN status = 'rejected' OR name <> $1::text OR website <> $4::text THEN 'pending' ELSE status END
+        WHERE id = $7`, [...clubIdentity(req.body), city, description, req.user.club_id]);
     } else {
       const { sport, position, foot } = await sportFields(pool, req.body, { optional: true });
       await pool.query(`

@@ -79,24 +79,31 @@ function readSession(pool) {
         JOIN users        ON users.id = sessions.user_id
         LEFT JOIN players ON players.user_id = users.id
         LEFT JOIN clubs   ON clubs.user_id = users.id
-        WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`, [fingerprint(token)]);
+        WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT users.is_blocked`, [fingerprint(token)]);
       req.user = rows[0] || null;
     }
     next();
   };
 }
 
+const FORBIDDEN = {
+  player: 'Action réservée aux joueurs.',
+  club: 'Action réservée aux clubs.',
+  admin: 'Action réservée aux administrateurs.',
+};
+
 // À placer devant une route réservée : requireRole('club').
 // 401 = pas connecté ; 403 = connecté, mais pas avec le bon type de compte.
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) throw new HttpError(401, 'Connecte-toi pour continuer.');
-    if (!roles.includes(req.user.role)) {
-      throw new HttpError(403, roles[0] === 'club' ? 'Action réservée aux clubs.' : 'Action réservée aux joueurs.');
-    }
+    if (!roles.includes(req.user.role)) throw new HttpError(403, FORBIDDEN[roles[0]]);
     next();
   };
 }
+
+// N'importe quel compte connecté.
+const requireLogin = requireRole('player', 'club', 'admin');
 
 // À placer après requireRole : bloque tant que l'adresse e-mail n'est pas confirmée.
 function requireVerified(req, res, next) {
@@ -131,6 +138,6 @@ function linkToken(body) {
 }
 
 module.exports = {
-  hashPassword, checkPassword, openSession, closeSession, closeSessions, readSession, requireRole, requireVerified,
+  hashPassword, checkPassword, openSession, closeSession, closeSessions, readSession, requireRole, requireLogin, requireVerified,
   createToken, linkToken, LINK_EXPIRED,
 };

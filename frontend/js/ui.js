@@ -35,6 +35,14 @@ export function since(isoDate) {
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
 
+// Les motifs de signalement d'une annonce.
+export const REASONS = {
+  fake: t("Fausse annonce ou faux club"),
+  scam: t("Demande d’argent ou arnaque"),
+  abusive: t("Contenu insultant ou déplacé"),
+  other: t("Autre raison"),
+};
+
 // La chasuble d'un poste. Le sport donne sa couleur.
 export const bib = (code, sport) => el("span", { class: "bib", "data-sport": sport, "aria-hidden": "true" }, tCode(sport, code));
 
@@ -133,5 +141,5 @@ export function onSubmit(form, send) {
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
   if (/^[a-z]+\.html(\?id=\d+)?$/.test(wanted)) return wanted;
-  return role === "club" ? "club.html" : "offres.html";
+  return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
 }

@@ -27,6 +27,7 @@ function drawHeader(account) {
   } else {
     if (account.role === "player") links.push(link("candidatures.html", t("Mes candidatures")));
     if (account.role === "club") links.push(link("club.html", t("Mes annonces")));
+    if (account.role === "admin") links.push(link("admin.html", t("Administration")));
     links.push(link("profil.html", t("Mon profil")));
     links.push(languageButton, el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
     if (account.role === "club" && page !== "club.html") links.push(link("publier.html", t("Publier une annonce"), "button"));
@@ -74,9 +75,15 @@ export const sports = allSports.map(sport => ({
 }));
 drawHeader(account);
 
-// Tant que l'adresse e-mail n'est pas confirmée, un bandeau le rappelle en haut de chaque page.
+// Un bandeau en haut de chaque page, quand il reste quelque chose à faire sur le compte.
+function drawNotice(...content) {
+  document.getElementById("main").prepend(
+    el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, el("p", {}, ...content))));
+}
+
+// Tant que l'adresse e-mail n'est pas confirmée.
 function drawEmailNotice() {
-  const text = el("p", {}, account.role === "club"
+  const text = el("span", {}, account.role === "club"
     ? t("Confirme ton adresse e-mail pour pouvoir publier une annonce : ouvre le lien envoyé à {email}. ", { email: account.email })
     : t("Confirme ton adresse e-mail pour pouvoir postuler : ouvre le lien envoyé à {email}. ", { email: account.email }));
   const resend = el("button", {
@@ -88,12 +95,24 @@ function drawEmailNotice() {
       } catch (error) {
         text.textContent = error.message;
       }
+      resend.remove();
     },
   }, t("Renvoyer le lien"));
-  text.append(resend);
-  document.getElementById("main").prepend(el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, text)));
+  drawNotice(text, resend);
 }
+
+// Tant que le club n'est pas validé par un admin : ses annonces sont invisibles, il doit le savoir.
+function drawClubNotice({ status, review_note }) {
+  if (status === "pending") {
+    drawNotice(t("On vérifie ton club. Tu peux déjà préparer tes annonces : elles seront visibles dès qu’il sera validé."));
+  } else {
+    drawNotice(t("Ton club n’a pas été validé. Raison : {note} ", { note: review_note }),
+      el("a", { href: "profil.html" }, t("Corrige sa fiche pour demander une nouvelle vérification")));
+  }
+}
+
 if (account && !account.verified && page !== "verifier-email.html") drawEmailNotice();
+else if (account?.role === "club" && account.profile.status !== "approved") drawClubNotice(account.profile);
 
 // En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));

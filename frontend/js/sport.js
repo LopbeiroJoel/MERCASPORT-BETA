@@ -34,6 +34,6 @@ function showSport() {
   document.getElementById("latest-title").textContent = t("Les dernières annonces de {sport}", { sport: name });
   document.getElementById("all-ads").href = "offres.html?sport=" + sport.code;
   document.getElementById("publish-link").href = "publier.html?sport=" + sport.code;
-  if (account?.role === "player") document.getElementById("club-call").hidden = true;
+  if (account && account.role !== "club") document.getElementById("club-call").hidden = true;
   showLatest("/ads?sport=" + sport.code);
 }

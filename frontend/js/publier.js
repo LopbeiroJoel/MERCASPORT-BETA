@@ -5,7 +5,7 @@ import { t } from "./i18n.js";
 import { onSubmit, linkSport } from "./ui.js";
 
 const status = document.getElementById("status");
-if (account?.role === "player") {
+if (account && account.role !== "club") {
   status.textContent = t("Seuls les clubs peuvent publier une annonce.");
 } else if (requireAccount("club")) {
   const form = document.getElementById("form");

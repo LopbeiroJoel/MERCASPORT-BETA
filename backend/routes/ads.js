@@ -1,16 +1,17 @@
 // Annonces : chercher, lire, publier, clôturer.
 const express = require('express');
 const { requireRole, requireVerified } = require('../auth');
-const { HttpError, text, id, sportFields } = require('../validate');
+const { HttpError, text, choice, id, sportFields } = require('../validate');
 
 // Le même début de requête sert à la liste et au détail.
-const SELECT_AD = `
-  SELECT ads.id, ads.title, ads.description, ads.division, ads.foot, ads.is_open, ads.created_at,
+// Par défaut, il lit « visible_clubs » : seulement les clubs validés et non bloqués.
+const selectAd = (clubs = 'visible_clubs') => `
+  SELECT ads.id, ads.title, ads.description, ads.division, ads.foot, ads.is_open, ads.closed_by_admin, ads.created_at,
          ads.sport_code, sports.label AS sport,
          ads.position_code, positions.label AS position, divisions.label AS division_label,
          clubs.id AS club_id, clubs.name AS club, clubs.city
   FROM ads
-  JOIN clubs     ON clubs.id = ads.club_id
+  JOIN ${clubs} AS clubs ON clubs.id = ads.club_id
   JOIN sports    ON sports.code = ads.sport_code
   JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
   JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division`;
@@ -36,40 +37,47 @@ module.exports = pool => {
     if (read('q')) add('(ads.title ILIKE ? OR ads.description ILIKE ? OR clubs.name ILIKE ?)', contains(read('q')));
 
     const { rows } = await pool.query(
-      `${SELECT_AD} WHERE ${conditions.join(' AND ')} ORDER BY ads.created_at DESC, ads.id DESC`, values);
+      `${selectAd()} WHERE ${conditions.join(' AND ')} ORDER BY ads.created_at DESC, ads.id DESC`, values);
     res.json(rows);
   });
 
   router.get('/ads/:id', async (req, res) => {
-    const { rows } = await pool.query(`${SELECT_AD} WHERE ads.id = $1`, [id(req.params.id)]);
+    const adId = id(req.params.id);
+    let { rows } = await pool.query(`${selectAd()} WHERE ads.id = $1`, [adId]);
+    const isVisible = Boolean(rows[0]);
+    // Le club relit ses propres annonces avant d'être validé, et un admin voit tout.
+    if (!isVisible && ['club', 'admin'].includes(req.user?.role)) {
+      ({ rows } = await pool.query(`${selectAd('clubs')} WHERE ads.id = $1 AND ($2 OR ads.club_id = $3)`,
+        [adId, req.user.role === 'admin', req.user.club_id ?? null]));
+    }
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     // Pour un joueur connecté : a-t-il déjà postulé ?
     const mine = req.user?.player_id
       ? await pool.query('SELECT status FROM applications WHERE ad_id = $1 AND player_id = $2',
         [rows[0].id, req.user.player_id])
       : { rows: [] };
-    res.json({ ...rows[0], my_application: mine.rows[0]?.status || null });
+    res.json({ ...rows[0], is_visible: isVisible, my_application: mine.rows[0]?.status || null });
   });
 
   router.get('/clubs/:id/ads', async (req, res) => {
     const clubId = id(req.params.id);
-    const club = await pool.query('SELECT id FROM clubs WHERE id = $1', [clubId]);
+    const club = await pool.query('SELECT id FROM visible_clubs WHERE id = $1', [clubId]);
     if (!club.rows[0]) throw new HttpError(404, 'Ce club n’existe pas.');
     const { rows } = await pool.query(
-      `${SELECT_AD} WHERE ads.club_id = $1 AND ads.is_open ORDER BY ads.created_at DESC, ads.id DESC`, [clubId]);
+      `${selectAd()} WHERE ads.club_id = $1 AND ads.is_open ORDER BY ads.created_at DESC, ads.id DESC`, [clubId]);
     res.json(rows);
   });
 
   // Les annonces du club connecté, ouvertes ou clôturées.
   router.get('/my/ads', requireRole('club'), async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT ads.id, ads.title, ads.division, ads.is_open, ads.created_at,
+      SELECT ads.id, ads.title, ads.division, ads.is_open, ads.closed_by_admin, ads.created_at,
              ads.sport_code, sports.label AS sport, ads.position_code,
              count(applications.id)::int AS total,
              count(applications.id) FILTER (WHERE applications.status = 'pending')::int AS pending
       FROM ads
       JOIN sports ON sports.code = ads.sport_code
-      LEFT JOIN applications ON applications.ad_id = ads.id
+      LEFT JOIN visible_applications AS applications ON applications.ad_id = ads.id
       WHERE ads.club_id = $1
       GROUP BY ads.id, sports.label
       ORDER BY ads.is_open DESC, ads.created_at DESC, ads.id DESC`, [req.user.club_id]);
@@ -92,11 +100,31 @@ module.exports = pool => {
   // Clôturer ou rouvrir une annonce.
   router.patch('/ads/:id', requireRole('club'), async (req, res) => {
     if (typeof req.body?.is_open !== 'boolean') throw new HttpError(400, 'is_open doit valoir true ou false.');
+    const mine = await pool.query('SELECT closed_by_admin FROM ads WHERE id = $1 AND club_id = $2',
+      [id(req.params.id), req.user.club_id]);
+    if (!mine.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
+    if (mine.rows[0].closed_by_admin) throw new HttpError(403, 'Cette annonce a été retirée par l’équipe de MercaSport.');
     const { rows } = await pool.query(
-      'UPDATE ads SET is_open = $1 WHERE id = $2 AND club_id = $3 RETURNING id, is_open',
+      'UPDATE ads SET is_open = $1 WHERE id = $2 AND club_id = $3 AND NOT closed_by_admin RETURNING id, is_open',
       [req.body.is_open, id(req.params.id), req.user.club_id]);
-    if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
     res.json(rows[0]);
+  });
+
+  // Signaler une annonce. Il faut un compte confirmé : cela évite les signalements en masse.
+  router.post('/ads/:id/reports', requireRole('player', 'club'), requireVerified, async (req, res) => {
+    const adId = id(req.params.id);
+    const reason = choice(req.body, 'reason', 'Motif', ['fake', 'abusive', 'scam', 'other']);
+    const details = text(req.body, 'details', 'Précisions', { max: 1000, optional: true });
+    const ad = await pool.query(`${selectAd()} WHERE ads.id = $1`, [adId]);
+    if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
+    try {
+      await pool.query('INSERT INTO reports (ad_id, user_id, reason, details) VALUES ($1, $2, $3, $4)',
+        [adId, req.user.id, reason, details]);
+    } catch (error) {
+      if (error.code === '23505') throw new HttpError(409, 'Tu as déjà signalé cette annonce.');
+      throw error;
+    }
+    res.status(201).json({ ok: true });
   });
 
   return router;

@@ -1,0 +1,128 @@
+// Espace admin : clubs à vérifier, signalements, comptes.
+// Cacher cette page ne protège rien : ce sont les routes /admin du serveur qui vérifient le rôle.
+import { api } from "./api.js";
+import { requireAccount } from "./layout.js";
+import { t } from "./i18n.js";
+import { el, plural, since, onSubmit, REASONS } from "./ui.js";
+
+const find = id => document.getElementById(id);
+const ROLES = { player: t("Joueur"), club: t("Club"), admin: t("Admin") };
+
+// Fait une action, puis redessine toute la page ; affiche le message si elle échoue.
+async function run(action) {
+  const error = find("error");
+  error.hidden = true;
+  try {
+    await action();
+  } catch (problem) {
+    error.textContent = problem.message;
+    error.hidden = false;
+    error.scrollIntoView({ block: "center" });
+  }
+  await showAll();
+}
+const button = (text, action, style = "button quiet") =>
+  el("button", { type: "button", class: style, onclick: () => run(action) }, text);
+
+// ----- Clubs -----
+
+function clubItem(club) {
+  // On renvoie le nom et le site affichés : le serveur refuse si le club les a changés entre-temps.
+  const answer = data => api("PATCH", "/admin/clubs/" + club.id, { ...data, name: club.name, website: club.website });
+  const refusal = el("form", { novalidate: "" },
+    el("p", { class: "form-error", role: "alert", hidden: "" }),
+    el("div", { class: "field" },
+      el("label", { for: "note-" + club.id }, t("Raison du refus")),
+      el("textarea", { id: "note-" + club.id, name: "note", rows: 3, maxlength: 500, required: "", "aria-describedby": `note-${club.id}-hint` }),
+      el("small", { id: `note-${club.id}-hint` }, t("Le club la lira, pour pouvoir corriger sa fiche."))),
+    el("button", { type: "submit", class: "button" }, t("Confirmer le refus")));
+  onSubmit(refusal, async data => { await answer({ status: "rejected", note: data.note }); await showAll(); });
+
+  return el("li", { class: "admin-item" },
+    el("div", {},
+      el("h3", {}, club.name),
+      el("p", {}, `${club.city}. `, t("Inscrit {date}, {ads}.", { date: since(club.created_at), ads: plural(club.ads, "annonce") })),
+      el("dl", { class: "facts" },
+        el("dt", {}, t("Contact")), el("dd", {}, `${club.contact_name}, ${club.contact_role}`),
+        el("dt", {}, t("Site")),
+        // noopener noreferrer : le site ouvert ne sait pas d'où vient l'admin et ne peut pas agir sur cette page.
+        el("dd", {}, el("a", { href: club.website, target: "_blank", rel: "noopener noreferrer" }, club.website)),
+        el("dt", {}, t("E-mail")),
+        el("dd", {}, el("a", { href: "mailto:" + club.email }, club.email), club.verified ? null : t(" (pas confirmé)"))),
+      club.description ? el("p", { class: "prose" }, club.description) : null,
+      club.status === "rejected" ? el("p", {}, t("Raison du refus : {note}", { note: club.review_note })) : null),
+    el("div", { class: "admin-actions" },
+      club.status === "approved" ? null : button(t("Valider le club"), () => answer({ status: "approved" }), "button"),
+      club.status === "rejected" ? null : el("details", {}, el("summary", {}, t("Refuser le club")), refusal)));
+}
+
+async function showClubs() {
+  const status = find("club-status").value;
+  const clubs = await api("GET", "/admin/clubs?status=" + status);
+  find("clubs").replaceChildren(...clubs.map(clubItem));
+  find("clubs-info").textContent = clubs.length ? plural(clubs.length, "club")
+    : status === "pending" ? t("Aucun club à vérifier.") : t("Aucun club ici.");
+}
+
+// ----- Signalements -----
+
+function reportItem(report) {
+  return el("li", { class: "admin-item" },
+    el("div", {},
+      el("h3", {}, el("a", { href: "offre.html?id=" + report.ad_id }, report.title)),
+      el("p", {}, `${report.club}. ${REASONS[report.reason]}.`),
+      report.details ? el("p", { class: "prose" }, report.details) : null,
+      el("p", {}, report.reporter
+        ? t("Signalé {date} par {email}.", { date: since(report.created_at), email: report.reporter })
+        : t("Signalé {date}.", { date: since(report.created_at) }))),
+    el("div", { class: "admin-actions" },
+      report.is_open ? button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button") : null,
+      button(t("Rien à signaler, classer"), () => api("PATCH", "/admin/reports/" + report.id, { is_handled: true })),
+      report.is_blocked ? null : blockButton(report.club_user_id, report.club, true)));
+}
+
+async function showReports() {
+  const reports = await api("GET", "/admin/reports");
+  find("reports").replaceChildren(...reports.map(reportItem));
+  find("reports-info").textContent = reports.length ? plural(reports.length, "signalement") : t("Aucun signalement à traiter.");
+}
+
+// ----- Comptes -----
+
+function blockButton(id, name, block) {
+  return button(block ? t("Bloquer le compte") : t("Débloquer le compte"), async () => {
+    // Bloquer déconnecte la personne et masque ses annonces : on demande confirmation.
+    if (block && !confirm(t("Bloquer {name} ? Son compte sera déconnecté et ses annonces masquées.", { name }))) return;
+    await api("PATCH", "/admin/accounts/" + id, { is_blocked: block });
+  });
+}
+
+function accountItem(user) {
+  const name = user.name || user.email;
+  return el("li", { class: "admin-item" },
+    el("div", {},
+      el("h3", {}, name),
+      el("p", {}, `${ROLES[user.role]}, ${user.email}. `, t("Inscrit {date}.", { date: since(user.created_at) })),
+      user.is_blocked ? el("p", { class: "status rejected" }, t("Compte bloqué")) : null),
+    user.role === "admin" ? null : el("div", { class: "admin-actions" }, blockButton(user.id, name, !user.is_blocked)));
+}
+
+async function showAccounts() {
+  const users = await api("GET", "/admin/accounts?q=" + encodeURIComponent(find("q").value.trim()));
+  find("accounts").replaceChildren(...users.map(accountItem));
+  find("accounts-info").textContent = users.length === 30 ? t("Les 30 premiers comptes. Précise ta recherche pour en voir d’autres.")
+    : users.length ? plural(users.length, "compte") : t("Aucun compte trouvé.");
+}
+
+async function showAll() {
+  // Chaque liste se charge à part : si l'une échoue, les autres s'affichent quand même.
+  const lists = { clubs: showClubs, reports: showReports, accounts: showAccounts };
+  await Promise.all(Object.entries(lists).map(([name, show]) =>
+    show().catch(error => { find(name + "-info").textContent = error.message; })));
+}
+
+if (requireAccount("admin")) {
+  find("club-status").addEventListener("change", showAll);
+  find("search").addEventListener("submit", event => { event.preventDefault(); showAll(); });
+  showAll();
+}

@@ -37,7 +37,8 @@ test('scripts : chaque t("...") est traduit, et aucun texte accentué n’est ou
   for (const file of list('frontend/js', '.js')) {
     if (/\/(en|courts|lang|i18n)\.js$/.test(file)) continue;
     const code = withoutComments(read(file));
-    for (const text of matches(code, /\bt\("([^"]*)"/g)) if (!(text in EN)) missing.push(`${file} : ${text}`);
+    // plural(3, "offre") traduit aussi son deuxième texte.
+    for (const text of [...matches(code, /\bt\("([^"]*)"/g), ...matches(code, /\bplural\([^"()]*(?:\([^()]*\)[^"()]*)*, "([^"]+)"\)/g)]) if (!(text in EN)) missing.push(`${file} : ${text}`);
     // Un texte français écrit sans t(...) resterait en français.
     for (const [literal, before] of [...code.matchAll(/(\bt\(|tMessage\([^"`]*)?("[^"\n]*"|`[^`]*`)/g)].map(match => [match[2], match[1]])) {
       if (ACCENTS.test(literal) && !before && literal !== '"Français"') missing.push(`${file} : ${literal} n’est pas dans t(...)`);

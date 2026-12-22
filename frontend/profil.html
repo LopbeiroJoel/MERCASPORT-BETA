@@ -71,6 +71,21 @@
         <label for="description">Présentation (facultatif)</label>
         <textarea id="description" name="description" rows="5" maxlength="1000"></textarea>
       </div>
+        <h2 class="form-title">Vérification du club</h2>
+        <p>Ces informations ne sont pas publiées. Si tu changes le nom ou le site du club, on le vérifie de nouveau : tes annonces sont masquées en attendant.</p>
+      <div class="field">
+        <label for="club_contact_name">Ton nom</label>
+        <input id="club_contact_name" name="contact_name" type="text" maxlength="150" required>
+      </div>
+      <div class="field">
+        <label for="club_contact_role">Ton rôle dans le club</label>
+        <input id="club_contact_role" name="contact_role" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="club_website">Site ou page officielle du club</label>
+        <input id="club_website" name="website" aria-describedby="club_website-hint" type="text" inputmode="url" maxlength="250" required>
+        <small id="club_website-hint">Le site du club, sa page Facebook ou sa page sur le site de la fédération.</small>
+      </div>
         <button class="button" type="submit">Enregistrer</button>
         <p class="form-success" role="status" hidden>Profil enregistré.</p>
       </form>

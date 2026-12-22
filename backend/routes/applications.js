@@ -10,7 +10,8 @@ module.exports = pool => {
   router.post('/ads/:id/applications', requireRole('player'), requireVerified, async (req, res) => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
-    const ad = await pool.query('SELECT is_open FROM ads WHERE id = $1', [adId]);
+    const ad = await pool.query(`
+      SELECT ads.is_open FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     if (!ad.rows[0].is_open) throw new HttpError(409, 'Le club a clôturé cette annonce.');
     try {
@@ -30,12 +31,14 @@ module.exports = pool => {
       SELECT applications.id, applications.status, applications.message, applications.created_at,
              ads.id AS ad_id, ads.title, ads.division, ads.is_open, ads.sport_code, ads.position_code,
              sports.label AS sport, clubs.name AS club, clubs.city,
-             CASE WHEN applications.status = 'accepted' THEN users.email END AS club_email
+             visible_clubs.id IS NOT NULL AS is_visible,
+             CASE WHEN applications.status = 'accepted' AND visible_clubs.id IS NOT NULL THEN users.email END AS club_email
       FROM applications
       JOIN ads    ON ads.id = applications.ad_id
       JOIN sports ON sports.code = ads.sport_code
       JOIN clubs  ON clubs.id = ads.club_id
       JOIN users  ON users.id = clubs.user_id
+      LEFT JOIN visible_clubs ON visible_clubs.id = clubs.id
       WHERE applications.player_id = $1
       ORDER BY applications.created_at DESC, applications.id DESC`, [req.user.player_id]);
     res.json(rows);
@@ -50,7 +53,7 @@ module.exports = pool => {
       SELECT applications.id, applications.status, applications.message, applications.created_at,
              players.first_name, players.last_name, players.city, players.phone, players.foot, players.bio,
              players.sport_code, sports.label AS sport, positions.label AS position, users.email
-      FROM applications
+      FROM visible_applications AS applications
       JOIN players        ON players.id = applications.player_id
       JOIN users          ON users.id = players.user_id
       LEFT JOIN sports    ON sports.code = players.sport_code
