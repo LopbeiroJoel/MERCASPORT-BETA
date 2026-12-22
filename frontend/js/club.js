@@ -1,6 +1,7 @@
 // Espace club : ses annonces et les candidatures reçues.
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
+import { t, tPosition } from "./i18n.js";
 import { el, bib, plural, since, STATUS } from "./ui.js";
 
 const status = document.getElementById("status");
@@ -18,18 +19,23 @@ function applicantItem(person) {
     type: "button", class: style,
     onclick: () => run(() => api("PATCH", `/applications/${person.id}`, { status: value })),
   }, text);
-  const details = [person.sport, person.position, person.foot && `pied fort : ${person.foot.toLowerCase()}`, person.city].filter(Boolean).join(", ") || "Profil à compléter";
+  const details = [
+    person.sport && t(person.sport),
+    person.position && tPosition(person.sport_code, person.position),
+    person.foot && t("pied fort : {foot}", { foot: t(person.foot).toLowerCase() }),
+    person.city,
+  ].filter(Boolean).join(", ");
 
   return el("li", {},
     el("h3", {}, `${person.first_name} ${person.last_name}`),
-    el("p", {}, `${details}. Candidature reçue ${since(person.created_at)}.`),
+    el("p", {}, t("{details}. Candidature reçue {date}.", { details, date: since(person.created_at) })),
     el("p", { class: "prose" }, person.message),
-    person.bio ? el("p", { class: "prose" }, `Son profil : ${person.bio}`) : null,
+    person.bio ? el("p", { class: "prose" }, t("Son profil : {bio}", { bio: person.bio })) : null,
     el("p", {}, el("a", { href: "mailto:" + person.email }, person.email), person.phone ? `, ${person.phone}` : null),
     person.status === "pending"
-      ? el("div", { class: "actions" }, answer("accepted", "Accepter", "button"), answer("rejected", "Refuser", "button quiet"))
+      ? el("div", { class: "actions" }, answer("accepted", t("Accepter"), "button"), answer("rejected", t("Refuser"), "button quiet"))
       : el("div", { class: "actions" }, el("span", { class: `status ${person.status}` }, STATUS[person.status]),
-        answer("pending", "Annuler cette réponse", "link-button")));
+        answer("pending", t("Annuler cette réponse"), "link-button")));
 }
 
 async function adItem(ad) {
@@ -39,19 +45,21 @@ async function adItem(ad) {
     el("div", { class: "ad-row" },
       el("span", { class: "division" }, ad.division), bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, el("a", { href: `offre.html?id=${ad.id}` }, ad.title)),
-        el("p", {}, ad.is_open ? `${ad.sport}, publiée ${since(ad.created_at)}` : `${ad.sport}, annonce clôturée`)),
-      el("span", { class: "side" }, ad.pending ? `${ad.pending} à traiter` : null)),
+        el("p", {}, ad.is_open
+          ? t("{sport}, publiée {date}", { sport: t(ad.sport), date: since(ad.created_at) })
+          : t("{sport}, annonce clôturée", { sport: t(ad.sport) }))),
+      el("span", { class: "side" }, ad.pending ? t("{n} à traiter", { n: ad.pending }) : null)),
     el("div", { class: "ad-tools" },
       ad.total
         ? el("button", {
           type: "button", class: "link-button", "aria-expanded": String(isOpened),
           onclick: () => run(() => { if (!opened.delete(ad.id)) opened.add(ad.id); }),
-        }, isOpened ? "Masquer les candidatures" : `Voir ${ad.total > 1 ? "les " : "la "}${ad.total > 1 ? plural(ad.total, "candidature") : "candidature"}`)
-        : el("span", {}, "Aucune candidature"),
+        }, isOpened ? t("Masquer les candidatures") : ad.total > 1 ? t("Voir les {n} candidatures", { n: ad.total }) : t("Voir la candidature"))
+        : el("span", {}, t("Aucune candidature")),
       el("button", {
         type: "button", class: "link-button",
         onclick: () => run(() => api("PATCH", `/ads/${ad.id}`, { is_open: !ad.is_open })),
-      }, ad.is_open ? "Clôturer l’annonce" : "Rouvrir l’annonce")),
+      }, ad.is_open ? t("Clôturer l’annonce") : t("Rouvrir l’annonce"))),
     people.length ? el("ul", { class: "applicants" }, ...people.map(applicantItem)) : null);
 }
 
@@ -59,7 +67,7 @@ async function showAds() {
   const ads = await api("GET", "/my/ads");
   const items = await Promise.all(ads.map(adItem));    // attend que toutes les lignes soient prêtes
   list.replaceChildren(...items);
-  status.textContent = ads.length ? plural(ads.length, "annonce") : "Tu n’as pas encore d’annonce. Publie la première.";
+  status.textContent = ads.length ? plural(ads.length, "annonce") : t("Tu n’as pas encore d’annonce. Publie la première.");
 }
 
 if (requireAccount("club")) run(() => {});

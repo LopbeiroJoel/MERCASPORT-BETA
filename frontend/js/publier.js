@@ -1,11 +1,12 @@
 // Publication d'une annonce (réservé aux clubs).
 import { api } from "./api.js";
 import { account, sports, requireAccount } from "./layout.js";
+import { t } from "./i18n.js";
 import { onSubmit, linkSport } from "./ui.js";
 
 const status = document.getElementById("status");
 if (account?.role === "player") {
-  status.textContent = "Seuls les clubs peuvent publier une annonce.";
+  status.textContent = t("Seuls les clubs peuvent publier une annonce.");
 } else if (requireAccount("club")) {
   const form = document.getElementById("form");
   const { sport_code, position_code, division, foot } = form.elements;

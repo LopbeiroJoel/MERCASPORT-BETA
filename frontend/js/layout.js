@@ -1,6 +1,9 @@
 // Le menu et le pied de page, écrits une seule fois pour tout le site.
 import { api } from "./api.js";
 import { el } from "./ui.js";
+import { t, tMessage, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
+
+translatePage();                                       // d'abord les textes de la page, puis le menu
 
 const page = location.pathname.split("/").pop() || "index.html";
 const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
@@ -15,18 +18,21 @@ async function logout() {
 }
 
 function drawHeader(account) {
-  const links = [link("offres.html", "Toutes les offres")];
+  const links = [link("offres.html", t("Toutes les offres"))];
+  // Le bouton est écrit dans l'autre langue, pour être compris de ceux qui en ont besoin.
+  const languageButton = el("button", { type: "button", class: "link-button push", lang: lang === "fr" ? "en" : "fr", onclick: switchLanguage },
+    lang === "fr" ? "English" : "Français");
   if (!account) {
-    links.push(link("connexion.html", "Se connecter", "push"), link("inscription.html", "Créer un compte", "button"));
+    links.push(languageButton, link("connexion.html", t("Se connecter")), link("inscription.html", t("Créer un compte"), "button"));
   } else {
-    if (account.role === "player") links.push(link("candidatures.html", "Mes candidatures"));
-    if (account.role === "club") links.push(link("club.html", "Mes annonces"));
-    links.push(link("profil.html", "Mon profil"));
-    links.push(el("button", { type: "button", class: "link-button push", onclick: logout }, "Se déconnecter"));
-    if (account.role === "club" && page !== "club.html") links.push(link("publier.html", "Publier une annonce", "button"));
+    if (account.role === "player") links.push(link("candidatures.html", t("Mes candidatures")));
+    if (account.role === "club") links.push(link("club.html", t("Mes annonces")));
+    links.push(link("profil.html", t("Mon profil")));
+    links.push(languageButton, el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
+    if (account.role === "club" && page !== "club.html") links.push(link("publier.html", t("Publier une annonce"), "button"));
   }
 
-  const menu = el("nav", { class: "menu", id: "menu", "aria-label": "Menu principal" }, ...links);
+  const menu = el("nav", { class: "menu", id: "menu", "aria-label": t("Menu principal") }, ...links);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
     onclick: () => toggle.setAttribute("aria-expanded", String(menu.classList.toggle("open"))),
@@ -48,7 +54,7 @@ function drawTabs() {
       }, sport.label)))));
 }
 
-const footer = el("div", { class: "wrap footer-inner" }, el("p", {}, "MercaSport, le mercato du sport amateur."));
+const footer = el("div", { class: "wrap footer-inner" }, el("p", {}, t("MercaSport, le mercato du sport amateur.")));
 document.getElementById("site-footer").append(footer);
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
@@ -59,31 +65,38 @@ const [me, allSports, site] = await Promise.all([
   api("GET", "/site").catch(() => ({ demo: false })),
 ]);
 export const account = me;
-export const sports = allSports;
+// Les noms des sports, postes et divisions viennent de la base : on les traduit ici, une fois pour toutes les pages.
+export const sports = allSports.map(sport => ({
+  ...sport,
+  label: t(sport.label),
+  positions: sport.positions.map(position => ({ ...position, label: tPosition(sport.code, position.label) })),
+  divisions: sport.divisions.map(division => ({ ...division, label: t(division.label) })),
+}));
 drawHeader(account);
 
 // Tant que l'adresse e-mail n'est pas confirmée, un bandeau le rappelle en haut de chaque page.
 function drawEmailNotice() {
-  const action = account.role === "club" ? "publier une annonce" : "postuler";
-  const text = el("p", {}, `Confirme ton adresse e-mail pour pouvoir ${action} : ouvre le lien envoyé à ${account.email}. `);
+  const text = el("p", {}, account.role === "club"
+    ? t("Confirme ton adresse e-mail pour pouvoir publier une annonce : ouvre le lien envoyé à {email}. ", { email: account.email })
+    : t("Confirme ton adresse e-mail pour pouvoir postuler : ouvre le lien envoyé à {email}. ", { email: account.email }));
   const resend = el("button", {
     type: "button", class: "link-button",
     onclick: async () => {
       resend.disabled = true;
       try {
-        text.textContent = (await api("POST", "/auth/send-verification")).message;
+        text.textContent = tMessage((await api("POST", "/auth/send-verification")).message);
       } catch (error) {
         text.textContent = error.message;
       }
     },
-  }, "Renvoyer le lien");
+  }, t("Renvoyer le lien"));
   text.append(resend);
   document.getElementById("main").prepend(el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, text)));
 }
 if (account && !account.verified && page !== "verifier-email.html") drawEmailNotice();
 
 // En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
-if (site.demo) footer.append(el("p", {}, "Site de démonstration : les clubs et les annonces sont fictifs."));
+if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {

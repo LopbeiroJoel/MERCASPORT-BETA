@@ -2,6 +2,7 @@
 // on peut donc partager une recherche, et le bouton Retour du navigateur fonctionne.
 import { api } from "./api.js";
 import { sports } from "./layout.js";
+import { t } from "./i18n.js";
 import { adRow, linkSport, plural } from "./ui.js";
 
 const form = document.getElementById("filters");
@@ -23,7 +24,7 @@ async function search() {
     list.replaceChildren(...ads.map(ad => adRow(ad, !filters.get("sport"))));
     status.textContent = ads.length
       ? plural(ads.length, "offre")
-      : "Aucune offre avec ces filtres. Essaie une autre division ou une autre ville.";
+      : t("Aucune offre avec ces filtres. Essaie une autre division ou une autre ville.");
   } catch (error) {
     list.replaceChildren();
     status.textContent = error.message;

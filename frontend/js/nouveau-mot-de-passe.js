@@ -1,6 +1,7 @@
 // Nouveau mot de passe, depuis le lien reçu par e-mail.
 import { api } from "./api.js";
 import "./layout.js";
+import { t } from "./i18n.js";
 import { el, onSubmit } from "./ui.js";
 
 // Le jeton est après « # » dans l'adresse. On l'enlève de la barre d'adresse
@@ -21,12 +22,12 @@ function showStatus(...content) {
 }
 
 if (!/^[a-f0-9]{64}$/.test(token)) {
-  showStatus("Ce lien est incomplet : copie-le en entier depuis l’e-mail, ou ",
-    el("a", { href: "mot-de-passe-oublie.html" }, "demande un nouveau lien"), ".");
+  showStatus(t("Ce lien est incomplet : copie-le en entier depuis l’e-mail, ou "),
+    el("a", { href: "mot-de-passe-oublie.html" }, t("demande un nouveau lien")), ".");
 } else {
   form.hidden = help.hidden = false;
   onSubmit(form, async data => {
     await api("POST", "/auth/reset-password", { token, password: data.password });
-    showStatus("Mot de passe changé. ", el("a", { href: "connexion.html" }, "Connecte-toi"), " avec le nouveau.");
+    showStatus(t("Mot de passe changé. "), el("a", { href: "connexion.html" }, t("Connecte-toi")), t(" avec le nouveau."));
   });
 }

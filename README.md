@@ -47,6 +47,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
+| La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
 | La mise en page des terrains et des listes | `frontend/css/pages.css` |
@@ -81,6 +82,20 @@ La base refuse un poste ou une division qui n'appartient pas au sport de l'annon
 
 L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
 
+## Français et anglais
+
+Le site s'affiche dans la langue du navigateur. Le bouton du menu (« English » ou « Français ») permet de changer.
+Le français est écrit dans les pages et dans le code ; l'anglais est dans `frontend/js/en.js`.
+
+Pour ajouter un texte :
+
+1. Dans une page HTML, l'écrire normalement en français. Dans un script, l'écrire avec `t("...")`.
+2. Ajouter sa traduction dans `frontend/js/en.js`.
+3. Lancer `npm test` : il liste les textes sans traduction.
+
+Une nouvelle page doit charger `js/lang.js` dans son `<head>`, comme les autres.
+Les titres et descriptions écrits par les clubs ne sont pas traduits : ils restent dans la langue du club.
+
 ## L'API
 
 | Méthode et adresse | Pour qui | Rôle |
@@ -113,6 +128,7 @@ Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas
 
 `npm test` crée une base temporaire et vérifie l'API, y compris qu'un club ne peut pas lire
 les candidatures d'un autre. Aucun e-mail ne part : les tests lisent les liens dans une liste.
+Il vérifie aussi que chaque texte existe en anglais.
 
 ## Avec une vraie base PostgreSQL
 
@@ -139,6 +155,7 @@ Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la
 
 Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
 Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
+Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
 Si un envoi échoue, l'action du site réussit quand même (l'inscription par exemple) et l'erreur est notée côté serveur.
 
 ## Limites connues

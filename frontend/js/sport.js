@@ -1,6 +1,7 @@
 // La page d'un sport : son terrain, ses postes et ses dernières annonces.
 import { account, sports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
+import { t } from "./i18n.js";
 import { el, bib, plural, showLatest } from "./ui.js";
 
 const wanted = new URLSearchParams(location.search).get("sport");
@@ -8,7 +9,7 @@ const sport = sports.find(item => item.code === wanted);
 
 if (sport) showSport();
 else if (sports.length) location.replace("index.html");     // sport inconnu : retour à l'accueil
-else document.getElementById("court-status").textContent = "Impossible de charger ce sport. Recharge la page.";
+else document.getElementById("court-status").textContent = t("Impossible de charger ce sport. Recharge la page.");
 
 function showSport() {
   document.title = `${sport.label}, MercaSport`;
@@ -25,12 +26,12 @@ function showSport() {
   document.getElementById("court-players").append(...sport.positions.map(({ code, label, open_ads }) =>
     el("li", { style: placeStyle(sport.code, code), class: open_ads ? null : "empty" },
       el("a", { href: `offres.html?sport=${sport.code}&position=${code}` },
-        bib(code),
+        bib(code, sport.code),
         el("span", { class: "label" }, label),
-        el("span", {}, open_ads ? plural(open_ads, "offre") : "aucune offre")))));
+        el("span", {}, open_ads ? plural(open_ads, "offre") : t("aucune offre"))))));
 
   const name = sport.label.toLowerCase();
-  document.getElementById("latest-title").textContent = `Les dernières annonces de ${name}`;
+  document.getElementById("latest-title").textContent = t("Les dernières annonces de {sport}", { sport: name });
   document.getElementById("all-ads").href = "offres.html?sport=" + sport.code;
   document.getElementById("publish-link").href = "publier.html?sport=" + sport.code;
   if (account?.role === "player") document.getElementById("club-call").hidden = true;

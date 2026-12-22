@@ -50,45 +50,79 @@ function chooseSender() {
 const MESSAGES = {
   verify: {
     page: 'verifier-email.html',
-    subject: 'Confirme ton adresse e-mail',
-    text: link => `Bonjour,
+    fr: {
+      subject: 'Confirme ton adresse e-mail',
+      text: link => `Bonjour,
 
 Bienvenue sur MercaSport. Pour confirmer ton adresse e-mail, ouvre ce lien :
 ${link}
 
 Il est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.`,
+    },
+    en: {
+      subject: 'Confirm your email address',
+      text: link => `Hello,
+
+Welcome to MercaSport. To confirm your email address, open this link:
+${link}
+
+It is valid for 24 hours. If you did not create an account, ignore this message.`,
+    },
   },
   newEmail: {
     page: 'verifier-email.html',
-    subject: 'Confirme ta nouvelle adresse e-mail',
-    text: link => `Bonjour,
+    fr: {
+      subject: 'Confirme ta nouvelle adresse e-mail',
+      text: link => `Bonjour,
 
 Tu as demandé à utiliser cette adresse pour ton compte MercaSport. Pour confirmer, ouvre ce lien :
 ${link}
 
 Il est valable 24 heures. Si tu n'as rien demandé, ignore ce message : rien ne changera.`,
+    },
+    en: {
+      subject: 'Confirm your new email address',
+      text: link => `Hello,
+
+You asked to use this address for your MercaSport account. To confirm, open this link:
+${link}
+
+It is valid for 24 hours. If you did not ask for this, ignore this message: nothing will change.`,
+    },
   },
   reset: {
     page: 'nouveau-mot-de-passe.html',
-    subject: 'Choisis un nouveau mot de passe',
-    text: link => `Bonjour,
+    fr: {
+      subject: 'Choisis un nouveau mot de passe',
+      text: link => `Bonjour,
 
 Pour choisir un nouveau mot de passe MercaSport, ouvre ce lien :
 ${link}
 
 Il est valable 1 heure et ne sert qu'une fois. Si tu n'as rien demandé, ignore ce message : ton mot de passe ne change pas.`,
+    },
+    en: {
+      subject: 'Choose a new password',
+      text: link => `Hello,
+
+To choose a new MercaSport password, open this link:
+${link}
+
+It is valid for 1 hour and works only once. If you did not ask for this, ignore this message: your password does not change.`,
+    },
   },
 };
 
-// Renvoie la fonction sendLink(type, destinataire, jeton), utilisée par les routes.
+// Renvoie la fonction sendLink(type, destinataire, jeton, langue), utilisée par les routes.
 // Le jeton est placé après « # » : le navigateur n'envoie jamais cette partie au serveur,
 // elle ne finit donc pas dans les journaux de l'hébergeur.
 // Si l'envoi échoue, l'erreur est notée ici et l'action du site réussit quand même.
 function createMailer(send = chooseSender()) {
-  return async function sendLink(kind, to, token) {
-    const message = MESSAGES[kind];
+  return async function sendLink(kind, to, token, lang) {
+    const { page, ...versions } = MESSAGES[kind];
+    const message = versions[lang] || versions.fr;
     try {
-      await send({ to, subject: message.subject, text: message.text(`${siteUrl()}/${message.page}#${token}`) });
+      await send({ to, subject: message.subject, text: message.text(`${siteUrl()}/${page}#${token}`) });
     } catch (error) {
       console.error('E-mail non envoyé :', error.message);
     }

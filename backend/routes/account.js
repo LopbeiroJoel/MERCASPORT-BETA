@@ -11,6 +11,9 @@ const { HttpError, text, choice, email, password, sportFields } = require('../va
 const MAX_FAILURES = 10;
 const WINDOW = 15 * 60 * 1000;
 
+// La langue de la page, annoncée par frontend/js/api.js : l'e-mail part dans la même.
+const langOf = req => req.acceptsLanguages('fr', 'en') || 'fr';
+
 // sendLink envoie un e-mail avec un lien : voir backend/mail.js.
 module.exports = (pool, sendLink) => {
   const router = express.Router();
@@ -60,7 +63,7 @@ module.exports = (pool, sendLink) => {
       throw error;
     }
     await openSession(pool, res, userId);
-    await sendLink('verify', mail, await createToken(pool, userId, 'verify', mail));
+    await sendLink('verify', mail, await createToken(pool, userId, 'verify', mail), langOf(req));
     res.status(201).json({ role });
   });
 
@@ -106,7 +109,7 @@ module.exports = (pool, sendLink) => {
   // Renvoyer le lien de confirmation. L'ancien lien ne marche plus.
   router.post('/auth/send-verification', requireRole('player', 'club'), async (req, res) => {
     if (req.user.verified) throw new HttpError(409, 'Ton adresse e-mail est déjà confirmée.');
-    await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email));
+    await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email), langOf(req));
     res.json({ message: `Un nouveau lien vient d’être envoyé à ${req.user.email}.` });
   });
 
@@ -138,7 +141,7 @@ module.exports = (pool, sendLink) => {
   router.post('/auth/forgot-password', async (req, res) => {
     const mail = email(req.body);
     const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [mail]);
-    if (rows[0]) await sendLink('reset', mail, await createToken(pool, rows[0].id, 'reset'));
+    if (rows[0]) await sendLink('reset', mail, await createToken(pool, rows[0].id, 'reset'), langOf(req));
     // Même réponse dans les deux cas : on ne révèle pas quels e-mails sont inscrits.
     res.json({ message: 'Si un compte existe avec cette adresse, un lien vient de lui être envoyé. Il est valable 1 heure.' });
   });
@@ -181,7 +184,7 @@ module.exports = (pool, sendLink) => {
     if (mail === req.user.email) throw new HttpError(400, 'C’est déjà ton adresse e-mail.', 'email');
     const taken = await pool.query('SELECT 1 FROM users WHERE email = $1', [mail]);
     if (taken.rows[0]) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email');
-    await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail));
+    await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail), langOf(req));
     res.json({ message: `Un lien vient d’être envoyé à ${mail}. Ton adresse changera quand tu l’auras ouvert.` });
   });
 

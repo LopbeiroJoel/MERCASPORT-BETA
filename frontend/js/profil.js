@@ -1,6 +1,7 @@
 // Profil du joueur ou du club.
 import { api } from "./api.js";
 import { account, sports, requireAccount } from "./layout.js";
+import { t, tMessage } from "./i18n.js";
 import { onSubmit, linkSport } from "./ui.js";
 
 if (requireAccount()) {
@@ -26,15 +27,15 @@ if (requireAccount()) {
 
   // Adresse e-mail et mot de passe : les mêmes pour les joueurs et les clubs.
   document.getElementById("email-status").textContent = account.verified
-    ? `Ton adresse : ${account.email} (confirmée).`
-    : `Ton adresse : ${account.email} (pas encore confirmée).`;
+    ? t("Ton adresse : {email} (confirmée).", { email: account.email })
+    : t("Ton adresse : {email} (pas encore confirmée).", { email: account.email });
   document.getElementById("settings").hidden = false;
 
   const emailForm = document.getElementById("email-form");
   const emailSuccess = emailForm.querySelector(".form-success");
   onSubmit(emailForm, async data => {
     emailSuccess.hidden = true;
-    emailSuccess.textContent = (await api("PATCH", "/auth/email", data)).message;
+    emailSuccess.textContent = tMessage((await api("PATCH", "/auth/email", data)).message);
     emailSuccess.hidden = false;
     emailForm.reset();                                 // vide les champs, dont le mot de passe
   });

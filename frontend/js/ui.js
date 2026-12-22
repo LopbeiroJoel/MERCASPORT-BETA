@@ -1,5 +1,6 @@
 // Petites fonctions partagées par plusieurs pages.
 import { api } from "./api.js";
+import { t, tCode, lang } from "./i18n.js";
 
 // Crée un élément HTML : el("p", { class: "note" }, "Bonjour").
 // Le texte est ajouté comme du texte, jamais comme du HTML : un visiteur
@@ -14,22 +15,28 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-export const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`;
+// plural(3, "offre") donne « 3 offres », ou « 3 openings ». En anglais, zéro est au pluriel.
+export function plural(count, word) {
+  const isPlural = lang === "en" ? count !== 1 : count > 1;
+  return `${count} ${t(word)}${isPlural ? "s" : ""}`;
+}
 
 // « aujourd'hui », « hier », « il y a 3 jours », puis la date.
 export function since(isoDate) {
   const midnight = date => new Date(date).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(Date.now()) - midnight(isoDate)) / 86400000);
-  if (days <= 0) return "aujourd’hui";
-  if (days === 1) return "hier";
-  if (days < 7) return `il y a ${days} jours`;
-  return "le " + new Date(isoDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+  if (days <= 0) return t("aujourd’hui");
+  if (days === 1) return t("hier");
+  if (days < 7) return t("il y a {n} jours", { n: days });
+  return t("le {date}", {
+    date: new Date(isoDate).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" }),
+  });
 }
 
-export const STATUS = { pending: "En attente", accepted: "Acceptée", rejected: "Refusée" };
+export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
 
 // La chasuble d'un poste. Le sport donne sa couleur.
-export const bib = (code, sport) => el("span", { class: "bib", "data-sport": sport, "aria-hidden": "true" }, code);
+export const bib = (code, sport) => el("span", { class: "bib", "data-sport": sport, "aria-hidden": "true" }, tCode(sport, code));
 
 // Une ligne de la liste d'annonces. showSport ajoute le nom du sport, quand la liste les mélange.
 export function adRow(ad, showSport) {
@@ -38,7 +45,7 @@ export function adRow(ad, showSport) {
       el("span", { class: "division" }, ad.division),
       bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, ad.title), el("p", {}, `${ad.club}, ${ad.city}`)),
-      el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, ad.sport) : null, el("p", {}, since(ad.created_at)))));
+      el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, t(ad.sport)) : null, el("p", {}, since(ad.created_at)))));
 }
 
 // Les 6 dernières annonces, sur l'accueil et sur la page d'un sport.
@@ -47,7 +54,7 @@ export async function showLatest(url, { showSport = false } = {}) {
   try {
     const ads = await api("GET", url);
     document.getElementById("latest").append(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
-    status.textContent = "Aucune annonce pour le moment. Reviens bientôt.";
+    status.textContent = t("Aucune annonce pour le moment. Reviens bientôt.");
     status.hidden = ads.length > 0;
   } catch (error) {
     status.textContent = error.message;
@@ -68,7 +75,7 @@ export function linkSport(sports, { sport, position, division, foot }) {
     const chosen = sports.find(item => item.code === sport.value);
     for (const { select, key, text, first } of lists) {
       select.replaceChildren(
-        el("option", { value: "" }, chosen ? first : "Choisis un sport"),
+        el("option", { value: "" }, chosen ? first : t("Choisis un sport")),
         ...(chosen ? chosen[key].map(item => el("option", { value: item.code }, text(item))) : []));
       select.disabled = !chosen;
     }
@@ -84,9 +91,9 @@ export function linkSport(sports, { sport, position, division, foot }) {
 
 // Le message quand une règle du HTML n'est pas respectée.
 function explain(field) {
-  if (field.validity.valueMissing) return "champ à remplir.";
-  if (field.validity.tooShort) return `${field.minLength} caractères minimum.`;
-  return "vérifie ce que tu as écrit, par exemple nom@club.fr.";     // il reste le format de l'e-mail
+  if (field.validity.valueMissing) return t("champ à remplir.");
+  if (field.validity.tooShort) return t("{n} caractères minimum.", { n: field.minLength });
+  return t("vérifie ce que tu as écrit, par exemple nom@club.fr.");     // il reste le format de l'e-mail
 }
 
 // Branche un formulaire : vérifie, envoie, et montre l'erreur au bon endroit.
@@ -108,7 +115,7 @@ export function onSubmit(form, send) {
 
     // Premier contrôle, dans le navigateur, avec les règles écrites dans le HTML (required, minlength...).
     const invalid = [...form.elements].find(field => field.willValidate && !field.validity.valid);
-    if (invalid) return showError(`${invalid.labels[0].textContent} : ${explain(invalid)}`, invalid);
+    if (invalid) return showError(t("{field} : {rule}", { field: invalid.labels[0].textContent, rule: explain(invalid) }), invalid);
 
     button.disabled = true;                            // évite un double envoi
     try {

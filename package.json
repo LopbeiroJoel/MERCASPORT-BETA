@@ -8,7 +8,7 @@
     "demo": "node scripts/demo.js",
     "start": "node --env-file-if-exists=.env server.js",
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
-    "test": "node --test tests/api.test.js",
+    "test": "node --test tests/api.test.js tests/traduction.test.js",
     "build": "node scripts/build.js"
   },
   "dependencies": {

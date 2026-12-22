@@ -45,6 +45,10 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+/* Pendant la traduction, la page est cachée. Si le script échoue, elle réapparaît au bout de 2 secondes. */
+.translating body { visibility: hidden; animation: reveal 0s 2s forwards; }
+@keyframes reveal { to { visibility: visible; } }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -139,6 +143,7 @@ form + p { margin-top: 1.5rem; }
 .menu a[aria-current="page"]:not(.button) { border-color: var(--chasuble); }
 .menu .push { margin-left: auto; }
 .menu .button { padding: 0.5rem 1rem; }
+.menu > * { white-space: nowrap; }
 .menu-toggle { display: none; margin-left: auto; padding: 0.45rem 0.9rem; }
 
 @media (max-width: 62rem) {
@@ -160,7 +165,7 @@ form + p { margin-top: 1.5rem; }
 .tabs a:focus-visible { outline-offset: -3px; }
 /* L'onglet ouvert prend la couleur du sol : il se prolonge dans le terrain juste en dessous. */
 .tabs a[aria-current="page"] { background: var(--sol); color: var(--texte-sol); }
-@media (max-width: 40rem) { .tabs a { padding-inline: 0.7rem; } .tabs ul { gap: 0; margin-inline: -0.7rem; } }
+@media (max-width: 40rem) { .tabs a { padding-inline: 0.55rem; font-size: 0.97rem; } .tabs ul { gap: 0; margin-inline: -0.55rem; } }
 
 /* ----- Bandeau : adresse e-mail à confirmer ----- */
 .notice { background: var(--fond-doux); border-bottom: 3px solid var(--chasuble); }

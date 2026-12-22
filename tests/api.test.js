@@ -20,10 +20,10 @@ function lastToken(to) {
 }
 
 // Appelle l'API et renvoie { status, body }. « who » est le compte utilisé.
-async function call(method, url, { who, body, raw } = {}) {
+async function call(method, url, { who, body, raw, lang } = {}) {
   const response = await fetch(base + url, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(people[who] && { Cookie: people[who] }) },
+    headers: { 'Content-Type': 'application/json', ...(people[who] && { Cookie: people[who] }), ...(lang && { 'Accept-Language': lang }) },
     body: raw ?? (body && JSON.stringify(body)),
   });
   const cookie = response.headers.get('set-cookie');
@@ -377,6 +377,15 @@ test('e-mails : affichés dans le terminal sans clé Brevo ; un échec d’envoi
   }
   assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html#/.test(line)), printed.join('\n'));
   assert.ok(printed.some(line => line.includes('Brevo injoignable')), printed.join('\n'));
+});
+
+test('e-mails : envoyés dans la langue de la page', async () => {
+  await signUp('langue', { email: 'langue@test.fr' });
+  for (const [lang, subject] of [['en', 'Choose a new password'], ['fr', 'Choisis un nouveau mot de passe'], ['de', 'Choisis un nouveau mot de passe']]) {
+    await call('POST', '/auth/forgot-password', { body: { email: 'langue@test.fr' }, lang });
+    assert.equal(sent.at(-1).subject, subject);
+    assert.match(sent.at(-1).text, /nouveau-mot-de-passe\.html#[a-f0-9]{64}/);
+  }
 });
 
 test('adresse inconnue : 404', async () => {

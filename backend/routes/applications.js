@@ -49,7 +49,7 @@ module.exports = pool => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
              players.first_name, players.last_name, players.city, players.phone, players.foot, players.bio,
-             sports.label AS sport, positions.label AS position, users.email
+             players.sport_code, sports.label AS sport, positions.label AS position, users.email
       FROM applications
       JOIN players        ON players.id = applications.player_id
       JOIN users          ON users.id = players.user_id

@@ -1,6 +1,7 @@
 // Détail d'une offre et candidature.
 import { api } from "./api.js";
 import { account } from "./layout.js";
+import { t, tPosition } from "./i18n.js";
 import { el, since, onSubmit, STATUS } from "./ui.js";
 
 const id = new URLSearchParams(location.search).get("id");
@@ -9,21 +10,21 @@ const apply = document.getElementById("apply");
 
 function showStatus(value) {
   apply.replaceChildren(
-    el("h2", {}, "Ta candidature"),
+    el("h2", {}, t("Ta candidature")),
     el("p", { class: `status ${value}`, role: "status" }, STATUS[value]),
-    el("p", {}, value === "pending" ? "Le club a reçu ton message et ton profil." : null),
-    el("a", { href: "candidatures.html" }, "Voir mes candidatures"));
+    el("p", {}, value === "pending" ? t("Le club a reçu ton message et ton profil.") : null),
+    el("a", { href: "candidatures.html" }, t("Voir mes candidatures")));
 }
 
 function showForm() {
   const form = el("form", { novalidate: "" },
-    el("h2", {}, "Postuler"),
+    el("h2", {}, t("Postuler")),
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
-      el("label", { for: "message" }, "Message au club"),
+      el("label", { for: "message" }, t("Message au club")),
       el("textarea", { id: "message", name: "message", rows: 6, minlength: 20, maxlength: 2000, required: "", "aria-describedby": "message-hint" }),
-      el("small", { id: "message-hint" }, "Ton niveau, tes disponibilités. Le club verra aussi ton profil, ton e-mail et ton téléphone.")),
-    el("button", { class: "button", type: "submit" }, "Envoyer ma candidature"));
+      el("small", { id: "message-hint" }, t("Ton niveau, tes disponibilités. Le club verra aussi ton profil, ton e-mail et ton téléphone."))),
+    el("button", { class: "button", type: "submit" }, t("Envoyer ma candidature")));
   onSubmit(form, async data => {
     const created = await api("POST", `/ads/${id}/applications`, data);
     showStatus(created.status);
@@ -34,20 +35,20 @@ function showForm() {
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
   if (ad.my_application) return showStatus(ad.my_application);
-  if (!ad.is_open) return apply.replaceChildren(el("p", {}, "Le club a clôturé cette annonce : elle n’accepte plus de candidature."));
+  if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
   if (account?.role === "player") return showForm();
   if (account?.role === "club") {
     return apply.replaceChildren(account.profile.id === ad.club_id
-      ? el("a", { class: "button", href: "club.html" }, "Voir les candidatures")
-      : el("p", {}, "Seuls les joueurs peuvent postuler."));
+      ? el("a", { class: "button", href: "club.html" }, t("Voir les candidatures"))
+      : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
   }
   const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
   apply.replaceChildren(
-    el("h2", {}, "Ce poste t’intéresse ?"),
-    el("p", {}, "Il faut un compte joueur pour écrire au club."),
+    el("h2", {}, t("Ce poste t’intéresse ?")),
+    el("p", {}, t("Il faut un compte joueur pour écrire au club.")),
     el("div", { class: "actions" },
-      el("a", { class: "button", href: "inscription.html" + back }, "Créer un compte"),
-      el("a", { class: "button quiet", href: "connexion.html" + back }, "Se connecter")));
+      el("a", { class: "button", href: "inscription.html" + back }, t("Créer un compte")),
+      el("a", { class: "button quiet", href: "connexion.html" + back }, t("Se connecter"))));
 }
 
 try {
@@ -56,14 +57,18 @@ try {
   document.getElementById("ad-title").textContent = ad.title;
   document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
   document.getElementById("ad-description").textContent = ad.description;
-  const facts = { Sport: ad.sport, Poste: ad.position, Division: `${ad.division} (${ad.division_label})` };
-  if (ad.sport_code === "football") facts["Pied fort"] = ad.foot || "Peu importe";
-  facts.Publiée = since(ad.created_at);
+  const facts = [
+    [t("Sport"), t(ad.sport)],
+    [t("Poste"), tPosition(ad.sport_code, ad.position)],
+    [t("Division"), `${ad.division} (${t(ad.division_label)})`],
+  ];
+  if (ad.sport_code === "football") facts.push([t("Pied fort"), t(ad.foot || "Peu importe")]);
+  facts.push([t("Publiée"), since(ad.created_at)]);
   document.getElementById("ad-facts").append(
-    ...Object.entries(facts).flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+    ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
   showApply(ad);
   status.hidden = true;
   document.getElementById("ad").hidden = false;
 } catch (error) {
-  status.textContent = error.status === 400 ? "Cette annonce n’existe pas." : error.message;
+  status.textContent = error.status === 400 ? t("Cette annonce n’existe pas.") : error.message;
 }
