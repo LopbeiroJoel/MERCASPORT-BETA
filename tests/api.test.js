@@ -756,6 +756,23 @@ test('adresse de contact : donnée par /site, écrite à un seul endroit du code
   assert.deepEqual(found, ['backend/app.js']);
 });
 
+test('formulaires : ceux qui envoient des données sont en method="post", jamais dans l’adresse', () => {
+  // Sans method="post", un formulaire envoyé avant que le JavaScript soit prêt mettrait
+  // l'e-mail et le mot de passe dans l'adresse de la page (historique, journaux du serveur).
+  // Seuls les formulaires de recherche (role="search") restent dans l'adresse : c'est voulu.
+  const front = path.join(__dirname, '../frontend');
+  const read = name => fs.readFileSync(path.join(front, name), 'utf8');
+  const forms = [
+    ...fs.readdirSync(front).filter(name => name.endsWith('.html'))
+      .flatMap(name => [...read(name).matchAll(/<form\b[^>]*>/g)].map(([tag]) => ({ where: name, tag }))),
+    ...fs.readdirSync(path.join(front, 'js')).filter(name => name.endsWith('.js'))
+      .flatMap(name => [...read('js/' + name).matchAll(/el\("form", \{[^}]*\}/g)].map(([tag]) => ({ where: 'js/' + name, tag }))),
+  ];
+  const sending = forms.filter(({ tag }) => !/role(="|: ")search"/.test(tag));
+  assert.ok(sending.length >= 14, `${sending.length} formulaires trouvés : la recherche ne marche plus`);
+  assert.deepEqual(sending.filter(({ tag }) => !/method(="|: ")post"/.test(tag)), []);
+});
+
 test('aucun traceur : rien n’est chargé depuis un autre site, un seul cookie', async () => {
   const front = path.join(__dirname, '../frontend');
   const files = fs.readdirSync(front, { recursive: true }).filter(name => /\.(html|js|css)$/.test(name));

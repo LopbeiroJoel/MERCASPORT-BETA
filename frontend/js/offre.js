@@ -18,7 +18,7 @@ function showStatus(value) {
 }
 
 function showForm() {
-  const form = el("form", { novalidate: "" },
+  const form = el("form", { method: "post", novalidate: "" },
     el("h2", {}, t("Postuler")),
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
@@ -60,7 +60,7 @@ function showReport(ad) {
     const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
     return report.append(el("a", { href: "connexion.html" + back }, t("Se connecter pour signaler cette annonce")));
   }
-  const form = el("form", { novalidate: "" },
+  const form = el("form", { method: "post", novalidate: "" },
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
       el("label", { for: "reason" }, t("Motif")),

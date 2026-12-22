@@ -29,7 +29,7 @@ const button = (text, action, style = "button quiet") =>
 function clubItem(club) {
   // On renvoie le nom et le site affichés : le serveur refuse si le club les a changés entre-temps.
   const answer = data => api("PATCH", "/admin/clubs/" + club.id, { ...data, name: club.name, website: club.website });
-  const refusal = el("form", { novalidate: "" },
+  const refusal = el("form", { method: "post", novalidate: "" },
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
       el("label", { for: "note-" + club.id }, t("Raison du refus")),

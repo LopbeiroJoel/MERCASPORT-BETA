@@ -58,7 +58,7 @@ function showSport(sport) {
   function describe(link) {
     const wanted = ads.filter(ad => ad.position_code === link.dataset.position);
     if (!wanted.length) return [t("Aucune offre pour le moment")];
-    const lines = wanted.slice(0, 3).map(ad => `${ad.division}, ${ad.club}, ${ad.city}`);
+    const lines = wanted.slice(0, 3).map(ad => `${t(ad.division_label)}, ${ad.club}, ${ad.city}`);
     return wanted.length > 3 ? [...lines, t("et {n} de plus", { n: wanted.length - 3 })] : lines;
   }
 }

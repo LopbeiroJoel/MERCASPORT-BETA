@@ -20,7 +20,7 @@
     <div class="wrap section narrow">
       <h1>Mon profil</h1>
       <p id="status" role="status">Chargement du profil…</p>
-      <form id="player-form" novalidate hidden>
+      <form id="player-form" method="post" novalidate hidden>
         <p>Les clubs voient ces informations quand tu postules chez eux.</p>
         <p class="form-error" role="alert" hidden></p>
       <div class="field">
@@ -59,7 +59,7 @@
         <button class="button" type="submit">Enregistrer</button>
         <p class="form-success" role="status" hidden>Profil enregistré.</p>
       </form>
-      <form id="club-form" novalidate hidden>
+      <form id="club-form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="club_name">Nom du club</label>
@@ -95,7 +95,7 @@
       <section id="settings" class="settings" hidden>
         <h2>Adresse e-mail</h2>
         <p id="email-status" role="status"></p>
-        <form id="email-form" novalidate>
+        <form id="email-form" method="post" novalidate>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="new_email">Nouvelle adresse e-mail</label>
@@ -111,7 +111,7 @@
         </form>
 
         <h2>Mot de passe</h2>
-        <form id="password-form" novalidate>
+        <form id="password-form" method="post" novalidate>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="current_password">Mot de passe actuel</label>
@@ -127,7 +127,7 @@
         </form>
 
         <h2 id="alerts-title" hidden>Alertes par e-mail</h2>
-        <form id="alerts-form" novalidate hidden>
+        <form id="alerts-form" method="post" novalidate hidden>
           <p class="form-error" role="alert" hidden></p>
       <div class="field switch-line">
         <label><input id="email_alerts" name="email_alerts" class="switch" type="checkbox" role="switch" aria-describedby="alerts-hint"> <span>Me prévenir par e-mail</span></label>
@@ -142,7 +142,7 @@
         <p><a href="confidentialite.html">Ce que nous faisons de tes données</a></p>
 
         <h2>Supprimer mon compte</h2>
-        <form id="delete-form" novalidate>
+        <form id="delete-form" method="post" novalidate>
           <p>Ton compte et tes données sont effacés tout de suite : ta fiche, tes annonces, tes candidatures. On ne peut pas revenir en arrière.</p>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">

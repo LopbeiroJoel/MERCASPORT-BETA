@@ -1,6 +1,6 @@
 # Accueil : la critique et les corrections
 
-Fait par Thomas le 22 décembre 2026, sur la branche `v2` (commit `9d3d792`). Rien n'est envoyé sur GitHub.
+Fait par Thomas le 22 décembre 2026, sur la branche `v2` : les corrections (commit `9d3d792`), puis la sécurité des formulaires (commit suivant).
 
 ## Ce qu'on a fait, en bref
 
@@ -39,6 +39,21 @@ Fait par Thomas le 22 décembre 2026, sur la branche `v2` (commit `9d3d792`). Ri
 
 Aucune animation n'a été ajoutée. On réutilise seulement celles qui existaient (voir `docs/style.md`).
 
+## Ensuite : la sécurité des formulaires
+
+En corrigeant l'accueil, on a trouvé un vrai problème de sécurité. Sur une connexion lente, un formulaire envoyé avant la fin du chargement partait sans passer par notre code. Le navigateur l'envoyait alors lui-même, en mettant l'e-mail et le mot de passe dans l'adresse de la page. Ils pouvaient donc finir dans l'historique du navigateur et dans les journaux du serveur.
+
+**Ce qui a été corrigé**
+- **`method="post"` sur tous les formulaires qui envoient des données.** Avec cet attribut, le navigateur envoie les données à part, jamais dans l'adresse, même si notre JavaScript n'est pas chargé.
+  - **Les 14 formulaires :** connexion, inscription, mot de passe oublié, nouveau mot de passe, les 6 du profil, publier, et les 3 créés par les scripts (postuler, signaler une annonce, refuser un club).
+  - **Pas les formulaires de recherche :** les mots cherchés restent dans l'adresse, c'est voulu, pour pouvoir partager une recherche.
+- **Connexion et mot de passe oublié branchés tout de suite.** Le formulaire est prêt avant que la page attende le serveur, comme l'inscription. Une personne qui valide dès que la page s'affiche est donc connectée normalement.
+- **Un nouveau test** (`tests/api.test.js`) échoue si un formulaire qui envoie des données n'a pas `method="post"`. Un oubli ne peut donc pas revenir sans qu'on le voie.
+
+**Deux petits détails en plus**
+- La bulle qui suit la souris sur le terrain d'un sport écrit la division en entier, comme les listes : « Départemental 4, Étoile du Houblon, Hégenheim ».
+- À 320 pixels de large, les pages candidatures et admin dépassaient de l'écran à cause des adresses e-mail longues. Elles passent maintenant à la ligne.
+
 ## Ce qu'on a choisi de ne pas faire
 
 - **Retirer les onglets des sports de l'accueil :** on les garde, c'est voulu.
@@ -60,13 +75,13 @@ Ouvre http://localhost:3000. Les comptes de démo ont tous le mot de passe `merc
 - **L'inscription d'un club :** en visiteur, clique sur « Publier une annonce », puis sur « Créer un compte » : « un club » est déjà coché.
 - **Le menu du téléphone :** dans les outils du navigateur, mets la largeur d'un téléphone (390 px), ouvre « Menu », puis touche une tuile. Le menu se ferme, et la tuile ne s'ouvre pas.
 - **Le clavier :** parcours la page avec la touche Tab, le contour est visible partout.
+- **Les formulaires :** sur la page de connexion, remplis et valide dès que la page s'affiche. Tu es connecté, et l'adresse ne contient ni e-mail ni mot de passe.
 
-Tout a été vérifié à 1280, 390 et 375 pixels de large, en visiteur, joueur, club et admin. `npm test` passe (46 tests).
+Tout a été vérifié à 1280, 390, 375 et 320 pixels de large, en visiteur, joueur, club et admin. `npm test` passe (47 tests).
 
 ## Ce qui reste ouvert
 
-- **Formulaires envoyés trop tôt** (trouvé en chemin, pas encore corrigé). Sur une connexion lente, un formulaire envoyé avant la fin du chargement part sans passer par notre code. L'e-mail et le mot de passe se retrouvent alors dans l'adresse de la page. C'est déjà corrigé pour l'inscription, pas encore pour la connexion et les autres formulaires.
-- **La bulle qui suit la souris sur le terrain d'un sport** montre encore les sigles des divisions (R3, PN). On n'y a pas touché.
+- **Sans JavaScript du tout**, un formulaire envoyé mène à une page « Page ou donnée introuvable ». Les données restent protégées, mais la page n'aide pas la personne. C'est rare : il faudrait que le JavaScript ne se charge jamais.
 - **Un tout petit saut de texte** (3 pixels) a lieu au tout début, quand la police Archivo arrive. Il existait avant et n'a rien à voir avec ces corrections.
 
 ## Les fichiers touchés
@@ -79,3 +94,9 @@ Tout a été vérifié à 1280, 390 et 375 pixels de large, en visiteur, joueur,
 - **Traductions anglaises :** `frontend/js/en.js`.
 - **Serveur :** `backend/routes/ads.js` et `backend/routes/applications.js` (noms complets des divisions et des postes).
 - **Tests :** `tests/api.test.js`.
+
+Pour la sécurité des formulaires :
+- **Pages :** `connexion.html`, `inscription.html`, `mot-de-passe-oublie.html`, `nouveau-mot-de-passe.html`, `profil.html`, `publier.html`.
+- **Scripts :** `connexion.js`, `mot-de-passe-oublie.js`, `offre.js`, `admin.js`, et `sport.js` pour la bulle.
+- **Styles :** `frontend/css/pages.css` (adresses e-mail longues).
+- **Tests :** `tests/api.test.js` (le test des formulaires).
