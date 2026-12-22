@@ -1,6 +1,6 @@
 // Annonces : chercher, lire, publier, clôturer.
 const express = require('express');
-const { requireRole, requireVerified } = require('../auth');
+const { requireRole, requireLogin, requireVerified } = require('../auth');
 const { HttpError, text, choice, id, sportFields } = require('../validate');
 const { OPEN_DAYS, IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads');
 
@@ -25,10 +25,14 @@ const selectAd = (clubs = 'visible_clubs') => `
 module.exports = (pool, limits) => {
   const router = express.Router();
 
+  // Les annonces sont réservées aux personnes inscrites : requireLogin refuse un visiteur (401) avant toute lecture.
+  // Le blocage est ici, et pas seulement dans les pages : sinon il suffirait d'appeler l'API pour le contourner.
+  // Un visiteur ne voit que le nombre d'offres, donné par GET /sports.
+
   // GET /ads?sport=football&position=BU&division=R1&city=colmar&q=technique&page=2 : chaque filtre est facultatif.
   // ids=3,8,21 ne cherche que ces annonces-là : c'est la page « Mes favoris ».
   // Renvoie { total, page, pages, ads } : 20 annonces, et le nombre total pour dire « 49 offres ».
-  router.get('/ads', async (req, res) => {
+  router.get('/ads', requireLogin, async (req, res) => {
     const conditions = [IS_OPEN];
     const values = [];
     // Ajoute un filtre. $1, $2... sont remplacés par PostgreSQL lui-même :
@@ -63,7 +67,7 @@ module.exports = (pool, limits) => {
 
   // GET /ads/by-position?sport=football : les 3 dernières annonces de chaque poste, pour la bulle du terrain (js/sport.js).
   // À laisser avant « /ads/:id » : sinon, « by-position » serait pris pour un numéro d'annonce.
-  router.get('/ads/by-position', async (req, res) => {
+  router.get('/ads/by-position', requireLogin, async (req, res) => {
     // row_number numérote les annonces de chaque poste, de la plus récente à la plus ancienne.
     const { rows } = await pool.query(`
       SELECT position_code, division_label, club, city FROM (
@@ -74,7 +78,7 @@ module.exports = (pool, limits) => {
     res.json(rows);
   });
 
-  router.get('/ads/:id', async (req, res) => {
+  router.get('/ads/:id', requireLogin, async (req, res) => {
     const adId = id(req.params.id);
     let { rows } = await pool.query(`${selectAd()} WHERE ads.id = $1`, [adId]);
     const isVisible = Boolean(rows[0]);
@@ -92,7 +96,7 @@ module.exports = (pool, limits) => {
     res.json({ ...rows[0], is_visible: isVisible, my_application: mine.rows[0]?.status || null });
   });
 
-  router.get('/clubs/:id/ads', async (req, res) => {
+  router.get('/clubs/:id/ads', requireLogin, async (req, res) => {
     const clubId = id(req.params.id);
     const club = await pool.query('SELECT id FROM visible_clubs WHERE id = $1', [clubId]);
     if (!club.rows[0]) throw new HttpError(404, 'Ce club n’existe pas.');

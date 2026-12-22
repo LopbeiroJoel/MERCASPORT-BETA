@@ -91,6 +91,11 @@
 }
 @media (prefers-reduced-motion: reduce) { .bib { transition: none !important; } }
 
+/* Le bloc « Crée ton compte », à la place des annonces quand on n'est pas connecté. */
+.wall { padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: var(--rayon); background: var(--fond-doux); }
+.wall p { max-width: 36rem; margin: 0 0 1.25rem; }
+.wall .wall-title { margin-bottom: 0.5rem; font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 760; line-height: 1.15; }
+.waiting { visibility: hidden; }
 .club-call { background: var(--fond-doux); }
 .club-call .wrap { padding-block: clamp(2.5rem, 6vw, 4rem); }
 .club-call p { max-width: 36rem; margin-block: 0.75rem 1.5rem; }

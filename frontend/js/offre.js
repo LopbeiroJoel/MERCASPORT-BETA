@@ -4,6 +4,7 @@ import { account } from "./layout.js";
 import { t, tPosition } from "./i18n.js";
 import { el, since, onSubmit, STATUS, REASONS } from "./ui.js";
 import { heartButton } from "./favoris.js";
+import { signUpWall } from "./wall.js";
 
 const id = new URLSearchParams(location.search).get("id");
 const status = document.getElementById("status");
@@ -57,10 +58,6 @@ function showAdminTools(ad) {
 // Signaler l'annonce à un admin.
 function showReport(ad) {
   const report = document.getElementById("report");
-  if (!account) {
-    const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
-    return report.append(el("a", { href: "connexion.html" + back }, t("Se connecter pour signaler cette annonce")));
-  }
   const form = el("form", { method: "post", novalidate: "" },
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
@@ -81,47 +78,44 @@ function showReport(ad) {
 
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
-  if (account?.role === "admin") return showAdminTools(ad);
+  if (account.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
   if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
   if (ad.is_expired) return apply.replaceChildren(el("p", {}, t("Cette annonce a été fermée après 60 jours : elle n’accepte plus de candidature.")));
   if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
-  if (account?.role === "player") return showForm();
-  if (account?.role === "club") {
-    return apply.replaceChildren(account.profile.id === ad.club_id
-      ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))
-      : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
-  }
-  const back = `?retour=${encodeURIComponent(`offre.html?id=${ad.id}`)}`;
-  apply.replaceChildren(
-    el("h2", {}, t("Ce poste t’intéresse ?")),
-    el("p", {}, t("Il faut un compte joueur pour écrire au club.")),
-    el("div", { class: "actions" },
-      el("a", { class: "button", href: "inscription.html" + back }, t("Créer un compte")),
-      el("a", { class: "button quiet", href: "connexion.html" + back }, t("Se connecter"))));
+  if (account.role === "player") return showForm();
+  apply.replaceChildren(account.profile.id === ad.club_id
+    ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))
+    : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
 }
 
-try {
-  const ad = await api("GET", "/ads/" + encodeURIComponent(id));
-  document.title = `${ad.title}, MercaSport`;
-  document.getElementById("ad-title").textContent = ad.title;
-  document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
-  document.getElementById("ad-club").after(heartButton(ad, { label: true }));
-  document.getElementById("ad-description").textContent = ad.description;
-  const facts = [
-    [t("Sport"), t(ad.sport)],
-    [t("Poste"), tPosition(ad.sport_code, ad.position)],
-    [t("Division"), `${ad.division} (${t(ad.division_label)})`],
-  ];
-  if (ad.sport_code === "football") facts.push([t("Pied fort"), t(ad.foot || "Peu importe")]);
-  facts.push([t("Publiée"), since(ad.created_at)]);
-  document.getElementById("ad-facts").append(
-    ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
-  showApply(ad);
-  const isMine = account?.role === "club" && account.profile.id === ad.club_id;
-  if (!isMine && account?.role !== "admin") showReport(ad);
-  status.hidden = true;
-  document.getElementById("ad").hidden = false;
-} catch (error) {
-  status.textContent = error.status === 400 ? t("Cette annonce n’existe pas.") : error.message;
+async function showAd() {
+  try {
+    const ad = await api("GET", "/ads/" + encodeURIComponent(id));
+    document.title = `${ad.title}, MercaSport`;
+    document.getElementById("ad-title").textContent = ad.title;
+    document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
+    document.getElementById("ad-club").after(heartButton(ad, { label: true }));
+    document.getElementById("ad-description").textContent = ad.description;
+    const facts = [
+      [t("Sport"), t(ad.sport)],
+      [t("Poste"), tPosition(ad.sport_code, ad.position)],
+      [t("Division"), `${ad.division} (${t(ad.division_label)})`],
+    ];
+    if (ad.sport_code === "football") facts.push([t("Pied fort"), t(ad.foot || "Peu importe")]);
+    facts.push([t("Publiée"), since(ad.created_at)]);
+    document.getElementById("ad-facts").append(
+      ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
+    showApply(ad);
+    const isMine = account.role === "club" && account.profile.id === ad.club_id;
+    if (!isMine && account.role !== "admin") showReport(ad);
+    status.hidden = true;
+    document.getElementById("ad").hidden = false;
+  } catch (error) {
+    status.textContent = error.status === 400 ? t("Cette annonce n’existe pas.") : error.message;
+  }
 }
+
+// Sans compte, on ne lit pas l'annonce. Un lien partagé mène donc à l'inscription, puis revient ici.
+if (account) showAd();
+else status.replaceWith(signUpWall(t("Crée ton compte pour voir cette annonce"), "offre.html" + location.search, { tag: "h1" }));

@@ -87,8 +87,10 @@ export const EN = {
   "Gauche": "Left",
   "Deux pieds": "Both",
   "Peu importe": "Any",
-  "Ce poste t’intéresse ?": "Interested in this position?",
-  "Il faut un compte joueur pour écrire au club.": "You need a player account to contact the club.",
+  "Crée ton compte pour voir les annonces": "Sign up to see the openings",
+  "Crée ton compte pour voir cette annonce": "Sign up to see this opening",
+  "Il y a {offers} en ce moment. ": "{offers} available right now. ",
+  "Pour lire les annonces et postuler, il faut un compte.": "You need an account to read openings and apply.",
   "Postuler": "Apply",
   "Message au club": "Message to the club",
   "Ton niveau, tes disponibilités. Le club verra aussi ton profil, ton e-mail et ton téléphone.": "Your level, when you are available. The club will also see your profile, email and phone number.",
@@ -140,7 +142,6 @@ export const EN = {
 
   // ----- Signaler une annonce -----
   "Signaler cette annonce": "Report this opening",
-  "Se connecter pour signaler cette annonce": "Log in to report this opening",
   "Motif": "Reason",
   "Fausse annonce ou faux club": "Fake opening or fake club",
   "Demande d’argent ou arnaque": "Asking for money or scam",

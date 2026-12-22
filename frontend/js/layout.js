@@ -54,8 +54,12 @@ function drawHeader() {
     el("nav", { class: "wrap tabs", "aria-label": "Sports" }, tabList));
 }
 
-// Sur les pages de connexion et d'inscription, on garde la page de retour (« ?retour=publier.html »).
-const keepReturn = href => ["connexion.html", "inscription.html"].includes(page) ? href + location.search : href;
+// Une fois connecté, on revient où l'on était : la page de retour est écrite dans le lien (« ?retour=publier.html »).
+function keepReturn(href) {
+  if (["connexion.html", "inscription.html"].includes(page)) return href + location.search;
+  if (["offres.html", "offre.html", "sport.html"].includes(page)) return `${href}?retour=${encodeURIComponent(page + location.search)}`;
+  return href;
+}
 
 // Les liens du compte. Ceux de gauche se placent après la recherche ; ceux de droite avant le
 // bouton de langue, qui reste au bout du menu.
@@ -139,10 +143,13 @@ export function whenSportsReady(box, start) {
   });
 }
 
+// Le message, si le serveur n'a pas pu dire qui est connecté. Sinon, « account » vide veut bien dire « visiteur ».
+export let accountError = null;
+
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
 // Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
 const [me, , site] = await Promise.all([
-  api("GET", "/auth/me").catch(() => null),
+  api("GET", "/auth/me").catch(error => { accountError = error.message; return null; }),
   loadSports(),
   api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);

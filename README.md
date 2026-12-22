@@ -30,7 +30,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 ## Le trajet d'une demande
 
-1. Tu ouvres `offres.html`. Le navigateur lit `frontend/js/offres.js`.
+1. Tu es connecté et tu ouvres `offres.html`. Le navigateur lit `frontend/js/offres.js`.
 2. Ce script appelle `api("GET", "/ads")` : c'est un `fetch()`, une demande envoyée au serveur.
 3. `backend/app.js` reçoit la demande et la confie à `backend/routes/ads.js`.
 4. Cette route interroge la base avec du SQL et reçoit des lignes.
@@ -62,6 +62,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
 | La mise en page des terrains et des listes | `frontend/css/pages.css` |
+| Le bloc « Crée ton compte », montré aux visiteurs à la place des annonces | `frontend/js/wall.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
 
 ## Les tables
@@ -90,6 +91,17 @@ La base refuse un poste ou une division qui n'appartient pas au sport de l'annon
 Deux « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
 `visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
 de joueurs non bloqués. **Une page publique doit toujours lire `visible_clubs`, jamais `clubs`.**
+
+## Qui voit les annonces
+
+**Il faut un compte.** Un visiteur voit l'accueil, les terrains et le nombre d'offres par sport et par poste (`GET /sports`),
+mais aucune annonce : ni la liste, ni la recherche, ni le détail. À la place, il lit « Crée ton compte pour voir les annonces ».
+Après l'inscription ou la connexion, il revient sur la page qu'il voulait, avec les mêmes filtres (`?retour=` dans l'adresse).
+
+Le blocage est sur le serveur (`requireLogin` dans `backend/routes/ads.js`), pas seulement dans les pages : sinon, il suffirait
+d'appeler l'API pour lire les annonces. L'adresse e-mail n'a pas besoin d'être confirmée pour lire, seulement pour postuler ou publier.
+
+Conséquence à connaître : les moteurs de recherche ne voient pas les annonces, et un lien partagé mène d'abord à l'inscription.
 
 ## La durée et le nombre des annonces
 
@@ -165,7 +177,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
   dernière connexion. Les admins ne sont jamais concernés ; un compte bloqué est supprimé sans e-mail.
 
 ```bash
-npm run accounts:cleanup   # à lancer chaque jour ; on la programmera à la mise en ligne (étape 7)
+npm run accounts:cleanup   # à lancer chaque jour ; on la programmera à la mise en ligne (étape 8)
 ```
 
 - **Aucun traceur** : le seul cookie est celui de la connexion, et rien n'est chargé depuis un autre site. Un test le vérifie.
@@ -203,11 +215,11 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 |---|---|---|
 | `GET /site` | tous | l'adresse de contact, et `demo: true` en démo (le bas de page affiche alors « annonces fictives ») |
 | `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
-| `GET /ads?sport=&position=&division=&city=&q=&page=` | tous | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }` |
-| `GET /ads?ids=3,8,21` | tous | seulement ces annonces : la page « Mes favoris » |
-| `GET /ads/by-position?sport=` | tous | les 3 dernières annonces de chaque poste, pour la bulle du terrain |
-| `GET /ads/:id` | tous | lire une annonce |
-| `GET /clubs/:id/ads` | tous | les annonces ouvertes d'un club |
+| `GET /ads?sport=&position=&division=&city=&q=&page=` | connecté | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }` |
+| `GET /ads?ids=3,8,21` | connecté | seulement ces annonces : la page « Mes favoris » |
+| `GET /ads/by-position?sport=` | connecté | les 3 dernières annonces de chaque poste, pour la bulle du terrain |
+| `GET /ads/:id` | connecté | lire une annonce |
+| `GET /clubs/:id/ads` | connecté | les annonces ouvertes d'un club |
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | tous | compte |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
 | `POST /auth/send-verification` | connecté | renvoyer le lien de confirmation |

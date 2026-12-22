@@ -4,6 +4,7 @@ import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
 import { api } from "./api.js";
 import { el, bib, plural, showLatest, showFailure } from "./ui.js";
+import { lockLatest } from "./wall.js";
 import { tiltBubble } from "./motion.js";
 
 const wanted = new URLSearchParams(location.search).get("sport");
@@ -47,7 +48,9 @@ function showSport(sport) {
   // Ce bloc ne parle qu'aux visiteurs : un club connecté a déjà « Publier une annonce » dans le menu.
   document.getElementById("club-call").hidden = Boolean(account);
 
-  showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
+  // Les annonces sont réservées aux personnes inscrites : un visiteur voit seulement combien il y en a à chaque poste.
+  if (account) showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
+  else lockLatest("sport.html?sport=" + sport.code, sport.open_ads);
 }
 
 // À la souris, une bulle montre les clubs qui cherchent ce poste. Le serveur envoie les 3 dernières annonces

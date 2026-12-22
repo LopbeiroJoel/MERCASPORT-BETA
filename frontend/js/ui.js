@@ -172,6 +172,6 @@ export function onSubmit(form, send) {
 // de notre site : sinon un lien piégé pourrait envoyer ailleurs.
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
-  if (/^[a-z]+\.html(\?id=\d+)?$/.test(wanted)) return wanted;
+  if (/^[a-z]+\.html(\?[\w%&=+*.-]*)?$/.test(wanted)) return wanted;   // ex. offres.html?sport=basket&city=Colmar
   return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
 }

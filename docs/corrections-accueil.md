@@ -3,7 +3,7 @@
 MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche `v2`. Elle a une base de données neuve.
 **La V1 est intacte** sur la branche `main` : rien n'y a été modifié ni effacé.
 
-**Où on en est :** les étapes 1 à 6 de `A-FAIRE.md` sont faites. Il reste l'étape 7, la mise en ligne.
+**Où on en est :** les étapes 1 à 6 de `A-FAIRE.md` sont faites. L'étape 7 (compléter le site) est commencée. L'étape 8 sera la mise en ligne.
 
 ## La journée, dans l'ordre
 
@@ -23,6 +23,7 @@ MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche
 | L'accueil | 10 corrections après une relecture (détail plus bas) | `9d3d792` |
 | Les formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page (détail plus bas) | `ea7005e` |
 | Étape 6 | sécurité et volume (détail plus bas) | `4ac6c60` |
+| Étape 7, premier point | **il faut un compte pour voir les annonces** : un visiteur ne voit que le nombre d'offres, et revient sur l'annonce après son inscription | « Étape 7 : il faut un compte pour voir les annonces » |
 
 Pour voir le détail d'un commit : `git show 81900ac`. Pour comprendre comment le site est construit, lis `README.md` ;
 pour savoir pourquoi on a fait ces choix, lis `docs/conception-v2.md`.
@@ -41,13 +42,13 @@ npm run demo     # lance le site, avec des clubs et des annonces inventés
 ```
 
 Ouvre http://localhost:3000. Les comptes de démo sont dans `README.md`, avec le mot de passe `mercasport`.
-`npm test` lance les 65 tests.
+`npm test` lance les 66 tests.
 
 Si tu avais créé une base PostgreSQL pour la V2, recrée-la : `database/schema.sql` a changé.
 
 ## Créer un compte : où est l'e-mail de confirmation ?
 
-Sans adresse confirmée, on peut visiter le site, mais pas postuler ni publier. L'e-mail de confirmation existe,
+Sans adresse confirmée, on peut lire les annonces, mais pas postuler ni publier. L'e-mail de confirmation existe,
 mais **en démo, rien ne part vers une boîte mail : le message s'affiche dans le terminal**, là où tu as lancé `npm run demo`.
 
 1. Crée ton compte sur le site.
@@ -57,7 +58,7 @@ mais **en démo, rien ne part vers une boîte mail : le message s'affiche dans l
 Ne coupe pas la démo entre-temps : `Ctrl + C` efface tout ce que tu as créé, et le lien ne marche plus.
 C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le terminal.
 
-**Pour envoyer de vrais e-mails**, il faudra deux choses, prévues à l'étape 7 :
+**Pour envoyer de vrais e-mails**, il faudra deux choses, prévues à l'étape 8 :
 - un compte Brevo (le service qui envoie les e-mails pour nous), avec sa clé et une adresse d'expédition validée. Les variables à remplir sont dans `.env.example` ;
 - une vraie base PostgreSQL et `npm start`. La démo n'envoie jamais rien, même avec une clé.
 
@@ -90,7 +91,7 @@ avec un vrai PostgreSQL et deux serveurs en même temps.
 **Ce qui ne l'a pas été :** Safari, Vercel et l'envoi d'e-mails par Brevo.
 
 **Pour essayer :**
-- **Les pages :** ouvre « Toutes les offres », descends en bas de la liste et clique sur « Suivante ».
+- **Les pages :** connecte-toi, ouvre « Toutes les offres », descends en bas de la liste et clique sur « Suivante ».
 - **Les essais limités :** sur la page de connexion, tape 11 fois un mauvais mot de passe. Un message demande d'attendre 15 minutes. Relancer la démo remet tout à zéro.
 - **La date de fin :** connecte-toi avec `cerf-volant@mercasport.example` et ouvre « Mes annonces ».
 
@@ -99,7 +100,8 @@ avec un vrai PostgreSQL et deux serveurs en même temps.
 - **Ton nom est écrit dans les pages légales**, à côté de celui de Thomas : responsable du site et des données, et directeur de la publication. Relis `confidentialite.html` et `mentions-legales.html`, et dis si tu es d'accord. Il reste des `[À COMPLÉTER]` à remplir avant l'ouverture.
 - Le **nom de domaine** du site.
 - **Qui valide les clubs**, et comment on vérifie qu'un club est bien celui qu'il dit être (appel, e-mail officiel...).
-- La phrase **« Gratuit · Sans compte · Clubs vérifiés »** sur l'accueil : « Gratuit » nous engage, et « sans compte » n'est vrai que pour regarder les annonces.
+- La phrase **« Gratuit · Clubs vérifiés »** sur l'accueil : « Gratuit » nous engage. (« Sans compte », proposé avant, n'est plus vrai.)
+- **Les annonces réservées aux inscrits** : Thomas l'a demandé pour pousser à créer un compte. En échange, Google ne voit pas les annonces, et un lien partagé demande d'abord de s'inscrire. Es-tu d'accord ?
 - Les chiffres de l'étape 6 : 60 jours par annonce et 20 annonces par club, est-ce que ça te va ?
 
 Le reste de la liste est à la fin de `A-FAIRE.md`.
@@ -162,7 +164,7 @@ En corrigeant l'accueil, on a trouvé un vrai problème de sécurité. Sur une c
 
 - **Retirer les onglets des sports de l'accueil :** on les garde, c'est voulu.
 - **Rendre cliquables les maillots des tuiles, ou montrer tous les postes sur les miniatures :** non. Les terrains restent comme ils sont.
-- **Ajouter « Gratuit · Sans compte · Clubs vérifiés » sous les tuiles :** **à décider ensemble, Joel.** La relecture trouvait qu'un joueur ne sait pas si le site est gratuit, s'il faut un compte, ni que les clubs sont vérifiés (ils le sont, par un admin).
+- **Ajouter « Gratuit · Sans compte · Clubs vérifiés » sous les tuiles :** à décider ensemble (voir plus haut). La relecture trouvait qu'un joueur ne sait pas si le site est gratuit, ni que les clubs sont vérifiés (ils le sont, par un admin).
 - **Bandeau « Pour toi » pour un joueur connecté, et alerte pour les nouvelles annonces :** ce seraient de nouvelles fonctions, donc plus tard.
 - **Niveaux des titres de la page :** laissés comme ils sont.
 

@@ -35,11 +35,14 @@ async function call(method, url, { who, body, raw, lang } = {}) {
   return { status: response.status, body: await response.json(), cookie: cookie?.split(';')[0], fullCookie: cookie };
 }
 
-// Toutes les annonces d'une recherche : la liste arrive par pages de 20.
-async function search(url) {
+// Lit une page d'annonces avec un compte : sans compte, le serveur les refuse.
+const view = url => call('GET', url, { who: 'otherClub' });
+// Toutes les annonces d'une recherche, vues par le club « Union des Vignes » : la liste arrive par pages de 20,
+// et il faut être connecté pour la lire.
+async function search(url, who = 'otherClub') {
   const ads = [];
   for (let page = 1, pages = 1; page <= pages; page++) {
-    const { body } = await call('GET', `${url}${url.includes('?') ? '&' : '?'}page=${page}`);
+    const { body } = await call('GET', `${url}${url.includes('?') ? '&' : '?'}page=${page}`, { who });
     ads.push(...body.ads);
     pages = body.pages;
   }
@@ -154,14 +157,30 @@ test('recherche : chaque filtre fonctionne', async () => {
   assert.deepEqual(await search("/ads?q=' OR 1=1 --"), []);
 });
 
+test('annonces : réservées aux personnes inscrites, un visiteur n’en voit que le nombre', async () => {
+  for (const url of ['/ads', '/ads?sport=football', '/ads?ids=1', '/ads/1', '/ads/999999', '/ads/by-position?sport=football', '/clubs/1/ads']) {
+    const { status, body } = await call('GET', url);
+    assert.deepEqual([status, body], [401, { error: 'Connecte-toi pour continuer.' }], url);
+  }
+  // Le nombre d'offres reste public, sans rien d'autre sur les annonces.
+  const sports = await call('GET', '/sports');
+  assert.equal(sports.status, 200);
+  assert.ok(sports.body[0].open_ads > 0);
+  assert.equal(JSON.stringify(sports.body).includes('Cerf-Volant'), false);
+  // Il suffit d'avoir un compte, même si l'adresse e-mail n'est pas encore confirmée.
+  await signUp('newcomer', { email: 'pas-encore-confirme@test.fr' });
+  assert.equal((await call('GET', '/ads', { who: 'newcomer' })).status, 200);
+  assert.equal((await call('GET', '/ads/1', { who: 'newcomer' })).status, 200);
+});
+
 test('détail et annonces d’un club : 200, 400, 404', async () => {
-  assert.equal((await call('GET', '/ads/1')).status, 200);
-  assert.equal((await call('GET', '/ads/abc')).status, 400);
-  assert.equal((await call('GET', '/ads/999999')).status, 404);
-  const ads = await call('GET', '/clubs/1/ads');
+  assert.equal((await view('/ads/1')).status, 200);
+  assert.equal((await view('/ads/abc')).status, 400);
+  assert.equal((await view('/ads/999999')).status, 404);
+  const ads = await view('/clubs/1/ads');
   assert.equal(ads.status, 200);
   assert.ok(ads.body.every(item => item.club_id === 1));
-  assert.equal((await call('GET', '/clubs/999999/ads')).status, 404);
+  assert.equal((await view('/clubs/999999/ads')).status, 404);
 });
 
 test('publier : réservé aux clubs, champs vérifiés', async () => {
@@ -186,7 +205,7 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   assert.equal(sent.status, 201);
   assert.equal((await call('POST', `${url}/applications`, { who: 'player', body: { message } })).status, 409);
   assert.equal((await call('GET', url, { who: 'player' })).body.my_application, 'pending');
-  assert.equal((await call('GET', url)).body.my_application, null);
+  assert.equal((await view(url)).body.my_application, null);
 
   // Un autre club ne voit rien et ne peut rien changer.
   assert.equal((await call('GET', `${url}/applications`, { who: 'otherClub' })).status, 404);
@@ -245,7 +264,7 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   // Au basket, le pied fort n'a pas de sens : il est ignoré.
   const created = await call('POST', '/ads', { who: 'club', body: { ...basket, foot: 'Gauche' } });
   assert.equal(created.status, 201);
-  assert.equal((await call('GET', '/ads/' + created.body.id)).body.foot, null);
+  assert.equal((await view('/ads/' + created.body.id)).body.foot, null);
   // Un joueur peut changer de sport, mais pas garder un poste sans sport.
   const lea = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
   const saved = await call('PATCH', '/profile', { who: 'player', body: { ...lea, sport_code: 'volley', position_code: 'LI', foot: 'Droit' } });
@@ -431,13 +450,13 @@ test('e-mails : envoyés dans la langue de la page', async () => {
 
 // ----- Étape 3 : clubs vérifiés, espace admin, signalements, blocage -----
 
-// Le nombre d'endroits publics où cette annonce apparaît : recherche, page du club, détail, compteur du sport.
+// Les endroits du site où cette annonce apparaît : recherche, page du club, détail, compteur du sport.
 async function placesOf(adId, clubId) {
   const count = async () => (await call('GET', '/sports')).body.find(sport => sport.code === 'volley').open_ads;
   return {
     search: (await search('/ads')).some(item => item.id === adId),
-    club: (await call('GET', `/clubs/${clubId}/ads`)).status,
-    detail: (await call('GET', '/ads/' + adId)).status,
+    club: (await view(`/clubs/${clubId}/ads`)).status,
+    detail: (await view('/ads/' + adId)).status,
     count: await count(),
   };
 }
@@ -467,7 +486,7 @@ test('club en attente : il prépare ses annonces, mais personne ne les voit avan
   assert.equal((await review('attente@test.fr', 'rejected', { note: '' })).status, 400);
   assert.equal((await review('attente@test.fr', 'rejected')).status, 200);
   assert.equal((await call('GET', '/auth/me', { who: 'newClub' })).body.profile.review_note, 'Site introuvable.');
-  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+  assert.equal((await view('/ads/' + adId)).status, 404);
 
   // Il corrige sa fiche : nouvelle demande. Validé : l'annonce apparaît partout.
   const fixed = { ...club, name: 'Volley Attente', website: 'https://volley-attente.fr' };
@@ -478,7 +497,7 @@ test('club en attente : il prépare ses annonces, mais personne ne les voit avan
   // Il prend le nom d'un autre club : retour en vérification, l'annonce disparaît.
   const stolen = await call('PATCH', '/profile', { who: 'newClub', body: { ...fixed, name: 'Racing des Quais' } });
   assert.equal(stolen.body.profile.status, 'pending');
-  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+  assert.equal((await view('/ads/' + adId)).status, 404);
 });
 
 test('validation : refusée si la fiche a changé depuis que l’admin l’a lue', async () => {
@@ -564,10 +583,10 @@ test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces e
   // Le club : ses annonces disparaissent, puis reviennent quand on le débloque.
   assert.equal((await block('club@test.fr', true)).status, 200);
   assert.equal((await call('GET', '/auth/me', { who: 'club' })).body, null);
-  assert.equal((await call('GET', '/ads/' + adId)).status, 404);
+  assert.equal((await view('/ads/' + adId)).status, 404);
   assert.ok((await search('/ads')).every(item => item.club !== 'FC Test'));
   assert.equal((await block('club@test.fr', false)).status, 200);
-  assert.equal((await call('GET', '/ads/' + adId)).status, 200);
+  assert.equal((await view('/ads/' + adId)).status, 200);
   people.club = (await login('club@test.fr', club.password)).cookie;
   assert.notEqual((await call('GET', '/auth/me', { who: 'club' })).body, null);
 
@@ -1033,20 +1052,23 @@ test('limites : en IPv6, toutes les adresses d’une même box comptent ensemble
 // ----- Volume -----
 
 test('annonce de plus de 60 jours : elle disparaît du site, et le club peut la rouvrir', async () => {
-  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce qui vieillit' } })).body.id;
+  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, position_code: 'MOC', title: 'Annonce qui vieillit' } })).body.id;
   await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } });
-  const position = async () => (await call('GET', '/sports')).body[0].positions.find(item => item.code === 'BU').open_ads;
+  const position = async () => (await call('GET', '/sports')).body[0].positions.find(item => item.code === 'MOC').open_ads;
   const mine = async () => (await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === adId);
   const { rows } = await db.query('SELECT extract(epoch FROM open_until - now())::float / 86400 AS days FROM ads WHERE id = $1', [adId]);
   assert.ok(rows[0].days > 59.9 && rows[0].days <= 60);
   assert.deepEqual([(await mine()).is_open, (await mine()).is_expired], [true, false]);
   const open = await position();
+  // La bulle du terrain : c'est la seule annonce de ce club pour un milieu offensif.
+  const inBubble = async () => (await view('/ads/by-position?sport=football')).body.some(item => item.position_code === 'MOC' && item.club === 'FC Test');
+  assert.ok(await inBubble());
 
   await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [adId]);
   assert.ok((await search('/ads')).every(item => item.id !== adId));
-  assert.ok((await call('GET', '/ads/by-position?sport=football')).body.every(item => item.title !== 'Annonce qui vieillit'));
+  assert.ok(!await inBubble());
   assert.equal(await position(), open - 1);
-  const detail = (await call('GET', '/ads/' + adId)).body;           // le lien direct marche encore, et dit qu'elle est fermée
+  const detail = (await view('/ads/' + adId)).body;           // le lien direct marche encore, et dit qu'elle est fermée
   assert.deepEqual([detail.is_open, detail.is_expired], [false, true]);
   assert.deepEqual([(await mine()).is_open, (await mine()).is_expired], [false, true]);
   await signUp('late', { email: 'en-retard@test.fr' });
@@ -1095,42 +1117,42 @@ test('20 annonces ouvertes par club : publier, rouvrir et rétablir respectent l
 
 test('offres : 20 par page, avec le total, sans doublon ni oubli', async () => {
   const { rows } = await db.query('SELECT count(*)::int AS total FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE is_open AND open_until > now()');
-  const first = (await call('GET', '/ads')).body;
+  const first = (await view('/ads')).body;
   assert.equal(first.total, rows[0].total);
   assert.deepEqual([first.page, first.pages, first.ads.length], [1, Math.ceil(first.total / 20), 20]);
   const all = await search('/ads');
   assert.equal(all.length, first.total);
   assert.equal(new Set(all.map(item => item.id)).size, first.total);
   // Les filtres restent d'une page à l'autre, et le total suit les filtres.
-  const football = (await call('GET', '/ads?sport=football&page=2')).body;
+  const football = (await view('/ads?sport=football&page=2')).body;
   assert.ok(football.ads.length > 0 && football.ads.every(item => item.sport_code === 'football'));
   assert.ok(football.total < first.total);
   // Une page qui n'existe pas mène à la plus proche.
   for (const [asked, given] of [['0', 1], ['-3', 1], ['abc', 1], ['999', first.pages], ['1e99', first.pages]]) {
-    assert.equal((await call('GET', '/ads?page=' + asked)).body.page, given, asked);
+    assert.equal((await view('/ads?page=' + asked)).body.page, given, asked);
   }
 });
 
 test('favoris : cherchés par numéro, même ceux des pages suivantes', async () => {
   const all = await search('/ads');
   const oldest = all.slice(-25).map(item => item.id);
-  const favorites = await call('GET', '/ads?ids=' + oldest.join(','));
+  const favorites = await view('/ads?ids=' + oldest.join(','));
   assert.deepEqual([favorites.body.total, favorites.body.pages], [25, 2]);
   assert.deepEqual((await search('/ads?ids=' + oldest.join(','))).map(item => item.id), oldest);
   // Ce qui n'est pas un numéro est ignoré.
-  assert.equal((await call('GET', `/ads?ids=abc,-1,1.5,99999999999,${oldest[0]}`)).body.total, 1);
-  assert.equal((await call('GET', '/ads?ids=')).body.total, 0);
+  assert.equal((await view(`/ads?ids=abc,-1,1.5,99999999999,${oldest[0]}`)).body.total, 1);
+  assert.equal((await view('/ads?ids=')).body.total, 0);
 });
 
 test('bulle du terrain : les 3 dernières annonces de chaque poste', async () => {
   const football = await search('/ads?sport=football');
-  const { body } = await call('GET', '/ads/by-position?sport=football');
+  const { body } = await view('/ads/by-position?sport=football');
   for (const code of new Set(football.map(item => item.position_code))) {
     const expected = football.filter(item => item.position_code === code).slice(0, 3).map(({ club, city, division_label }) => ({ club, city, division_label }));
     const given = body.filter(item => item.position_code === code).map(({ club, city, division_label }) => ({ club, city, division_label }));
     assert.deepEqual(given, expected, code);
   }
-  assert.deepEqual((await call('GET', '/ads/by-position?sport=curling')).body, []);
+  assert.deepEqual((await view('/ads/by-position?sport=curling')).body, []);
 });
 
 test('alertes : 2 e-mails par jour au plus pour une même candidature', async () => {
