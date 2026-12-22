@@ -1,12 +1,34 @@
-# Pour Joel : ce qui a changé le 22 décembre 2026
+# Pour Joel : tout ce qui a changé le 22 décembre 2026
 
-Tout est sur la branche `v2`. Trois choses ont été faites, dans cet ordre :
+MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche `v2`. Elle a une base de données neuve.
+**La V1 est intacte** sur la branche `main` : rien n'y a été modifié ni effacé.
 
-1. les corrections de la page d'accueil (commit `9d3d792`) ;
-2. la sécurité des formulaires (commit `ea7005e`) ;
-3. l'étape 6 de `A-FAIRE.md` : sécurité et volume (commit `4ac6c60`).
+**Où on en est :** les étapes 1 à 6 de `A-FAIRE.md` sont faites. Il reste l'étape 7, la mise en ligne.
 
-**Où on en est :** les étapes 1 à 6 sont faites. Il reste l'étape 7, la mise en ligne.
+## La journée, dans l'ordre
+
+| Ce qui a été fait | En bref | Commit |
+|---|---|---|
+| La V2 | un site plus petit, mêmes outils (HTML/CSS/JS, Express, PostgreSQL), nouveau design avec les chasubles sur le terrain | `81900ac` |
+| Le multisport | football, basket, volley et handball : un accueil commun, puis une page et un terrain par sport | `26bf6b9` |
+| Étape 1 | plus de mentions de l'école, des clubs inventés dans la démo | `98e262f` |
+| Étape 2 | adresse e-mail à confirmer, mot de passe oublié, changer son e-mail ou son mot de passe | `18e3f97` |
+| L'anglais | tout le site en deux langues, avec un bouton dans le menu | `0049f45` |
+| Étape 3 | un admin valide les clubs, lit les signalements, retire une annonce, bloque un compte | `cf76bd6` |
+| Étape 4 | pages Confidentialité et Mentions légales, comptes joueurs dès 18 ans, télécharger ses données, supprimer son compte | `6691cb4`, `fe05f5e` |
+| Étape 5 | alertes par e-mail : au club pour une candidature, au joueur pour une réponse | `1bf5957` |
+| Le logo | le M en points lumineux : menu, bas de page, onglet du navigateur, écran d'accueil d'un téléphone | `4b03fbd`, `b05b05b` |
+| Les mentions légales | Thomas et Joel, directeurs de la publication | `9acaba3` |
+| Les transitions et les favoris | 10 transitions, un cœur pour garder une annonce, une recherche dans le menu, et une liste de ce qu'on évite dans le design (`docs/style.md`) | `f5f570a` |
+| L'accueil | 10 corrections après une relecture (détail plus bas) | `9d3d792` |
+| Les formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page (détail plus bas) | `ea7005e` |
+| Étape 6 | sécurité et volume (détail plus bas) | `4ac6c60` |
+
+Pour voir le détail d'un commit : `git show 81900ac`. Pour comprendre comment le site est construit, lis `README.md` ;
+pour savoir pourquoi on a fait ces choix, lis `docs/conception-v2.md`.
+
+**Ce qui était dans la V1 et n'est pas dans la V2 :** la messagerie privée, les annonces de joueurs, le CV sportif et la page À propos.
+La messagerie et les annonces de joueurs sont notées « plus tard » dans `A-FAIRE.md`. Leur code est toujours sur `main`.
 
 ## Lancer le site chez toi
 
@@ -74,6 +96,7 @@ avec un vrai PostgreSQL et deux serveurs en même temps.
 
 ## À décider ensemble
 
+- **Ton nom est écrit dans les pages légales**, à côté de celui de Thomas : responsable du site et des données, et directeur de la publication. Relis `confidentialite.html` et `mentions-legales.html`, et dis si tu es d'accord. Il reste des `[À COMPLÉTER]` à remplir avant l'ouverture.
 - Le **nom de domaine** du site.
 - **Qui valide les clubs**, et comment on vérifie qu'un club est bien celui qu'il dit être (appel, e-mail officiel...).
 - La phrase **« Gratuit · Sans compte · Clubs vérifiés »** sur l'accueil : « Gratuit » nous engage, et « sans compte » n'est vrai que pour regarder les annonces.

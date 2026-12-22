@@ -10,7 +10,8 @@ Validé par Thomas le 22 décembre 2026.
 - Joueur : inscription, profil, candidature, suivi de ses candidatures.
 - Club : publication d'une annonce, lecture des candidatures, accepter ou refuser, clôturer une annonce.
 
-**Hors V2** : messagerie, modération, administration, CV sportif, page À propos.
+**Hors V2** : messagerie, annonces de joueurs, CV sportif, page À propos.
+La modération et l'administration étaient aussi écartées au départ ; l'étape 3 les a ajoutées.
 
 **Approches envisagées**
 1. Garder le serveur et changer seulement le design : rapide, mais le code reste trop gros à expliquer.
