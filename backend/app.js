@@ -9,7 +9,8 @@ const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
 
-function createApp(pool) {
+// « demo » vaut true seulement avec « npm run demo » (base temporaire et données fictives).
+function createApp(pool, { demo = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // derrière Vercel, donne la vraie adresse IP du visiteur
@@ -23,6 +24,7 @@ function createApp(pool) {
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
+  app.get('/site', (req, res) => res.json({ demo })); // le bas de page s'en sert
   app.use(accountRoutes(pool));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));

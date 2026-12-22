@@ -26,7 +26,7 @@ CREATE TABLE sports (
   sort_order SMALLINT NOT NULL UNIQUE              -- l'ordre des onglets
 );
 
--- 4. Les postes (catégories du sujet). Chaque poste appartient à un sport.
+-- 4. Les postes. Chaque poste appartient à un sport.
 -- La clé a deux colonnes, car « PV » (pivot) existe au basket ET au handball.
 CREATE TABLE positions (
   sport_code VARCHAR(20) NOT NULL REFERENCES sports(code),

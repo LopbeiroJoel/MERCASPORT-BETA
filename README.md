@@ -13,12 +13,13 @@ npm run demo    # lance le site avec une base temporaire et des données fictive
 ```
 
 Ouvre http://localhost:3000. Pas besoin d'installer PostgreSQL.
+Les clubs et les annonces de la démo sont inventés ; le bas de page le rappelle.
 `Ctrl + C` arrête le site et efface ce que tu as créé.
 
 | Compte de démo | E-mail | Mot de passe |
 |---|---|---|
 | Joueur | `thomas@mercasport.example` | `mercasport` |
-| Club de football | `ittenheim@mercasport.example` | `mercasport` |
+| Club de football | `cerf-volant@mercasport.example` | `mercasport` |
 | Club multisport | `ill@mercasport.example` | `mercasport` |
 
 ## Le trajet d'une demande
@@ -35,7 +36,7 @@ Ouvre http://localhost:3000. Pas besoin d'installer PostgreSQL.
 | Je cherche | Fichier |
 |---|---|
 | Les 9 tables, la liste des sports, postes et divisions | `database/schema.sql` |
-| Les données fictives, les 3 requêtes du sujet | `database/seed.sql`, `database/queries.sql` |
+| Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe et la connexion | `backend/auth.js` |
 | La vérification des champs | `backend/validate.js` |
@@ -75,6 +76,7 @@ L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seul
 
 | Méthode et adresse | Pour qui | Rôle |
 |---|---|---|
+| `GET /site` | tous | `{ demo: true }` en démo : le bas de page affiche alors « annonces fictives » |
 | `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
 | `GET /ads?sport=&position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
 | `GET /ads/:id` | tous | lire une annonce |

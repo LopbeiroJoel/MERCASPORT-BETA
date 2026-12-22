@@ -3,21 +3,22 @@
 BEGIN;
 
 -- Les clubs : on crée d'abord les comptes, puis les fiches qui s'y rattachent.
+-- Les noms des clubs sont inventés : seules les villes sont réelles.
 CREATE TEMP TABLE demo_clubs (name TEXT, city TEXT, email TEXT) ON COMMIT DROP;
 INSERT INTO demo_clubs VALUES
-  ('FC Hégenheim', 'Hégenheim', 'hegenheim@mercasport.example'),
-  ('Strasbourg SUC', 'Strasbourg', 'strasbourg-suc@mercasport.example'),
-  ('SR Colmar', 'Colmar', 'colmar@mercasport.example'),
-  ('FC Saint-Louis', 'Saint-Louis', 'saint-louis@mercasport.example'),
-  ('ASL Robertsau', 'Strasbourg', 'robertsau@mercasport.example'),
-  ('US Ittenheim', 'Ittenheim', 'ittenheim@mercasport.example'),
-  ('FC Mulhouse', 'Mulhouse', 'mulhouse@mercasport.example'),
-  ('FC Truchtersheim', 'Truchtersheim', 'truchtersheim@mercasport.example'),
-  ('SR Belfort', 'Belfort', 'belfort@mercasport.example'),
-  ('SR Hirsingue', 'Hirsingue', 'hirsingue@mercasport.example'),
-  ('AS Huningue', 'Huningue', 'huningue@mercasport.example'),
-  ('AS Thomas', 'Strasbourg', 'as-thomas@mercasport.example'),
-  ('AS Coteaux', 'Mulhouse', 'coteaux@mercasport.example'),
+  ('Étoile du Houblon', 'Hégenheim', 'houblon@mercasport.example'),
+  ('Racing des Quais', 'Strasbourg', 'quais@mercasport.example'),
+  ('Union des Vignes', 'Colmar', 'vignes@mercasport.example'),
+  ('FC Pont-Levis', 'Saint-Louis', 'pont-levis@mercasport.example'),
+  ('Sporting des Écluses', 'Strasbourg', 'ecluses@mercasport.example'),
+  ('US Cerf-Volant', 'Ittenheim', 'cerf-volant@mercasport.example'),
+  ('Olympique des Moulins', 'Mulhouse', 'moulins@mercasport.example'),
+  ('Entente des Blés', 'Truchtersheim', 'bles@mercasport.example'),
+  ('AS Pierre-Haute', 'Belfort', 'pierre-haute@mercasport.example'),
+  ('FC Coquelicot', 'Hirsingue', 'coquelicot@mercasport.example'),
+  ('Stade des Mouettes', 'Huningue', 'mouettes@mercasport.example'),
+  ('Réveil Sportif du Lundi', 'Strasbourg', 'reveil@mercasport.example'),
+  ('Jeunesse des Peupliers', 'Mulhouse', 'peupliers@mercasport.example'),
   ('Basket Club du Ried', 'Sélestat', 'ried@mercasport.example'),
   ('Volley des Remparts', 'Obernai', 'remparts@mercasport.example'),
   ('Handball de la Bruche', 'Molsheim', 'bruche@mercasport.example'),
@@ -48,193 +49,193 @@ FROM demo_players JOIN users ON users.email = demo_players.email;
 -- Les annonces. Le dernier nombre est l'âge de l'annonce, en heures.
 CREATE TEMP TABLE demo_ads (club TEXT, sport_code TEXT, position_code TEXT, division TEXT, foot TEXT, title TEXT, description TEXT, hours INT) ON COMMIT DROP;
 INSERT INTO demo_ads VALUES
-  ('FC Hégenheim', 'football', 'GB', 'R3', NULL, 'Gardien pour l''équipe R3',
+  ('Étoile du Houblon', 'football', 'GB', 'R3', NULL, 'Gardien pour l''équipe R3',
    'On prépare la deuxième partie de saison avec notre équipe senior R3 et il nous manque un gardien.
 
 Ce qu''on recherche : bons réflexes, communication avec la défense et jeu au pied propre.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 5),
-  ('FC Hégenheim', 'football', 'BU', 'D4', NULL, 'On cherche un buteur en D4',
+  ('Étoile du Houblon', 'football', 'BU', 'D4', NULL, 'On cherche un buteur en D4',
    'Notre buteur part en mutation cet hiver. L''équipe D4 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : appels de balle et finition dans la surface.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 14),
-  ('Strasbourg SUC', 'football', 'MC', 'D1', NULL, 'Essai ouvert : milieu central, équipe D1',
+  ('Racing des Quais', 'football', 'MC', 'D1', NULL, 'Essai ouvert : milieu central, équipe D1',
    'Le groupe D1 est court à ce poste depuis la trêve : on veut un milieu central de plus pour finir la saison.
 
 Ce qu''on recherche : bonne qualité de passe et capacité à jouer sous pression.
 
 Licence prise en charge par le club, équipement fourni.', 23),
-  ('Strasbourg SUC', 'football', 'DD', 'D6', NULL, 'Latéral droit pour l''équipe D6',
+  ('Racing des Quais', 'football', 'DD', 'D6', NULL, 'Latéral droit pour l''équipe D6',
    'Le staff de l''équipe D6 ouvre un essai pour un latéral droit, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : joueur sérieux, disponible et solide défensivement.
 
 Viens faire un entraînement avec nous avant de te décider.', 32),
-  ('SR Colmar', 'football', 'MOC', 'R1', 'Deux pieds', 'On cherche un milieu offensif en R1',
+  ('Union des Vignes', 'football', 'MOC', 'R1', 'Deux pieds', 'On cherche un milieu offensif en R1',
    'On prépare la deuxième partie de saison avec notre équipe senior R1 et il nous manque un milieu offensif.
 
 Ce qu''on recherche : technique, vision du jeu et dernière passe. Tireur de coups francs ; sait tirer les corners.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 41),
-  ('SR Colmar', 'football', 'DC', 'R3', NULL, 'Essai ouvert : défenseur central, équipe R3',
+  ('Union des Vignes', 'football', 'DC', 'R3', NULL, 'Essai ouvert : défenseur central, équipe R3',
    'Notre défenseur central part en mutation cet hiver. L''équipe R3 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : solide dans les duels, bon jeu de tête et bonne relance.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 50),
-  ('SR Colmar', 'football', 'AG', 'D2', 'Droit', 'Ailier gauche pour l''équipe D2',
+  ('Union des Vignes', 'football', 'AG', 'D2', 'Droit', 'Ailier gauche pour l''équipe D2',
    'Le groupe D2 est court à ce poste depuis la trêve : on veut un ailier gauche de plus pour finir la saison.
 
 Ce qu''on recherche : rapide et bon en un contre un, capable de rentrer dans l''axe sur son pied droit.
 
 Licence prise en charge par le club, équipement fourni.', 59),
-  ('FC Saint-Louis', 'football', 'BU', 'R1', 'Deux pieds', 'On cherche un buteur en R1',
+  ('FC Pont-Levis', 'football', 'BU', 'R1', 'Deux pieds', 'On cherche un buteur en R1',
    'Le staff de l''équipe R1 ouvre un essai pour un buteur, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : finition des deux pieds, jeu dos au but et appels de balle.
 
 Viens faire un entraînement avec nous avant de te décider.', 68),
-  ('FC Saint-Louis', 'football', 'MDC', 'R3', NULL, 'Essai ouvert : milieu défensif, équipe R3',
+  ('FC Pont-Levis', 'football', 'MDC', 'R3', NULL, 'Essai ouvert : milieu défensif, équipe R3',
    'On prépare la deuxième partie de saison avec notre équipe senior R3 et il nous manque un milieu défensif.
 
 Ce qu''on recherche : récupération, placement et qualité de passe pour la première relance.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 77),
-  ('ASL Robertsau', 'football', 'DG', 'D1', 'Gauche', 'Latéral gauche pour l''équipe D1',
+  ('Sporting des Écluses', 'football', 'DG', 'D1', 'Gauche', 'Latéral gauche pour l''équipe D1',
    'Notre latéral gauche part en mutation cet hiver. L''équipe D1 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : profil gaucher avec un bon volume de jeu et une bonne qualité de centre.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 86),
-  ('ASL Robertsau', 'football', 'GB', 'D5', NULL, 'On cherche un gardien en D5',
+  ('Sporting des Écluses', 'football', 'GB', 'D5', NULL, 'On cherche un gardien en D5',
    'Le groupe D5 est court à ce poste depuis la trêve : on veut un gardien de plus pour finir la saison.
 
 Ce qu''on recherche : placement fiable et communication avec ses défenseurs.
 
 Licence prise en charge par le club, équipement fourni.', 95),
-  ('US Ittenheim', 'football', 'AD', 'R2', 'Gauche', 'Essai ouvert : ailier droit, équipe R2',
+  ('US Cerf-Volant', 'football', 'AD', 'R2', 'Gauche', 'Essai ouvert : ailier droit, équipe R2',
    'Le staff de l''équipe R2 ouvre un essai pour un ailier droit, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : profil gaucher, technique et bon en un contre un pour rentrer intérieur.
 
 Viens faire un entraînement avec nous avant de te décider.', 104),
-  ('US Ittenheim', 'football', 'MC', 'R3', 'Deux pieds', 'Milieu central pour l''équipe R3',
+  ('US Cerf-Volant', 'football', 'MC', 'R3', 'Deux pieds', 'Milieu central pour l''équipe R3',
    'On prépare la deuxième partie de saison avec notre équipe senior R3 et il nous manque un milieu central.
 
 Ce qu''on recherche : bonne vision du jeu, qualité de passe et aisance des deux pieds.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 113),
-  ('US Ittenheim', 'football', 'BU', 'D4', 'Deux pieds', 'On cherche un buteur en D4',
+  ('US Cerf-Volant', 'football', 'BU', 'D4', 'Deux pieds', 'On cherche un buteur en D4',
    'Notre buteur part en mutation cet hiver. L''équipe D4 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : efficace dans la surface, bon jeu de tête et finition des deux pieds.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 122),
-  ('FC Mulhouse', 'football', 'GB', 'N3', NULL, 'Essai ouvert : gardien, équipe N3',
+  ('Olympique des Moulins', 'football', 'GB', 'N3', NULL, 'Essai ouvert : gardien, équipe N3',
    'Le groupe N3 est court à ce poste depuis la trêve : on veut un gardien de plus pour finir la saison.
 
 Ce qu''on recherche : réflexes, sorties aériennes, communication et qualité du jeu au pied.
 
 Licence prise en charge par le club, équipement fourni.', 131),
-  ('FC Mulhouse', 'football', 'DC', 'R3', 'Gauche', 'Défenseur central pour l''équipe R3',
+  ('Olympique des Moulins', 'football', 'DC', 'R3', 'Gauche', 'Défenseur central pour l''équipe R3',
    'Le staff de l''équipe R3 ouvre un essai pour un défenseur central, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : défenseur gaucher solide dans les duels, bon dans le jeu aérien et propre à la relance.
 
 Viens faire un entraînement avec nous avant de te décider.', 140),
-  ('FC Mulhouse', 'football', 'BU', 'D2', NULL, 'On cherche un buteur en D2',
+  ('Olympique des Moulins', 'football', 'BU', 'D2', NULL, 'On cherche un buteur en D2',
    'On prépare la deuxième partie de saison avec notre équipe senior D2 et il nous manque un buteur.
 
 Ce qu''on recherche : puissance, jeu dos au but et finition.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 149),
-  ('FC Truchtersheim', 'football', 'MOC', 'D1', NULL, 'Essai ouvert : milieu offensif, équipe D1',
+  ('Entente des Blés', 'football', 'MOC', 'D1', NULL, 'Essai ouvert : milieu offensif, équipe D1',
    'Notre milieu offensif part en mutation cet hiver. L''équipe D1 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : créativité et dernière passe. Savoir tirer les corners est un plus.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 158),
-  ('FC Truchtersheim', 'football', 'DD', 'D5', 'Droit', 'Latéral droit pour l''équipe D5',
+  ('Entente des Blés', 'football', 'DD', 'D5', 'Droit', 'Latéral droit pour l''équipe D5',
    'Le groupe D5 est court à ce poste depuis la trêve : on veut un latéral droit de plus pour finir la saison.
 
 Ce qu''on recherche : endurance et bonne qualité de centre du pied droit.
 
 Licence prise en charge par le club, équipement fourni.', 167),
-  ('SR Belfort', 'football', 'AG', 'R2', 'Gauche', 'On cherche un ailier gauche en R2',
+  ('AS Pierre-Haute', 'football', 'AG', 'R2', 'Gauche', 'On cherche un ailier gauche en R2',
    'Le staff de l''équipe R2 ouvre un essai pour un ailier gauche, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : rapide, capable de déborder et de centrer du pied gauche.
 
 Viens faire un entraînement avec nous avant de te décider.', 176),
-  ('SR Belfort', 'football', 'MDC', 'D6', NULL, 'Essai ouvert : milieu défensif, équipe D6',
+  ('AS Pierre-Haute', 'football', 'MDC', 'D6', NULL, 'Essai ouvert : milieu défensif, équipe D6',
    'On prépare la deuxième partie de saison avec notre équipe senior D6 et il nous manque un milieu défensif.
 
 Ce qu''on recherche : placement et impact dans les duels.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 185),
-  ('SR Hirsingue', 'football', 'DC', 'R3', NULL, 'Défenseur central pour l''équipe R3',
+  ('FC Coquelicot', 'football', 'DC', 'R3', NULL, 'Défenseur central pour l''équipe R3',
    'Notre défenseur central part en mutation cet hiver. L''équipe R3 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : bon jeu de tête, puissance et placement.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 194),
-  ('SR Hirsingue', 'football', 'MC', 'D4', NULL, 'On cherche un milieu central en D4',
+  ('FC Coquelicot', 'football', 'MC', 'D4', NULL, 'On cherche un milieu central en D4',
    'Le groupe D4 est court à ce poste depuis la trêve : on veut un milieu central de plus pour finir la saison.
 
 Ce qu''on recherche : joueur technique avec une bonne qualité de passe ; sait tirer les corners.
 
 Licence prise en charge par le club, équipement fourni.', 203),
-  ('AS Huningue', 'football', 'DG', 'R2', 'Gauche', 'Essai ouvert : latéral gauche, équipe R2',
+  ('Stade des Mouettes', 'football', 'DG', 'R2', 'Gauche', 'Essai ouvert : latéral gauche, équipe R2',
    'Le staff de l''équipe R2 ouvre un essai pour un latéral gauche, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : rapidité, endurance et capacité à répéter les efforts sur le côté gauche.
 
 Viens faire un entraînement avec nous avant de te décider.', 212),
-  ('AS Huningue', 'football', 'AD', 'D1', 'Droit', 'Ailier droit pour l''équipe D1',
+  ('Stade des Mouettes', 'football', 'AD', 'D1', 'Droit', 'Ailier droit pour l''équipe D1',
    'On prépare la deuxième partie de saison avec notre équipe senior D1 et il nous manque un ailier droit.
 
 Ce qu''on recherche : rapide et bon en un contre un, avec une bonne qualité de centre.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 221),
-  ('AS Coteaux', 'football', 'MOC', 'R2', 'Deux pieds', 'On cherche un milieu offensif en R2',
+  ('Jeunesse des Peupliers', 'football', 'MOC', 'R2', 'Deux pieds', 'On cherche un milieu offensif en R2',
    'Notre milieu offensif part en mutation cet hiver. L''équipe R2 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : technique, créativité et aisance des deux pieds. Tireur de coups francs apprécié.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 230),
-  ('AS Coteaux', 'football', 'DC', 'D3', NULL, 'Essai ouvert : défenseur central, équipe D3',
+  ('Jeunesse des Peupliers', 'football', 'DC', 'D3', NULL, 'Essai ouvert : défenseur central, équipe D3',
    'Le groupe D3 est court à ce poste depuis la trêve : on veut un défenseur central de plus pour finir la saison.
 
 Ce qu''on recherche : solide dans les duels et capable de relancer simplement.
 
 Licence prise en charge par le club, équipement fourni.', 239),
-  ('AS Thomas', 'football', 'BU', 'R1', NULL, 'Buteur pour l''équipe R1',
+  ('Réveil Sportif du Lundi', 'football', 'BU', 'R1', NULL, 'Buteur pour l''équipe R1',
    'Le staff de l''équipe R1 ouvre un essai pour un buteur, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : appels de balle, bon jeu de tête et efficacité devant le but.
 
 Viens faire un entraînement avec nous avant de te décider.', 248),
-  ('US Ittenheim', 'football', 'PD', 'R2', NULL, 'On cherche un piston droit en R2',
+  ('US Cerf-Volant', 'football', 'PD', 'R2', NULL, 'On cherche un piston droit en R2',
    'On prépare la deuxième partie de saison avec notre équipe senior R2 et il nous manque un piston droit.
 
 Ce qu''on recherche : du volume de jeu et de bons centres pour animer tout le couloir.
 
 Entraînements le mardi et le jeudi soir, match le dimanche.', 96),
-  ('SR Colmar', 'football', 'PG', 'R1', NULL, 'Essai ouvert : piston gauche, équipe R1',
+  ('Union des Vignes', 'football', 'PG', 'R1', NULL, 'Essai ouvert : piston gauche, équipe R1',
    'Notre piston gauche part en mutation cet hiver. L''équipe R1 cherche quelqu''un pour prendre la suite.
 
 Ce qu''on recherche : un joueur endurant, à l''aise dans une défense à trois.
 
 Deux entraînements par semaine, match le dimanche après-midi.', 113),
-  ('AS Coteaux', 'football', 'MD', 'D3', NULL, 'Milieu droit pour l''équipe D3',
+  ('Jeunesse des Peupliers', 'football', 'MD', 'D3', NULL, 'Milieu droit pour l''équipe D3',
    'Le groupe D3 est court à ce poste depuis la trêve : on veut un milieu droit de plus pour finir la saison.
 
 Ce qu''on recherche : de l''activité et du repli défensif.
 
 Licence prise en charge par le club, équipement fourni.', 130),
-  ('ASL Robertsau', 'football', 'MG', 'D1', NULL, 'On cherche un milieu gauche en D1',
+  ('Sporting des Écluses', 'football', 'MG', 'D1', NULL, 'On cherche un milieu gauche en D1',
    'Le staff de l''équipe D1 ouvre un essai pour un milieu gauche, avec du temps de jeu à la clé.
 
 Ce qu''on recherche : de la qualité de passe et de l''envie.
@@ -350,10 +351,10 @@ FROM demo_ads JOIN clubs ON clubs.name = demo_ads.club;
 -- Quelques candidatures, pour que les pages ne soient pas vides.
 CREATE TEMP TABLE demo_applications (email TEXT, club TEXT, sport_code TEXT, division TEXT, position_code TEXT, status TEXT, message TEXT) ON COMMIT DROP;
 INSERT INTO demo_applications VALUES
-  ('thomas@mercasport.example', 'US Ittenheim', 'football', 'D4', 'BU', 'pending', 'Bonjour, j''habite à côté du stade et je cherche une équipe senior. Je peux venir à l''entraînement de jeudi.'),
-  ('thomas@mercasport.example', 'AS Thomas', 'football', 'R1', 'BU', 'accepted', 'Bonjour, buteur disponible tout de suite, partant pour un essai.'),
-  ('matteo@mercasport.example', 'US Ittenheim', 'football', 'R3', 'MC', 'pending', 'Salut, milieu gaucher, deux saisons en R3. Je suis libre les mardis et jeudis soir.'),
-  ('joel@mercasport.example', 'FC Mulhouse', 'football', 'N3', 'GB', 'rejected', 'Bonjour, gardien motivé, je souhaite tenter ma chance avec votre équipe N3.'),
+  ('thomas@mercasport.example', 'US Cerf-Volant', 'football', 'D4', 'BU', 'pending', 'Bonjour, j''habite à côté du stade et je cherche une équipe senior. Je peux venir à l''entraînement de jeudi.'),
+  ('thomas@mercasport.example', 'Réveil Sportif du Lundi', 'football', 'R1', 'BU', 'accepted', 'Bonjour, buteur disponible tout de suite, partant pour un essai.'),
+  ('matteo@mercasport.example', 'US Cerf-Volant', 'football', 'R3', 'MC', 'pending', 'Salut, milieu gaucher, deux saisons en R3. Je suis libre les mardis et jeudis soir.'),
+  ('joel@mercasport.example', 'Olympique des Moulins', 'football', 'N3', 'GB', 'rejected', 'Bonjour, gardien motivé, je souhaite tenter ma chance avec votre équipe N3.'),
   ('lina@mercasport.example', 'Basket Club du Ried', 'basket', 'PN', 'MJ', 'pending', 'Bonjour, meneuse, j''habite Sélestat et je suis libre les mardis et vendredis.');
 
 INSERT INTO applications (ad_id, player_id, message, status)

@@ -1,4 +1,4 @@
--- Les 3 requêtes demandées par le sujet, à lancer une par une.
+-- Trois requêtes d'exemple, pour interroger la base à la main. À lancer une par une.
 
 -- 1. Toutes les annonces ouvertes, avec le nom du club et du poste.
 SELECT ads.id, ads.title, ads.division, clubs.name AS club, clubs.city, sports.label AS sport, positions.label AS poste
@@ -9,11 +9,11 @@ JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads
 WHERE ads.is_open
 ORDER BY ads.created_at DESC;
 
--- 2. Toutes les annonces d'un club (ici US Ittenheim).
+-- 2. Toutes les annonces d'un club (ici US Cerf-Volant).
 SELECT ads.id, ads.title, ads.division, ads.is_open
 FROM ads
 JOIN clubs ON clubs.id = ads.club_id
-WHERE clubs.name = 'US Ittenheim'
+WHERE clubs.name = 'US Cerf-Volant'
 ORDER BY ads.created_at DESC;
 
 -- 3. Le nombre de candidatures par annonce, y compris celles qui n'en ont aucune (LEFT JOIN).

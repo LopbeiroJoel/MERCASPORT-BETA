@@ -19,7 +19,7 @@ Validé par Thomas le 22 décembre 2026.
 
 **Règles**
 - 9 tables SQL, sans doublon.
-- Les routes du sujet sont respectées : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
+- Les adresses principales de l'API ne changent pas : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
 - Le menu et le pied de page sont écrits une seule fois (`frontend/js/layout.js`).
 - La V2 utilise une base neuve : elle ne modifie jamais la base de la V1.
 

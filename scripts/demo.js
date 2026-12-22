@@ -13,10 +13,10 @@ async function main() {
   await db.exec(read('schema.sql'));
   await db.exec(read('seed.sql'));
   const port = Number(process.env.PORT || 3000);
-  createApp(db).listen(port, () => {
+  createApp(db, { demo: true }).listen(port, () => {
     console.log(`\n  MercaSport (démo) : http://localhost:${port}\n`);
     console.log('  Joueur                : thomas@mercasport.example       Mot de passe : mercasport');
-    console.log('  Club de football      : ittenheim@mercasport.example    Mot de passe : mercasport');
+    console.log('  Club de football      : cerf-volant@mercasport.example  Mot de passe : mercasport');
     console.log('  Club multisport       : ill@mercasport.example          Mot de passe : mercasport\n');
   });
 }

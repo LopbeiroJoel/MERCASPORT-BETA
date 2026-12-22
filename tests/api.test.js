@@ -34,11 +34,11 @@ before(async () => {
   base = `http://localhost:${server.address().port}`;
   people.player = (await call('POST', '/auth/register', { body: player })).cookie;
   people.club = (await call('POST', '/auth/register', { body: club })).cookie;
-  people.otherClub = (await call('POST', '/auth/login', { body: { email: 'colmar@mercasport.example', password: 'mercasport' } })).cookie;
+  people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
 after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
 
-test('les 3 requêtes SQL du sujet fonctionnent', async () => {
+test('les 3 requêtes SQL d’exemple fonctionnent', async () => {
   const results = await db.exec(read('queries.sql'));
   assert.equal(results.length, 3);
   assert.ok(results.every(result => result.rows.length > 0));
@@ -87,7 +87,7 @@ test('recherche : chaque filtre fonctionne', async () => {
   assert.ok((await call('GET', '/ads?division=R1&city=colm')).body.every(item => item.division === 'R1' && item.city === 'Colmar'));
   const pivots = (await call('GET', '/ads?sport=basket&position=PV')).body; // « PV » existe aussi au handball
   assert.ok(pivots.length > 0 && pivots.every(item => item.sport === 'Basket' && item.position === 'Pivot'));
-  assert.ok((await call('GET', '/ads?q=ittenheim')).body.length > 0);
+  assert.ok((await call('GET', '/ads?q=cerf-volant')).body.length > 0);
   assert.deepEqual((await call('GET', '/ads?q=%25')).body, []); // « % » est cherché tel quel
   assert.deepEqual((await call('GET', "/ads?q=' OR 1=1 --")).body, []);
 });
@@ -182,6 +182,22 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   assert.equal(saved.body.profile.foot, null);
   assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...lea, position_code: 'LI' } })).status, 400);
   assert.equal((await call('PATCH', '/profile', { who: 'player', body: lea })).body.profile.sport_code, null);
+});
+
+test('mode démo : le site le dit seulement en démo', async () => {
+  // Le bas de page affiche « annonces fictives » seulement si /site répond demo: true.
+  assert.deepEqual((await call('GET', '/site')).body, { demo: false });
+  const demo = await new Promise(resolve => { const s = createApp(db, { demo: true }).listen(0, () => resolve(s)); });
+  const response = await fetch(`http://localhost:${demo.address().port}/site`);
+  assert.deepEqual(await response.json(), { demo: true });
+  demo.closeAllConnections(); demo.close();
+});
+
+test('données de démo : aucun ancien nom de club de football', async () => {
+  const { rows } = await db.query('SELECT name FROM clubs');
+  const old = ['Hégenheim', 'Strasbourg SUC', 'Colmar', 'Saint-Louis', 'Robertsau', 'Ittenheim', 'Mulhouse',
+    'Truchtersheim', 'Belfort', 'Hirsingue', 'Huningue', 'AS Thomas', 'Coteaux'];
+  for (const { name } of rows) assert.ok(old.every(word => !name.includes(word)), name);
 });
 
 test('adresse inconnue : 404', async () => {

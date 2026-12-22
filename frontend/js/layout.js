@@ -48,18 +48,22 @@ function drawTabs() {
       }, sport.label)))));
 }
 
-document.getElementById("site-footer").append(
-  el("div", { class: "wrap footer-inner" },
-    el("p", {}, "MercaSport, le mercato du sport amateur."),
-    el("p", {}, "Projet étudiant EPITECH Strasbourg. Les annonces sont fictives.")));
+const footer = el("div", { class: "wrap footer-inner" }, el("p", {}, "MercaSport, le mercato du sport amateur."));
+document.getElementById("site-footer").append(footer);
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
-// Promise.all lance les deux demandes en même temps, au lieu de l'une après l'autre.
-export const [account, sports] = await Promise.all([
+// Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
+const [me, allSports, site] = await Promise.all([
   api("GET", "/auth/me").catch(() => null),
   api("GET", "/sports").catch(() => []),
+  api("GET", "/site").catch(() => ({ demo: false })),
 ]);
+export const account = me;
+export const sports = allSports;
 drawHeader(account);
+
+// En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
+if (site.demo) footer.append(el("p", {}, "Site de démonstration : les clubs et les annonces sont fictifs."));
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {
