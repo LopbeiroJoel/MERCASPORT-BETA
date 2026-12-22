@@ -1,14 +1,95 @@
-# Accueil : la critique et les corrections
+# Pour Joel : ce qui a changé le 22 décembre 2026
 
-Fait par Thomas le 22 décembre 2026, sur la branche `v2` : les corrections (commit `9d3d792`), puis la sécurité des formulaires (commit suivant).
+Tout est sur la branche `v2`. Trois choses ont été faites, dans cet ordre :
 
-## Ce qu'on a fait, en bref
+1. les corrections de la page d'accueil (commit `9d3d792`) ;
+2. la sécurité des formulaires (commit `ea7005e`) ;
+3. l'étape 6 de `A-FAIRE.md` : sécurité et volume (commit `4ac6c60`).
+
+**Où on en est :** les étapes 1 à 6 sont faites. Il reste l'étape 7, la mise en ligne.
+
+## Lancer le site chez toi
+
+```bash
+git fetch        # demande à GitHub les nouveautés
+git switch v2    # va sur la branche v2
+git pull         # récupère la dernière version
+npm install      # télécharge les bibliothèques
+npm run demo     # lance le site, avec des clubs et des annonces inventés
+```
+
+Ouvre http://localhost:3000. Les comptes de démo sont dans `README.md`, avec le mot de passe `mercasport`.
+`npm test` lance les 65 tests.
+
+Si tu avais créé une base PostgreSQL pour la V2, recrée-la : `database/schema.sql` a changé.
+
+## Créer un compte : où est l'e-mail de confirmation ?
+
+Sans adresse confirmée, on peut visiter le site, mais pas postuler ni publier. L'e-mail de confirmation existe,
+mais **en démo, rien ne part vers une boîte mail : le message s'affiche dans le terminal**, là où tu as lancé `npm run demo`.
+
+1. Crée ton compte sur le site.
+2. Dans le terminal, trouve la ligne qui commence par `http://localhost:3000/verifier-email.html#`.
+3. Ouvre ce lien : `Cmd + clic` sur Mac, `Ctrl + clic` sur Windows. Ton adresse est confirmée.
+
+Ne coupe pas la démo entre-temps : `Ctrl + C` efface tout ce que tu as créé, et le lien ne marche plus.
+C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le terminal.
+
+**Pour envoyer de vrais e-mails**, il faudra deux choses, prévues à l'étape 7 :
+- un compte Brevo (le service qui envoie les e-mails pour nous), avec sa clé et une adresse d'expédition validée. Les variables à remplir sont dans `.env.example` ;
+- une vraie base PostgreSQL et `npm start`. La démo n'envoie jamais rien, même avec une clé.
+
+Le code d'envoi est prêt, mais il n'a pas encore été essayé avec Brevo.
+
+## L'étape 6 : sécurité et volume
+
+**Les essais sont limités.** Par exemple : 10 mauvais mots de passe en 15 minutes, 20 inscriptions par heure depuis la même connexion,
+20 candidatures et 10 signalements en 24 heures. Le comptage se fait dans la base, donc il est commun à tous les serveurs de Vercel (l'hébergeur prévu).
+L'adresse IP (le numéro qui identifie une connexion à Internet) n'est jamais enregistrée en clair : on garde seulement une empreinte,
+qui ne permet pas de la lire. La page confidentialité l'explique. La liste complète est dans `README.md`, partie « Sécurité ».
+
+**Les en-têtes de sécurité.** Ce sont des consignes envoyées au navigateur avec chaque page. La principale : ne rien charger
+qui ne vienne pas de MercaSport. Conséquence pour nous : pas de `<script>` écrit dans une page HTML, pas d'image ni de police
+prise sur un autre site, sinon le navigateur les bloque.
+
+**Les annonces ont une fin.** Une annonce se ferme après 60 jours. Le club la voit toujours dans « Mes annonces » et peut la rouvrir.
+Un club a 20 annonces ouvertes au plus.
+
+**Les offres arrivent par pages de 20**, avec « Précédente » et « Suivante ». Les filtres restent d'une page à l'autre.
+Attention si tu utilises l'API : `GET /ads` renvoie maintenant `{ total, page, pages, ads }`, et non plus une simple liste.
+
+**Les e-mails.** Si Brevo ne répond pas, la page attend 3 secondes au lieu de 10. Un club qui change plusieurs fois d'avis
+sur une candidature n'envoie que 2 e-mails par jour au joueur.
+
+**Une panne de la liste des sports** s'explique maintenant aussi sur les offres, « Publier une annonce » et le profil, avec « Réessayer ».
+
+**Ce qui a été vérifié :** toutes les pages dans Chrome, en français et en anglais, sur ordinateur et sur téléphone, et les limites
+avec un vrai PostgreSQL et deux serveurs en même temps.
+**Ce qui ne l'a pas été :** Safari, Vercel et l'envoi d'e-mails par Brevo.
+
+**Pour essayer :**
+- **Les pages :** ouvre « Toutes les offres », descends en bas de la liste et clique sur « Suivante ».
+- **Les essais limités :** sur la page de connexion, tape 11 fois un mauvais mot de passe. Un message demande d'attendre 15 minutes. Relancer la démo remet tout à zéro.
+- **La date de fin :** connecte-toi avec `cerf-volant@mercasport.example` et ouvre « Mes annonces ».
+
+## À décider ensemble
+
+- Le **nom de domaine** du site.
+- **Qui valide les clubs**, et comment on vérifie qu'un club est bien celui qu'il dit être (appel, e-mail officiel...).
+- La phrase **« Gratuit · Sans compte · Clubs vérifiés »** sur l'accueil : « Gratuit » nous engage, et « sans compte » n'est vrai que pour regarder les annonces.
+- Les chiffres de l'étape 6 : 60 jours par annonce et 20 annonces par club, est-ce que ça te va ?
+
+Le reste de la liste est à la fin de `A-FAIRE.md`.
+
+## Le détail : la page d'accueil et les formulaires
+
+### Ce qu'on a fait, en bref
 
 1. On a fait relire la page d'accueil (`frontend/index.html`) comme le ferait un designer, sans rien modifier.
 2. Thomas a choisi, dans cette relecture, ce qu'on corrige et ce qu'on laisse.
 3. On a corrigé ces points sans changer le design : mêmes couleurs, mêmes terrains, mêmes boutons.
 
-## La relecture
+### La relecture
 
 **Note : 26 sur 40** sur les 10 règles d'ergonomie de Nielsen, la grille habituelle pour juger si un site est facile à utiliser. C'est « correct, avec des améliorations nettes à faire ».
 
@@ -19,7 +100,7 @@ Fait par Thomas le 22 décembre 2026, sur la branche `v2` : les corrections (com
 
 **Le plus gros problème** : sur une connexion lente, la page affichait « Impossible de charger les sports » pendant le chargement, avec un en-tête vide. Le site avait l'air cassé alors qu'il chargeait.
 
-## Ce qui a été corrigé
+### Ce qui a été corrigé
 
 1. **Plus de fausse erreur au chargement.** Pendant l'attente, l'accueil montre 4 tuiles vides de la même taille que les vraies. Le message d'erreur n'apparaît que si le serveur ne répond vraiment pas. Il est alors annoncé aux lecteurs d'écran (les logiciels qui lisent la page à voix haute pour les personnes aveugles). Le code distingue maintenant une panne d'une liste vide.
 2. **Le menu apparaît tout de suite.** Le logo, « Toutes les offres », la recherche et le bouton de langue s'affichent sans attendre le serveur. Les liens du compte et les onglets des sports arrivent ensuite, à des places déjà prévues : rien ne bouge. Une personne connectée ne voit jamais « Se connecter ».
@@ -39,7 +120,7 @@ Fait par Thomas le 22 décembre 2026, sur la branche `v2` : les corrections (com
 
 Aucune animation n'a été ajoutée. On réutilise seulement celles qui existaient (voir `docs/style.md`).
 
-## Ensuite : la sécurité des formulaires
+### Ensuite : la sécurité des formulaires
 
 En corrigeant l'accueil, on a trouvé un vrai problème de sécurité. Sur une connexion lente, un formulaire envoyé avant la fin du chargement partait sans passer par notre code. Le navigateur l'envoyait alors lui-même, en mettant l'e-mail et le mot de passe dans l'adresse de la page. Ils pouvaient donc finir dans l'historique du navigateur et dans les journaux du serveur.
 
@@ -54,7 +135,7 @@ En corrigeant l'accueil, on a trouvé un vrai problème de sécurité. Sur une c
 - La bulle qui suit la souris sur le terrain d'un sport écrit la division en entier, comme les listes : « Départemental 4, Étoile du Houblon, Hégenheim ».
 - À 320 pixels de large, les pages candidatures et admin dépassaient de l'écran à cause des adresses e-mail longues. Elles passent maintenant à la ligne.
 
-## Ce qu'on a choisi de ne pas faire
+### Ce qu'on a choisi de ne pas faire
 
 - **Retirer les onglets des sports de l'accueil :** on les garde, c'est voulu.
 - **Rendre cliquables les maillots des tuiles, ou montrer tous les postes sur les miniatures :** non. Les terrains restent comme ils sont.
@@ -62,7 +143,7 @@ En corrigeant l'accueil, on a trouvé un vrai problème de sécurité. Sur une c
 - **Bandeau « Pour toi » pour un joueur connecté, et alerte pour les nouvelles annonces :** ce seraient de nouvelles fonctions, donc plus tard.
 - **Niveaux des titres de la page :** laissés comme ils sont.
 
-## Pour essayer
+### Pour essayer
 
 ```bash
 npm run demo:lent    # le site, avec des réponses du serveur ralenties pour voir les chargements
@@ -77,14 +158,14 @@ Ouvre http://localhost:3000. Les comptes de démo ont tous le mot de passe `merc
 - **Le clavier :** parcours la page avec la touche Tab, le contour est visible partout.
 - **Les formulaires :** sur la page de connexion, remplis et valide dès que la page s'affiche. Tu es connecté, et l'adresse ne contient ni e-mail ni mot de passe.
 
-Tout a été vérifié à 1280, 390, 375 et 320 pixels de large, en visiteur, joueur, club et admin. `npm test` passe (47 tests).
+Tout a été vérifié à 1280, 390, 375 et 320 pixels de large, en visiteur, joueur, club et admin.
 
-## Ce qui reste ouvert
+### Ce qui reste ouvert
 
 - **Sans JavaScript du tout**, un formulaire envoyé mène à une page « Page ou donnée introuvable ». Les données restent protégées, mais la page n'aide pas la personne. C'est rare : il faudrait que le JavaScript ne se charge jamais.
 - **Un tout petit saut de texte** (3 pixels) a lieu au tout début, quand la police Archivo arrive. Il existait avant et n'a rien à voir avec ces corrections.
 
-## Les fichiers touchés
+### Les fichiers touchés
 
 - **Pages :** `frontend/index.html`, `frontend/sport.html`.
 - **Styles :** `frontend/css/base.css` (contour, menu, zones de toucher), `frontend/css/pages.css` (champ ville, tuiles vides).
