@@ -309,24 +309,48 @@ Sur Vercel, ajoute `DATABASE_URL_V2` et `LIMIT_SECRET` dans les variables du pro
 
 ## Les e-mails
 
-`backend/mail.js` est le seul fichier qui envoie des e-mails. Il utilise trois variables :
+`backend/mail.js` construit le lien de confirmation en français ou en anglais. Le lien reste valable
+30 minutes. Le joueur ou le club confirme son adresse, choisit son mot de passe puis complète son profil.
+Un renvoi invalide le lien précédent. `npm run demo` garde les e-mails en local, même si les services d’envoi
+sont configurés. `npm test` utilise des données fictives et simule les services distants.
 
-| Variable | Rôle |
-|---|---|
-| `BREVO_API_KEY` | la clé du compte Brevo, le service qui envoie les e-mails |
-| `MAIL_FROM` | l'adresse d'expédition, validée dans Brevo |
-| `APP_URL` | l'adresse du site, pour fabriquer les liens (ex. `https://mercasport.fr`) |
+### Expéditeur Gmail de l’inscription
 
-Pour un essai d'envoi réel, [authentifie le domaine d'expédition dans Brevo](https://help.brevo.com/hc/fr/articles/12163873383186),
-puis valide l’expéditeur. Configure les trois variables côté serveur, redémarre avec `npm start` et utilise une boîte
-de test que tu contrôles. Vérifie que le lien ouvre bien le site depuis le téléphone du destinataire.
-`npm run demo` intercepte les messages localement, même si une clé existe.
+Pour afficher **MercaSport <mercasport.contact@gmail.com>**, utiliser l’API Gmail.
+[Brevo peut remplacer une adresse Gmail](https://help.brevo.com/hc/fr/articles/16045394674066)
+car le domaine gmail.com ne peut pas être authentifié par MercaSport.
 
-Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
-Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
-Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
-Le transport Brevo interrompt la requête après 3 secondes. Si le lien d'inscription ne peut pas être envoyé, le site propose un nouvel essai. Une alerte facultative
-qui échoue ne bloque pas la candidature.
+1. Activer l’API Gmail dans le projet Google Cloud de MercaSport et créer un client OAuth pour application Web.
+   Le titulaire de `mercasport.contact@gmail.com` doit autoriser uniquement
+   [l’envoi de messages](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
+   avec la permission `https://www.googleapis.com/auth/gmail.send`.
+2. Obtenir un [jeton de renouvellement hors ligne](https://developers.google.com/identity/protocols/oauth2/web-server#offline).
+   Une possibilité est le [Playground OAuth de Google](https://developers.google.com/oauthplayground/).
+   Déclarer temporairement `https://developers.google.com/oauthplayground` comme URI de redirection du client,
+   sélectionner « Use your own OAuth credentials » et « Offline », puis autoriser le compte expéditeur
+   et échanger le code. Retirer cette URI après configuration. Pour une application externe au statut
+   « Testing », [le jeton expire après sept jours](https://developers.google.com/identity/protocols/oauth2#expiration).
+3. Renseigner `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` et `GMAIL_REFRESH_TOKEN` dans les secrets du serveur.
+   En local, utiliser le fichier `.env` ignoré par Git. Ne jamais copier le mot de passe Gmail,
+   les jetons ou le secret dans le code, les captures ou le chat.
+4. Définir `GMAIL_FROM=mercasport.contact@gmail.com` et `APP_URL` avec l’origine HTTPS publique du site,
+   sans chemin, identifiants, paramètres ni fragment. Après validation de l’expéditeur, activer
+   `REGISTRATION_MAIL_PROVIDER=gmail` et redémarrer le serveur. Cette activation concerne uniquement
+   les inscriptions. Le serveur ne renvoie pas le message par Brevo en cas d’échec.
+5. Pour le premier essai réel, attendre l’autorisation Google, puis envoyer le lien à la boîte MercaSport elle-même.
+   Vérifier l’expéditeur reçu, le lien et le passage au mot de passe. En cas d’échec, le site propose
+   un nouvel essai sans créer de compte. Les journaux du serveur ne contiennent ni le lien ni la réponse de Google.
+
+### Brevo et autres messages
+
+Le changement d’adresse, la récupération du compte et les alertes gardent le transport habituel.
+Pour ces envois en ligne, configurer `BREVO_API_KEY`, `MAIL_FROM` sur un
+[domaine authentifié](https://help.brevo.com/hc/fr/articles/12163873383186) et `APP_URL`.
+Si `REGISTRATION_MAIL_PROVIDER` reste vide, les inscriptions utilisent aussi ce transport.
+La valeur `brevo` exige une clé pour les inscriptions, même en local.
+Sans clé pour le transport habituel, les messages restent dans le terminal en développement.
+Sur Vercel ou en production, cet envoi échoue sans imprimer le contenu du message.
+Brevo dispose de trois secondes pour répondre. Une alerte facultative qui échoue ne bloque pas la candidature.
 
 ### Les alertes
 
