@@ -4,7 +4,7 @@ const express = require('express');
 const path = require('node:path');
 const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
-const { createMailer } = require('./mail');
+const { createMailer, printMail } = require('./mail');
 const accountRoutes = require('./routes/account');
 const registrationRoutes = require('./routes/registration');
 const onboardingRoutes = require('./routes/onboarding');
@@ -21,7 +21,7 @@ const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
 function createApp(pool, { demo = false, sendMail } = {}) {
   const app = express();
-  const sendLink = createMailer(sendMail);
+  const sendLink = createMailer(sendMail ?? (demo ? printMail : undefined));
   app.disable('x-powered-by');
   if (process.env.VERCEL) app.set('trust proxy', 1);
 

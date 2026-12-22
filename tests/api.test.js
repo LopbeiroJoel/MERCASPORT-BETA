@@ -5,6 +5,17 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
+
+// Isoler la configuration avant de charger le serveur, y compris si le terminal sert au déploiement.
+function clearMailConfig() {
+  for (const key of ['BREVO_API_KEY', 'MAIL_FROM', 'APP_URL', 'REGISTRATION_MAIL_PROVIDER',
+    'GMAIL_FROM', 'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'VERCEL', 'PORT']) {
+    delete process.env[key];
+  }
+  process.env.NODE_ENV = 'test';
+}
+clearMailConfig();
+
 const { createApp } = require('../backend/app');
 const { createAdmin } = require('../scripts/create-admin');
 const { createMailer } = require('../backend/mail');
@@ -14,8 +25,6 @@ const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 
 let db, server, base;
 const people = {}; // le cookie de chaque compte de test
 
-// Aucun e-mail ne doit partir pendant les tests, même si une clé traîne dans le terminal.
-delete process.env.BREVO_API_KEY;
 const sent = []; // les e-mails que le site aurait envoyés
 
 // Le jeton du dernier e-mail reçu par cette adresse : il est placé après le « # » du lien.
@@ -534,35 +543,105 @@ test('changer d’e-mail : la nouvelle adresse est vérifiée avant de remplacer
   assert.equal((await login('ancien@test.fr', player.password)).status, 401);
 });
 
+// Le client ne contacte que le serveur local. Les appels du transport peuvent ainsi être simulés séparément.
+const localFetch = globalThis.fetch;
+async function registerWithTransport(email, options, retour) {
+  const app = await new Promise(resolve => {
+    const s = createApp(db, options).listen(0, '127.0.0.1', () => resolve(s));
+  });
+  try {
+    const response = await localFetch(`http://127.0.0.1:${app.address().port}/auth/register`, {
+      method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', 'Accept-Language': 'fr' },
+      body: JSON.stringify({ email, retour }),
+    });
+    await response.json();
+    return response.status;
+  } finally {
+    app.closeAllConnections(); app.close();
+  }
+}
+
 test('e-mails : lien dans le terminal en local, échec explicite et réessai possible en cas de panne', async () => {
-  const register = async (email, options) => {
-    const app = await new Promise(resolve => { const s = createApp(db, options).listen(0, () => resolve(s)); });
-    try {
-      const response = await fetch(`http://localhost:${app.address().port}/auth/register`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-      return response.status;
-    } finally {
-      app.closeAllConnections(); app.close();
-    }
-  };
   const printed = [];
   const { log, error } = console;
   console.log = console.error = (...args) => printed.push(args.join(' '));
   try {
-    assert.equal(await register('terminal@test.fr', {}), 202);
-    assert.equal(await register('panne@test.fr', { sendMail: async () => { throw new Error('Brevo injoignable'); } }), 503);
+    assert.equal(await registerWithTransport('terminal@test.fr'), 202);
+    assert.equal(await registerWithTransport('panne@test.fr', { sendMail: async () => { throw new Error('Brevo injoignable'); } }), 503);
   } finally {
     Object.assign(console, { log, error });
   }
   assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html\?inscription=1#/.test(line)), printed.join('\n'));
-  assert.ok(printed.some(line => line.includes('Brevo injoignable')), printed.join('\n'));
+  assert.ok(printed.some(line => line.startsWith('E-mail non envoyé')));
+  assert.doesNotMatch(printed.join('\n'), /Brevo injoignable|panne@test\.fr/);
   assert.equal(await userIdOf('panne@test.fr'), undefined);
   assert.equal((await requestLink('panne@test.fr')).status, 202);
   assert.equal((await checkLink(lastToken('panne@test.fr'))).status, 200);
 });
 
+test('Gmail simulé : refus, renvoi, lien de 30 minutes et choix du mot de passe', async t => {
+  t.after(clearMailConfig);
+  Object.assign(process.env, {
+    REGISTRATION_MAIL_PROVIDER: 'gmail', APP_URL: 'https://test.example',
+    GMAIL_FROM: 'mercasport.contact@gmail.com', GMAIL_CLIENT_ID: 'client-fictif',
+    GMAIL_CLIENT_SECRET: 'secret-fictif', GMAIL_REFRESH_TOKEN: 'renouvellement-fictif',
+  });
+  const messages = [];
+  const gmail = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'POST');
+    if (String(url) === 'https://oauth2.googleapis.com/token') {
+      return Response.json({ access_token: 'fictif', token_type: 'Bearer', expires_in: 3600 });
+    }
+    assert.equal(String(url), 'https://gmail.googleapis.com/gmail/v1/users/mercasport.contact%40gmail.com/messages/send');
+    const mime = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString('utf8');
+    const [headers, body] = mime.split(/\r?\n\r?\n/);
+    messages.push({ headers, text: Buffer.from(body, 'base64').toString('utf8') });
+    if (messages.length === 1) return Response.json({ error: 'refus-fictif' }, { status: 403 });
+    return Response.json({ id: 'fake' });
+  });
+  const errors = t.mock.method(console, 'error', () => {});
+  const terminal = t.mock.method(console, 'log', () => {});
+  const email = 'inscription-gmail@example.org';
+  assert.equal(await registerWithTransport(email), 503);
+  assert.equal(await accountCount(email), 0);
+  assert.equal(messages.length, 1);
+  assert.equal(await registerWithTransport(email, {}, 'offre.html?id=1'), 202);
+  assert.equal(messages.length, 2);
+  assert.equal(terminal.mock.callCount(), 0);
+  const logs = errors.mock.calls.map(entry => entry.arguments.join(' ')).join('\n');
+  assert.match(logs, /^E-mail non envoyé/);
+  assert.doesNotMatch(logs, /fictif|example\.org|verifier-email|[a-f0-9]{64}/);
+
+  // La démo doit rester sans réseau, même si toutes les variables de Gmail sont présentes.
+  const calls = gmail.mock.callCount();
+  assert.equal(await registerWithTransport('demo-gmail@example.org', { demo: true }), 202);
+  assert.equal(gmail.mock.callCount(), calls);
+  assert.ok(terminal.mock.calls.some(entry => entry.arguments.join(' ').includes('http://localhost:3000/verifier-email.html?inscription=1#')));
+  gmail.mock.restore();
+
+  const { headers, text } = messages[1];
+  assert.match(headers, /^From: .*mercasport\.contact@gmail\.com/m);
+  assert.match(headers, /^To: <?inscription-gmail@example\.org>?$/m);
+  assert.match(text, /30 minutes/);
+  assert.match(text, /Choisis ensuite ton mot de passe/);
+  const token = text.match(/https:\/\/test\.example\/verifier-email\.html\?inscription=1&retour=offre\.html%3Fid%3D1#([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const { rows } = await db.query(`SELECT extract(epoch FROM expires_at - requested_at)::int AS seconds
+    FROM mercasport_v2.pending_email_registrations WHERE email = $1`, [email]);
+  assert.equal(rows[0].seconds, 1800);
+  assert.equal((await checkLink(messages[0].text.split('#')[1].slice(0, 64))).status, 400);
+  const checked = await checkLink(token);
+  assert.deepEqual(checked.body, { email });
+  assert.equal(checked.cookie, undefined);
+  assert.equal(await accountCount(email), 0);
+  const completed = await finish(token);
+  assert.equal(completed.status, 201);
+  assert.ok(completed.cookie);
+  assert.equal(await accountCount(email), 1);
+  assert.equal((await checkLink(token)).status, 400);
+});
+
 test('Brevo reçoit le bon destinataire et le lien de 30 minutes sans exposer la clé', async t => {
-  const saved = { ...process.env };
   const capture = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   try {
     process.env.APP_URL = 'https://test.example/';
@@ -583,10 +662,7 @@ test('Brevo reçoit le bon destinataire et le lien de 30 minutes sans exposer la
     assert.ok(message.textContent.includes('https://test.example/verifier-email.html?inscription=1#' + token));
     assert.ok(!options.body.includes(process.env.BREVO_API_KEY));
   } finally {
-    for (const key of ['APP_URL', 'MAIL_FROM', 'BREVO_API_KEY']) {
-      if (saved[key] === undefined) delete process.env[key];
-      else process.env[key] = saved[key];
-    }
+    clearMailConfig();
   }
 });
 
@@ -1053,7 +1129,8 @@ test('alertes : si l’envoi échoue, la candidature réussit quand même et l�
     console.error = error;
     broken.closeAllConnections(); broken.close();
   }
-  assert.ok(printed.some(line => line.includes('Brevo en panne')), printed.join('\n'));
+  assert.ok(printed.some(line => line.startsWith('E-mail non envoyé')));
+  assert.doesNotMatch(printed.join('\n'), /Brevo en panne/);
 });
 
 test('adresse inconnue : 404', async () => {
