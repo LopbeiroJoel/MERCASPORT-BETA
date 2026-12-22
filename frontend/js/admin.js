@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { t } from "./i18n.js";
-import { el, plural, since, onSubmit, REASONS } from "./ui.js";
+import { el, plural, since, onSubmit, REASONS, showFailure } from "./ui.js";
 
 const find = id => document.getElementById(id);
 const ROLES = { player: t("Joueur"), club: t("Club"), admin: t("Admin") };
@@ -117,8 +117,10 @@ async function showAccounts() {
 async function showAll() {
   // Chaque liste se charge à part : si l'une échoue, les autres s'affichent quand même.
   const lists = { clubs: showClubs, reports: showReports, accounts: showAccounts };
-  await Promise.all(Object.entries(lists).map(([name, show]) =>
-    show().catch(error => { find(name + "-info").textContent = error.message; })));
+  const load = (name, show) => show()
+    .then(() => find(name + "-info").classList.remove("form-error"))
+    .catch(error => showFailure(find(name + "-info"), error.message, () => load(name, show)));
+  await Promise.all(Object.entries(lists).map(([name, show]) => load(name, show)));
 }
 
 if (requireAccount("admin")) {

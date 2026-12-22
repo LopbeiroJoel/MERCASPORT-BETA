@@ -107,6 +107,22 @@ export function menuFrom(toggle, menu) {
     set(false);
     toggle.focus();
   });
+
+  // Un appui à côté du menu le ferme, sans ouvrir ce qui est dessous.
+  // On écoute en « capture » : le document voit l'appui avant le lien ou le bouton touché, et peut l'arrêter.
+  let closingTap = false;
+  document.addEventListener("pointerdown", event => {
+    closingTap = toggle.getAttribute("aria-expanded") === "true" && !menu.contains(event.target) && !toggle.contains(event.target);
+    if (closingTap) event.preventDefault();            // pas de sélection de texte, ni de champ qui prend la main
+  }, true);
+  document.addEventListener("pointercancel", () => { closingTap = false; }, true);   // le doigt a fait défiler la page
+  document.addEventListener("click", event => {
+    if (!closingTap || event.detail === 0) return;     // detail vaut 0 pour un clic venu du clavier
+    closingTap = false;
+    event.preventDefault();                            // le lien touché ne s'ouvre pas
+    event.stopPropagation();                           // le bouton touché ne réagit pas
+    set(false);
+  }, true);
 }
 
 // ----- La recherche qui s'ouvre : la loupe se déroule en champ de texte -----

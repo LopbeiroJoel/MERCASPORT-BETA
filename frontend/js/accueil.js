@@ -1,8 +1,8 @@
 // Accueil : le choix du sport et les dernières annonces, tous sports confondus.
-import { account, sports } from "./layout.js";
+import { account, sports, sportsError, loadSports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
-import { el, bib, plural, showLatest } from "./ui.js";
+import { el, bib, plural, showLatest, showFailure } from "./ui.js";
 
 // Un sport = un lien, avec son terrain en miniature.
 function sportTile(sport) {
@@ -21,7 +21,27 @@ function sportTile(sport) {
       el("p", {}, sport.open_ads ? plural(sport.open_ads, "offre") : t("Aucune offre pour le moment"))));
 }
 
-document.getElementById("sports").append(...sports.map(sportTile));
-document.getElementById("sports-status").hidden = sports.length > 0;
-if (account && account.role !== "club") document.getElementById("club-call").hidden = true;
+// Les tuiles remplacent les 4 tuiles vides de index.html. Si la liste n'a pas pu arriver,
+// on le dit, avec un bouton qui la redemande. Une liste vide, elle, n'est pas une panne.
+const list = document.getElementById("sports");
+const status = document.getElementById("sports-status");
+
+function showSports() {
+  list.replaceChildren(...sports.map(sportTile));
+  list.removeAttribute("aria-hidden");
+  if (sportsError) {
+    showFailure(status, `${t("Impossible de charger les sports.")} ${sportsError}`, async () => {
+      await loadSports();
+      showSports();
+    });
+  } else {
+    status.hidden = true;
+  }
+}
+showSports();
+
+// Le bloc « Il te manque un joueur dimanche ? » ne parle qu'aux visiteurs : un club connecté
+// a déjà « Publier une annonce » dans le menu.
+document.getElementById("club-call").hidden = Boolean(account);
+
 showLatest("/ads", { showSport: true });

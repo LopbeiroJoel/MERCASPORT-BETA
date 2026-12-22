@@ -35,12 +35,15 @@ module.exports = (pool, sendLink) => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
              ads.id AS ad_id, ads.title, ads.division, ads.is_open, ads.sport_code, ads.position_code,
+             positions.label AS position, divisions.label AS division_label,
              sports.label AS sport, clubs.name AS club, clubs.city,
              visible_clubs.id IS NOT NULL AS is_visible,
              CASE WHEN applications.status = 'accepted' AND visible_clubs.id IS NOT NULL THEN users.email END AS club_email
       FROM applications
-      JOIN ads    ON ads.id = applications.ad_id
-      JOIN sports ON sports.code = ads.sport_code
+      JOIN ads       ON ads.id = applications.ad_id
+      JOIN sports    ON sports.code = ads.sport_code
+      JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
+      JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division
       JOIN clubs  ON clubs.id = ads.club_id
       JOIN users  ON users.id = clubs.user_id
       LEFT JOIN visible_clubs ON visible_clubs.id = clubs.id

@@ -21,9 +21,22 @@
       <div class="wrap home-intro">
         <h1 id="hero-title">Trouve ton prochain club</h1>
         <p>Choisis ton sport, puis ton poste : on te montre les clubs amateurs qui recrutent.</p>
+        <form id="city-search" class="city-search" role="search" aria-label="Chercher une offre par ville" action="offres.html">
+          <div class="field">
+            <label for="home-city">Ville</label>
+            <input id="home-city" name="city" type="text" autocomplete="address-level2" maxlength="100" placeholder="Colmar">
+          </div>
+          <button class="button" type="submit">Rechercher</button>
+        </form>
       </div>
-      <p id="sports-status" class="wrap">Impossible de charger les sports. Recharge la page.</p>
-      <ul id="sports" class="sports"></ul> <!-- un terrain par sport, rempli par js/accueil.js -->
+      <p id="sports-status" class="wrap" role="alert" hidden></p> <!-- seulement si la liste des sports n'arrive pas -->
+      <!-- un terrain par sport, rempli par js/accueil.js. En attendant : 4 tuiles vides, de la même taille. -->
+      <ul id="sports" class="sports" aria-hidden="true">
+        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+      </ul>
     </section>
 
     <section class="wrap section" aria-labelledby="latest-title">
@@ -35,7 +48,8 @@
       <ul id="latest" class="ad-list"></ul>
     </section>
 
-    <section class="club-call" id="club-call">
+    <!-- Caché par défaut : js/accueil.js ne le montre qu'aux visiteurs non connectés. -->
+    <section class="club-call" id="club-call" hidden>
       <div class="wrap">
         <h2>Il te manque un joueur dimanche ?</h2>
         <p>Publie ton annonce, reçois les candidatures et réponds aux joueurs depuis ton espace club.</p>

@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { t, tPosition } from "./i18n.js";
-import { el, bib, plural, since, STATUS } from "./ui.js";
+import { el, bib, plural, since, STATUS, positionForReaders, showFailure } from "./ui.js";
 
 const status = document.getElementById("status");
 const list = document.getElementById("ads");
@@ -43,13 +43,13 @@ async function adItem(ad) {
   const people = isOpened ? await api("GET", `/ads/${ad.id}/applications`) : [];
   return el("li", { class: ad.is_open ? null : "closed" },
     el("div", { class: "ad-row" },
-      el("span", { class: "division" }, ad.division), bib(ad.position_code, ad.sport_code),
+      el("span", { class: "division", "aria-hidden": "true" }, ad.division), bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, el("a", { href: `offre.html?id=${ad.id}` }, ad.title)),
-        el("p", {}, ad.is_open
-          ? t("{sport}, publiée {date}", { sport: t(ad.sport), date: since(ad.created_at) })
+        el("p", {}, positionForReaders(ad), ad.is_open
+          ? t("{sport}, {division}, publiée {date}", { sport: t(ad.sport), division: t(ad.division_label), date: since(ad.created_at) })
           : ad.closed_by_admin
-            ? t("{sport}, annonce retirée par MercaSport", { sport: t(ad.sport) })
-            : t("{sport}, annonce clôturée", { sport: t(ad.sport) }))),
+            ? t("{sport}, {division}, annonce retirée par MercaSport", { sport: t(ad.sport), division: t(ad.division_label) })
+            : t("{sport}, {division}, annonce clôturée", { sport: t(ad.sport), division: t(ad.division_label) }))),
       el("span", { class: "side" }, ad.pending ? t("{n} à traiter", { n: ad.pending }) : null)),
     el("div", { class: "ad-tools" },
       ad.total
@@ -69,7 +69,14 @@ async function showAds() {
   const ads = await api("GET", "/my/ads");
   const items = await Promise.all(ads.map(adItem));    // attend que toutes les lignes soient prêtes
   list.replaceChildren(...items);
+  status.classList.remove("form-error");
   status.textContent = ads.length ? plural(ads.length, "annonce") : t("Tu n’as pas encore d’annonce. Publie la première.");
 }
 
-if (requireAccount("club")) run(() => {});
+// Le premier chargement : s'il échoue, le bouton « Réessayer » relance la demande.
+async function firstLoad() {
+  try { await showAds(); }
+  catch (error) { showFailure(status, error.message, firstLoad); }
+}
+
+if (requireAccount("club")) firstLoad();

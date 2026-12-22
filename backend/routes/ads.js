@@ -73,13 +73,16 @@ module.exports = pool => {
     const { rows } = await pool.query(`
       SELECT ads.id, ads.title, ads.division, ads.is_open, ads.closed_by_admin, ads.created_at,
              ads.sport_code, sports.label AS sport, ads.position_code,
+             positions.label AS position, divisions.label AS division_label,
              count(applications.id)::int AS total,
              count(applications.id) FILTER (WHERE applications.status = 'pending')::int AS pending
       FROM ads
-      JOIN sports ON sports.code = ads.sport_code
+      JOIN sports    ON sports.code = ads.sport_code
+      JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
+      JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division
       LEFT JOIN visible_applications AS applications ON applications.ad_id = ads.id
       WHERE ads.club_id = $1
-      GROUP BY ads.id, sports.label
+      GROUP BY ads.id, sports.label, positions.label, divisions.label
       ORDER BY ads.is_open DESC, ads.created_at DESC, ads.id DESC`, [req.user.club_id]);
     res.json(rows);
   });

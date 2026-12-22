@@ -75,7 +75,16 @@ ul { list-style: none; margin: 0; padding: 0; }
 a { color: var(--gazon); text-underline-offset: 0.2em; }
 a:hover { color: var(--encre); }
 
-:focus-visible { outline: 3px solid var(--chasuble); outline-offset: 3px; border-radius: 2px; }
+:focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; border-radius: 2px; }
+/* Le contour de sélection au clavier doit trancher sur ce qui l'entoure (contraste d'au moins 3:1).
+   L'encre convient aux fonds clairs, et autour des boutons orange (5,3:1). Sur les fonds foncés :
+   l'orange dans le pied de page, et la couleur du texte du terrain sur les terrains (pages.css). */
+
+/* Un texte lu par les lecteurs d'écran, mais caché à l'écran. */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
 
 .wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
 .wrap.narrow { max-width: 34rem; }
@@ -137,6 +146,8 @@ fieldset { border: 0; margin: 0 0 1.15rem; padding: 0; min-width: 0; }
 fieldset.plain { margin: 0; }
 form + p { margin-top: 1.5rem; }
 .form-error { padding: 0.75rem 1rem; border-radius: var(--rayon); background: #fbeced; color: #7d141c; font-weight: 620; }
+.form-error .link-button { padding-block: 0; color: inherit; font-weight: inherit; }   /* « Réessayer » */
+.form-error .link-button:hover { color: var(--encre); }
 .form-success { margin-top: 1rem; color: var(--gazon); font-weight: 620; }
 
 /* ----- Menu ----- */
@@ -149,6 +160,9 @@ form + p { margin-top: 1.5rem; }
 .menu a:not(.button):hover { border-color: var(--ligne); }
 .menu a[aria-current="page"]:not(.button) { border-color: var(--chasuble); }
 .menu .push { margin-left: auto; }
+/* « English » et « Se déconnecter » sont des boutons, mais ressemblent aux autres liens du menu. */
+.menu .link-button { color: var(--encre); text-decoration: none; padding-block: 0.4rem; border-bottom: 3px solid transparent; }
+.menu .link-button:hover { border-color: var(--ligne); }
 .menu .button { padding: 0.5rem 1rem; }
 .menu > * { white-space: nowrap; }
 .menu-toggle { display: none; margin-left: auto; padding: 0.45rem 0.9rem; }
@@ -163,13 +177,15 @@ form + p { margin-top: 1.5rem; }
 
 /* ----- Onglets des sports ----- */
 /* Les marges négatives alignent le premier mot sur le logo et recouvrent le trait du menu. */
-.tabs ul { display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -1.1rem -1px; }
+/* min-height : la place des onglets est gardée pendant qu'ils arrivent du serveur. */
+.tabs ul { display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -1.1rem -1px; min-height: 2.65rem; }
 .tabs a {
   display: block; padding: 0.55rem 1.1rem; border-radius: var(--rayon) var(--rayon) 0 0;
   color: var(--encre); font-weight: 620; text-decoration: none; white-space: nowrap;
 }
 .tabs a:hover { background: var(--fond-doux); }
 .tabs a:focus-visible { outline-offset: -3px; }
+.tabs a[aria-current="page"]:focus-visible { outline-color: var(--texte-sol); }   /* sur la couleur du sport */
 /* L'onglet ouvert prend la couleur du sol : il se prolonge dans le terrain juste en dessous. */
 .tabs a[aria-current="page"] { background: var(--sol); color: var(--texte-sol); }
 @media (max-width: 40rem) { .tabs a { padding-inline: 0.55rem; font-size: 0.97rem; } .tabs ul { gap: 0; margin-inline: -0.55rem; } }
@@ -186,5 +202,10 @@ form + p { margin-top: 1.5rem; }
 .footer-inner p { margin: 0; }
 .footer-inner .wordmark { margin-bottom: 0.4rem; color: #fff; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+/* Sur téléphone, les petits liens ont une zone de toucher de 44 px de haut. */
+@media (max-width: 40rem) {
+  .footer-links a, .section-head > a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
 #site-footer a { color: inherit; }
+#site-footer :focus-visible { outline-color: var(--chasuble); }   /* l'encre ne se verrait pas sur l'encre */
 #site-footer a:hover { color: #fff; }

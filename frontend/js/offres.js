@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { sports } from "./layout.js";
 import { t } from "./i18n.js";
-import { adRow, el, linkSport, plural } from "./ui.js";
+import { adRow, el, linkSport, plural, showFailure } from "./ui.js";
 import { loadingList } from "./motion.js";
 import { readFavorites } from "./favoris.js";
 
@@ -17,6 +17,10 @@ const updateSport = linkSport(sports, form.elements);
 
 async function search() {
   const filters = new URLSearchParams(location.search);
+  // Un filtre vide (« ?city= », venu par exemple de la recherche par ville de l'accueil) ne filtre rien :
+  // on le retire, de l'adresse aussi.
+  for (const [name, value] of [...filters]) if (!value.trim()) filters.delete(name);
+  if (filters.toString() !== location.search.slice(1)) history.replaceState(null, "", filters.toString() ? "?" + filters : location.pathname);
   // Le sport d'abord : il décide des postes et des divisions proposés.
   form.elements.sport.value = filters.get("sport") || "";
   updateSport();
@@ -27,7 +31,7 @@ async function search() {
 
   const current = lastSearch = {};                     // si une autre recherche part entre-temps, celle-ci est oubliée
   const show = loadingList(list);
-  let ads = [], message;
+  let ads = [], message, failed = false;
   try {
     ads = await api("GET", "/ads?" + filters);
     // Les favoris sont dans le navigateur, pas sur le serveur : le tri se fait donc ici.
@@ -37,9 +41,13 @@ async function search() {
       : t("Aucune offre avec ces filtres. Essaie une autre division ou une autre ville.");
   } catch (error) {
     message = error.message;
+    failed = true;
   }
   show(...(current === lastSearch ? ads.map(ad => adRow(ad, !filters.get("sport"))) : []));
-  if (current === lastSearch) status.textContent = message;
+  if (current !== lastSearch) return;
+  if (failed) return showFailure(status, message, search);   // « Réessayer » relance la même recherche
+  status.classList.remove("form-error");
+  status.textContent = message;
 }
 
 // Le lien « Mes favoris (3) », à côté du nombre d'offres.

@@ -187,6 +187,13 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   assert.equal(mine.status, 'accepted');
   assert.equal(mine.club_email, 'club@test.fr');
 
+  // Les listes écrivent la division et le poste en entier, pas seulement leur sigle (R2, BU).
+  const full = { division_label: 'Régional 2', position: 'Buteur' };
+  const pick = item => ({ division_label: item.division_label, position: item.position });
+  assert.deepEqual(pick(mine), full);
+  assert.deepEqual(pick((await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === created.body.id)), full);
+  assert.deepEqual(pick((await call('GET', '/ads')).body.find(item => item.id === created.body.id)), full);
+
   // Annonce clôturée : absente de la recherche, plus de candidature possible.
   assert.equal((await call('PATCH', url, { who: 'club', body: { is_open: false } })).status, 200);
   assert.ok((await call('GET', '/ads')).body.every(item => item.id !== created.body.id));
