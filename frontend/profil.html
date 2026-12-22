@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon profil, MercaSport</title>
+  <meta name="description" content="Modifie ton profil.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section narrow">
+      <h1>Mon profil</h1>
+      <p id="status" role="status">Chargement du profil…</p>
+      <form id="player-form" novalidate hidden>
+        <p>Les clubs voient ces informations quand tu postules chez eux.</p>
+        <p class="form-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="first_name">Prénom</label>
+        <input id="first_name" name="first_name" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="last_name">Nom</label>
+        <input id="last_name" name="last_name" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="city">Ville</label>
+        <input id="city" name="city" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="phone">Téléphone (facultatif)</label>
+        <input id="phone" name="phone" type="tel" maxlength="30">
+      </div>
+      <div class="field">
+        <label for="position_code">Poste</label>
+        <select id="position_code" name="position_code" ><option value="">Non précisé</option></select>
+      </div>
+      <div class="field">
+        <label for="foot">Pied fort</label>
+        <select id="foot" name="foot" ><option value="">Non précisé</option><option>Droit</option><option>Gauche</option><option>Deux pieds</option></select>
+      </div>
+      <div class="field">
+        <label for="bio">Présentation (facultatif)</label>
+        <textarea id="bio" name="bio" aria-describedby="bio-hint" rows="5" maxlength="1000"></textarea>
+        <small id="bio-hint">Ton parcours, ton niveau, tes disponibilités.</small>
+      </div>
+        <button class="button" type="submit">Enregistrer</button>
+        <p class="form-success" role="status" hidden>Profil enregistré.</p>
+      </form>
+      <form id="club-form" novalidate hidden>
+        <p class="form-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="club_name">Nom du club</label>
+        <input id="club_name" name="name" type="text" maxlength="150" required>
+      </div>
+      <div class="field">
+        <label for="club_city">Ville</label>
+        <input id="club_city" name="city" type="text" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="description">Présentation (facultatif)</label>
+        <textarea id="description" name="description" rows="5" maxlength="1000"></textarea>
+      </div>
+        <button class="button" type="submit">Enregistrer</button>
+        <p class="form-success" role="status" hidden>Profil enregistré.</p>
+      </form>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/profil.js"></script>
+</body>
+</html>

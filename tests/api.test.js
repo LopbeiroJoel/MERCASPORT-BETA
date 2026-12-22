@@ -1,116 +1,159 @@
+// Tests de l'API : « npm test ». Chaque lancement crée une base temporaire neuve.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
+const fs = require('node:fs');
 const path = require('node:path');
-const { once } = require('node:events');
-const { Pool } = require('pg');
-const express = require('express');
-const app = require('../server');
-const pool = require('../backend/db');
-const { configureApp } = require('../backend/app');
+const { PGlite } = require('@electric-sql/pglite');
+const { createApp } = require('../backend/app');
 
-let server, base, ads;
-before(async () => {
-  server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  base = `http://127.0.0.1:${server.address().port}`;
-});
-after(async () => {
-  if (server) await new Promise(resolve => server.close(resolve));
-  await pool.end();
-});
+const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
+let db, server, base;
+const people = {}; // le cookie de chaque compte de test
 
-function post(body) {
-  return fetch(`${base}/applications`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// Appelle l'API et renvoie { status, body }. « who » est le compte utilisé.
+async function call(method, url, { who, body, raw } = {}) {
+  const response = await fetch(base + url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(people[who] && { Cookie: people[who] }) },
+    body: raw ?? (body && JSON.stringify(body)),
+  });
+  const cookie = response.headers.get('set-cookie');
+  return { status: response.status, body: await response.json(), cookie: cookie?.split(';')[0], fullCookie: cookie };
 }
 
-test('le front et les 28 annonces viennent du même serveur et du SQL', async () => {
-  const health = await fetch(`${base}/health`);
-  assert.equal(health.status, 200);
-  assert.equal((await health.json()).status, 'OK');
-  const page = await fetch(base);
-  assert.equal(page.status, 200);
-  assert.match(await page.text(), /src="js\/script\.js"/);
-  const response = await fetch(`${base}/ads`);
-  assert.equal(response.status, 200);
-  ads = await response.json();
-  assert.equal(ads.length, 28);
-  assert.equal(new Set(ads.map(ad => ad.club)).size, 13);
-  assert.equal(new Set(ads.map(ad => ad.team_id)).size, 28);
-  assert.ok(ads.every(ad => ad.title && ad.location && ad.division && ad.short_description));
-  assert.ok(ads.every(ad => !('status' in ad) && !('email' in ad) && !('password_hash' in ad)));
+const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
+const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat' };
+const ad = { position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
+const message = 'Bonjour, je suis disponible dès jeudi.';
+
+before(async () => {
+  db = new PGlite();
+  await db.exec(read('schema.sql'));
+  await db.exec(read('seed.sql'));
+  server = await new Promise(resolve => { const s = createApp(db).listen(0, () => resolve(s)); });
+  base = `http://localhost:${server.address().port}`;
+  people.player = (await call('POST', '/auth/register', { body: player })).cookie;
+  people.club = (await call('POST', '/auth/register', { body: club })).cookie;
+  people.otherClub = (await call('POST', '/auth/login', { body: { email: 'colmar@mercasport.example', password: 'mercasport' } })).cookie;
+});
+after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
+
+test('les 3 requêtes SQL du sujet fonctionnent', async () => {
+  const results = await db.exec(read('queries.sql'));
+  assert.equal(results.length, 3);
+  assert.ok(results.every(result => result.rows.length > 0));
 });
 
-test('le détail correspond à l’annonce, les IDs invalides et absents sont distingués', async () => {
-  const response = await fetch(`${base}/ads/${ads[0].id}`);
-  assert.equal(response.status, 200);
-  const detail = await response.json();
-  assert.equal(detail.id, ads[0].id);
-  assert.equal(detail.club, ads[0].club);
-  assert.ok(detail.requirements && detail.missions && detail.description);
-  for (const id of ['0', '-1', 'texte', '1%20OR%201=1', '2147483648']) {
-    assert.equal((await fetch(`${base}/ads/${id}`)).status, 400);
+test('inscription : compte créé, mot de passe jamais en clair, cookie protégé', async () => {
+  const me = await call('GET', '/auth/me', { who: 'player' });
+  assert.equal(me.body.email, 'lea@test.fr');
+  assert.equal(me.body.profile.first_name, 'Léa');
+  assert.equal(JSON.stringify(me.body).includes('password'), false);
+  const { rows } = await db.query("SELECT password_hash FROM users WHERE email = 'lea@test.fr'");
+  assert.equal(rows[0].password_hash.includes('motdepasse1'), false);
+  const login = await call('POST', '/auth/login', { body: player });
+  assert.match(login.fullCookie, /HttpOnly/);
+  assert.match(login.fullCookie, /SameSite=Strict/);
+});
+
+test('inscription refusée : champs invalides (400), e-mail déjà pris (409)', async () => {
+  for (const change of [{ email: 'pasunmail' }, { password: 'court' }, { first_name: '  ' }, { role: 'admin' }]) {
+    const result = await call('POST', '/auth/register', { body: { ...player, email: 'x@test.fr', ...change } });
+    assert.equal(result.status, 400, JSON.stringify(change));
   }
-  assert.equal((await fetch(`${base}/ads/2147483647`)).status, 404);
+  assert.equal((await call('POST', '/auth/register', { body: player })).status, 409);
 });
 
-test('la candidature est réellement enregistrée, sans compte ni ID inventé', async () => {
-  const body = { ad_id: ads[0].id, name: "Test O'Brian <b>joueur</b>",
-    email: 'API.TEST@example.invalid', phone: '+33 600 000 000', message: "L'équipe m'intéresse." };
-  const response = await post(body);
-  assert.equal(response.status, 201);
-  const created = await response.json();
-  assert.ok(created.id && created.created_at);
-  const { rows } = await pool.query('SELECT * FROM applications WHERE id=$1', [created.id]);
-  assert.equal(rows[0].name, body.name);
-  assert.equal(rows[0].email, 'api.test@example.invalid');
-  assert.equal(rows[0].message, body.message);
-  assert.equal(rows[0].player_id, null);
-  assert.equal((await post({ ...body, email: ' api.test@EXAMPLE.invalid ' })).status, 409);
-  assert.equal((await post({ ...body, ad_id: 2147483647 })).status, 404);
-});
-
-test('les erreurs de formulaire/JSON sont traitées sans insérer de données', async () => {
-  const count = async () => Number((await pool.query('SELECT count(*) AS n FROM applications')).rows[0].n);
-  const initial = await count();
-  const valid = { ad_id: ads[0].id, name: 'Test', email: 'new@example.invalid' };
-  for (const body of [{}, [], { ...valid, ad_id: [1] }, { ...valid, email: 'sans-arobase' },
-    { ...valid, name: ' ' }, { ...valid, name: 'n'.repeat(201) },
-    { ...valid, phone: {} }, { ...valid, message: 'm'.repeat(2001) }]) {
-    assert.equal((await post(body)).status, 400);
+test('connexion : mauvais mot de passe (401), puis blocage après 10 essais (429)', async () => {
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await call('POST', '/auth/login', { body: { email: 'inconnu@test.fr', password: 'faux' } })).status, 401);
   }
-  assert.equal((await fetch(`${base}/applications`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: '{' })).status, 400);
-  assert.equal((await fetch(`${base}/applications`, { method: 'POST', body: 'texte' })).status, 415);
-  assert.equal((await post({ ...valid, message: 'x'.repeat(20000) })).status, 413);
-  assert.equal(await count(), initial);
+  assert.equal((await call('POST', '/auth/login', { body: { email: 'inconnu@test.fr', password: 'faux' } })).status, 429);
 });
 
-test('une panne PostgreSQL renvoie 503 sans masquer le problème avec de fausses annonces', async () => {
-  const brokenPool = new Pool({ host: '127.0.0.1', port: 1, user: 'nonexistent',
-    database: 'nonexistent', connectionTimeoutMillis: 500 });
-  const brokenServer = configureApp(express(), brokenPool).listen(0, '127.0.0.1');
-  await once(brokenServer, 'listening');
-  try {
-    const result = await fetch(`http://127.0.0.1:${brokenServer.address().port}/ads`);
-    assert.equal(result.status, 503);
-    assert.deepEqual(Object.keys(await result.json()), ['error']);
-  } finally {
-    await new Promise(resolve => brokenServer.close(resolve));
-    await brokenPool.end();
-  }
+test('déconnexion : l’ancien cookie ne marche plus', async () => {
+  people.temp = (await call('POST', '/auth/login', { body: player })).cookie;
+  assert.notEqual((await call('GET', '/auth/me', { who: 'temp' })).body, null);
+  await call('POST', '/auth/logout', { who: 'temp' });
+  assert.equal((await call('GET', '/auth/me', { who: 'temp' })).body, null);
 });
 
-test('la préparation Vercel ne publie que le front et garde les URL relatives', async () => {
-  const root = path.resolve(__dirname, '..');
-  require('../scripts/build');
-  for (const name of ['index.html', 'css/style.css', 'js/script.js', 'publier.html', 'a-propos.html', 'js/publier.mjs', 'js/hero-match.mjs', 'css/style-publier.css', 'css/style-about.css']) {
-    assert.equal(await fs.readFile(path.join(root, 'frontend', name), 'utf8'),
-      await fs.readFile(path.join(root, 'public', name), 'utf8'));
+test('recherche : chaque filtre fonctionne', async () => {
+  const all = (await call('GET', '/ads')).body;
+  assert.ok(all.length >= 30);
+  const strikers = (await call('GET', '/ads?position=BU')).body;
+  assert.ok(strikers.length > 0 && strikers.length < all.length);
+  assert.ok(strikers.every(item => item.position_code === 'BU'));
+  assert.ok((await call('GET', '/ads?division=R1&city=colm')).body.every(item => item.division === 'R1' && item.city === 'Colmar'));
+  assert.ok((await call('GET', '/ads?q=ittenheim')).body.length > 0);
+  assert.deepEqual((await call('GET', '/ads?q=%25')).body, []); // « % » est cherché tel quel
+  assert.deepEqual((await call('GET', "/ads?q=' OR 1=1 --")).body, []);
+});
+
+test('détail et annonces d’un club : 200, 400, 404', async () => {
+  assert.equal((await call('GET', '/ads/1')).status, 200);
+  assert.equal((await call('GET', '/ads/abc')).status, 400);
+  assert.equal((await call('GET', '/ads/999999')).status, 404);
+  const ads = await call('GET', '/clubs/1/ads');
+  assert.equal(ads.status, 200);
+  assert.ok(ads.body.every(item => item.club_id === 1));
+  assert.equal((await call('GET', '/clubs/999999/ads')).status, 404);
+});
+
+test('publier : réservé aux clubs, champs vérifiés', async () => {
+  assert.equal((await call('POST', '/ads', { body: ad })).status, 401);
+  assert.equal((await call('POST', '/ads', { who: 'player', body: ad })).status, 403);
+  for (const change of [{ position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }]) {
+    assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, ...change } })).status, 400, JSON.stringify(change));
   }
-  const script = await fs.readFile(path.join(root, 'public/js/script.js'), 'utf8');
-  assert.doesNotMatch(script, /localhost|ads\.json/);
-  const published = await fs.readdir(path.join(root, 'public'));
-  assert.ok(!published.includes('.env') && !published.includes('database') && !published.includes('backend'));
+  assert.equal((await call('POST', '/ads', { who: 'club', raw: '{cassé' })).status, 400);
+});
+
+test('parcours complet : publier, postuler, répondre, clôturer', async () => {
+  const created = await call('POST', '/ads', { who: 'club', body: ad });
+  assert.equal(created.status, 201);
+  const url = `/ads/${created.body.id}`;
+
+  // Le joueur postule, une seule fois.
+  assert.equal((await call('POST', `${url}/applications`, { body: { message } })).status, 401);
+  assert.equal((await call('POST', `${url}/applications`, { who: 'club', body: { message } })).status, 403);
+  assert.equal((await call('POST', `${url}/applications`, { who: 'player', body: { message: 'ok' } })).status, 400);
+  const sent = await call('POST', `${url}/applications`, { who: 'player', body: { message } });
+  assert.equal(sent.status, 201);
+  assert.equal((await call('POST', `${url}/applications`, { who: 'player', body: { message } })).status, 409);
+  assert.equal((await call('GET', url, { who: 'player' })).body.my_application, 'pending');
+  assert.equal((await call('GET', url)).body.my_application, null);
+
+  // Un autre club ne voit rien et ne peut rien changer.
+  assert.equal((await call('GET', `${url}/applications`, { who: 'otherClub' })).status, 404);
+  assert.equal((await call('PATCH', `/applications/${sent.body.id}`, { who: 'otherClub', body: { status: 'rejected' } })).status, 404);
+  assert.equal((await call('PATCH', url, { who: 'otherClub', body: { is_open: false } })).status, 404);
+
+  // Le bon club lit et accepte ; le joueur voit alors l'e-mail du club.
+  const received = await call('GET', `${url}/applications`, { who: 'club' });
+  assert.equal(received.body[0].email, 'lea@test.fr');
+  assert.equal((await call('GET', '/my/applications', { who: 'player' })).body[0].club_email, null);
+  assert.equal((await call('PATCH', `/applications/${sent.body.id}`, { who: 'club', body: { status: 'accepted' } })).status, 200);
+  const mine = (await call('GET', '/my/applications', { who: 'player' })).body[0];
+  assert.equal(mine.status, 'accepted');
+  assert.equal(mine.club_email, 'club@test.fr');
+
+  // Annonce clôturée : absente de la recherche, plus de candidature possible.
+  assert.equal((await call('PATCH', url, { who: 'club', body: { is_open: false } })).status, 200);
+  assert.ok((await call('GET', '/ads')).body.every(item => item.id !== created.body.id));
+  people.second = (await call('POST', '/auth/login', { body: { email: 'joel@mercasport.example', password: 'mercasport' } })).cookie;
+  assert.equal((await call('POST', `${url}/applications`, { who: 'second', body: { message } })).status, 409);
+});
+
+test('profil : modification et vérification', async () => {
+  const good = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar', position_code: 'MC', foot: 'Gauche', phone: '', bio: 'Milieu.' };
+  const saved = await call('PATCH', '/profile', { who: 'player', body: good });
+  assert.equal(saved.body.profile.position_code, 'MC');
+  assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...good, position_code: 'XX' } })).status, 400);
+  assert.equal((await call('PATCH', '/profile', { body: good })).status, 401);
+  assert.equal((await call('PATCH', '/profile', { who: 'club', body: { name: 'FC Test 2', city: 'Sélestat' } })).body.profile.name, 'FC Test 2');
+});
+
+test('adresse inconnue : 404', async () => {
+  assert.equal((await call('GET', '/nimporte-quoi')).status, 404);
 });

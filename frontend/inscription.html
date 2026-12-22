@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un compte, MercaSport</title>
+  <meta name="description" content="Crée ton compte joueur ou club.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section narrow">
+      <h1>Créer un compte</h1>
+      <form id="form" novalidate>
+        <p class="form-error" role="alert" hidden></p>
+        <fieldset class="role-choice">
+          <legend>Je suis</legend>
+          <label><input type="radio" name="role" value="player" checked> <span>un joueur</span></label>
+          <label><input type="radio" name="role" value="club"> <span>un club</span></label>
+        </fieldset>
+        <!-- Le script affiche l'un ou l'autre de ces deux groupes. -->
+        <fieldset id="player-fields" class="plain">
+      <div class="field">
+        <label for="first_name">Prénom</label>
+        <input id="first_name" name="first_name" type="text" autocomplete="given-name" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="last_name">Nom</label>
+        <input id="last_name" name="last_name" type="text" autocomplete="family-name" maxlength="100" required>
+      </div>
+        </fieldset>
+        <fieldset id="club-fields" class="plain" hidden disabled>
+      <div class="field">
+        <label for="name">Nom du club</label>
+        <input id="name" name="name" type="text" autocomplete="organization" maxlength="150" required>
+      </div>
+        </fieldset>
+      <div class="field">
+        <label for="city">Ville</label>
+        <input id="city" name="city" type="text" autocomplete="address-level2" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="255" required>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" aria-describedby="password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <small id="password-hint">10 caractères minimum.</small>
+      </div>
+        <button class="button" type="submit">Créer mon compte</button>
+      </form>
+      <p>Déjà inscrit ? <a id="other" href="connexion.html">Se connecter</a></p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/inscription.js"></script>
+</body>
+</html>

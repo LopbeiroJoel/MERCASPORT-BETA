@@ -1,33 +1,20 @@
 {
   "name": "mercasport",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "commonjs",
-  "engines": {
-    "node": "22.x"
-  },
-  "workspaces": [
-    "backend"
-  ],
+  "engines": { "node": ">=22" },
   "scripts": {
+    "demo": "node scripts/demo.js",
     "start": "node --env-file-if-exists=.env server.js",
-    "build": "node scripts/build.js",
-    "configure": "python3 scripts/configure-local.py",
-    "test": "python3 tests/integration.py",
-    "test:sql": "python3 database/tests/run.py",
-    "test:registration": "node --test backend/registration/tests/register.test.js",
-    "test:profile": "node --test tests/profile.test.js tests/profile-edit.test.js",
-    "test:ads": "node --test tests/publish.test.js",
-    "test:admin-users": "node --test tests/admin-users.test.js",
-    "test:admin": "node --test tests/admin.test.js tests/admin-users.test.js tests/admin-crud.test.js",
-    "test:messaging": "node --test tests/messaging.test.js",
-    "test:messaging:live": "python3 tests/messaging-live.py",
-    "messaging:cleanup": "node --env-file-if-exists=.env scripts/messaging-cleanup.js",
-    "check:messaging": "node scripts/check-messaging.js",
-    "test:player-ads": "node --test tests/player-ads.test.js"
+    "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
+    "test": "node --test tests/api.test.js",
+    "build": "node scripts/build.js"
   },
   "dependencies": {
-    "express": "^5.2.1"
+    "@vercel/functions": "^3.9.11",
+    "express": "^5.2.1",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8"

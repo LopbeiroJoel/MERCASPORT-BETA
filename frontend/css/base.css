@@ -1,0 +1,136 @@
+/* Le socle commun : couleurs, police, boutons, formulaires, menu, pied de page. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("../fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;   /* la même police peut s'élargir : on s'en sert pour les titres */
+  font-display: swap;
+}
+
+/* Les variables : on change une couleur ici, elle change partout. */
+:root {
+  --gazon: #1c734a;
+  --gazon-tonte: #196843;    /* la bande tondue dans l'autre sens */
+  --chasuble: #ff7a1a;       /* l'orange des chasubles d'entraînement */
+  --chasuble-clair: #ff9547;
+  --encre: #123226;
+  --encre-douce: #4b6358;
+  --ligne: #d3ded8;
+  --fond: #ffffff;
+  --fond-doux: #eff4f1;
+  --rouge: #b3202a;
+  --rayon: 6px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font: 400 1rem/1.55 "Archivo", system-ui, sans-serif;
+  color: var(--encre);
+  background: var(--fond);
+}
+main { flex: 1; }           /* pousse le pied de page en bas */
+
+h1, h2, h3, .wordmark {
+  font-stretch: 118%;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 1.5rem; }
+h2 { font-size: clamp(1.5rem, 3.5vw, 2rem); margin: 0; }
+h3 { font-size: 1.15rem; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0 0 1rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+a { color: var(--gazon); text-underline-offset: 0.2em; }
+a:hover { color: var(--encre); }
+
+:focus-visible { outline: 3px solid var(--chasuble); outline-offset: 3px; border-radius: 2px; }
+
+.wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
+.wrap.narrow { max-width: 34rem; }
+.section { padding-block: clamp(2rem, 6vw, 4rem); }
+.section-head {
+  display: flex; flex-wrap: wrap; gap: 0.75rem 2rem;
+  align-items: baseline; justify-content: space-between; margin-bottom: 1.25rem;
+}
+.section-head h1 { margin: 0; }
+.skip-link { position: absolute; left: -999px; }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--fond); padding: 0.75rem 1rem; }
+
+/* ----- Boutons ----- */
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.2rem;
+  border: 2px solid var(--chasuble);
+  border-radius: var(--rayon);
+  background: var(--chasuble);
+  color: var(--encre);
+  font: inherit; font-weight: 680;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover { background: var(--chasuble-clair); border-color: var(--chasuble-clair); color: var(--encre); }
+.button.quiet { background: transparent; border-color: var(--ligne); }
+.button.quiet:hover { border-color: var(--encre); }
+.button:disabled { opacity: 0.55; cursor: progress; }
+.link-button {
+  border: 0; padding: 0.35rem 0; background: none; color: var(--gazon);
+  font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer;
+}
+.link-button:hover { color: var(--encre); }
+
+/* ----- Formulaires ----- */
+.field { margin-bottom: 1.15rem; }
+.field label, legend { display: block; margin-bottom: 0.3rem; font-weight: 620; }
+.field small { display: block; margin-top: 0.3rem; color: var(--encre-douce); font-size: 0.9rem; }
+input:not([type="radio"]), select, textarea {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1.5px solid #7f958a;
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: inherit;
+  font: inherit;
+}
+input:not([type="radio"]), select { height: 2.9rem; }
+textarea { resize: vertical; }
+::placeholder { color: #64796f; opacity: 1; }
+[aria-invalid="true"] { border-color: var(--rouge) !important; }
+fieldset { border: 0; margin: 0 0 1.15rem; padding: 0; min-width: 0; }
+fieldset.plain { margin: 0; }
+form + p { margin-top: 1.5rem; }
+.form-error { padding: 0.75rem 1rem; border-left: 4px solid var(--rouge); background: #fbeced; color: #7d141c; }
+.form-success { margin-top: 1rem; color: var(--gazon); font-weight: 620; }
+
+/* ----- Menu ----- */
+#site-header { min-height: 4.25rem; border-bottom: 1px solid var(--ligne); }
+.header-inner { display: flex; align-items: center; gap: 0.5rem 2rem; min-height: 4.25rem; }
+.wordmark { font-size: 1.35rem; color: var(--encre); text-decoration: none; }
+.menu { flex: 1; display: flex; align-items: center; gap: 1.6rem; }
+.menu a:not(.button) { color: var(--encre); text-decoration: none; padding-block: 0.4rem; border-bottom: 3px solid transparent; }
+.menu a:not(.button):hover { border-color: var(--ligne); }
+.menu a[aria-current="page"]:not(.button) { border-color: var(--chasuble); }
+.menu .push { margin-left: auto; }
+.menu .button { padding: 0.5rem 1rem; }
+.menu-toggle { display: none; margin-left: auto; padding: 0.45rem 0.9rem; }
+
+@media (max-width: 56rem) {
+  .header-inner { flex-wrap: wrap; }
+  .menu-toggle { display: block; }
+  .menu { display: none; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 0.6rem; padding-bottom: 1.25rem; }
+  .menu.open { display: flex; }
+  .menu .push { margin-left: 0; }
+}
+
+/* ----- Pied de page ----- */
+#site-footer { background: var(--encre); color: #dbe7e0; }
+.footer-inner { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; padding-block: 1.75rem; }
+.footer-inner p { margin: 0; }

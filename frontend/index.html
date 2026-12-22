@@ -1,132 +1,58 @@
 <!DOCTYPE html>
-<html lang="fr">                                  <!-- racine de la page, contenu en français -->
-<head>                                            <!-- infos invisibles : réglages, titre, CSS -->
-  <meta charset="UTF-8">                          <!-- encodage : permet d'afficher les accents -->
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1.0"> <!-- adapte la page à la largeur du téléphone -->
-  <title>Mercasport</title>                       <!-- titre affiché dans l'onglet du navigateur -->
-  <link rel="stylesheet" href="css/style.css"> 
-  <link rel="stylesheet" href="css/style-header.css"> <!-- CSS de normalisation : supprime les différences entre navigateurs -->
-  <link rel="stylesheet" href="css/style-hero.css">
-  <link rel="stylesheet" href="css/style-job-listings.css">
-  <link rel="stylesheet" href="css/style-footer.css">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MercaSport, le mercato du football amateur</title>
+  <meta name="description" content="Trouve un club amateur en Alsace à ton poste.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
 </head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
-<body>                                            <!-- tout ce qui est visible dans la page -->
-
-  <header>                                        <!-- en-tête : logo, navigation, accès au compte -->
-    <!-- Emplacement du logo : le nom sert de repère tant que l'image n'est pas disponible. -->
-    <a href="index.html" aria-label="Mercasport — Accueil">Mercasport</a>
-
-    <button class="header-toggle" type="button" aria-expanded="false" aria-controls="site-navigation site-account-actions" aria-label="Ouvrir le menu" hidden>
-      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
-    </button>
-    <nav id="site-navigation" aria-label="Navigation principale">       <!-- liens vers les rubriques du site -->
-      <ul>
-        <li><a href="index.html">Accueil</a></li>
-        <li><a href="offres.html">Offres</a></li>
-        <li><a href="publier.html" class="header-publish"><span aria-hidden="true">＋</span> Poster une annonce</a></li>
-        <li><a href="a-propos.html">À propos</a></li>
-        <!-- <li><a href="actualites.html">Actualités</a></li>
-        <li><a href="contact.html">Contact</a></li> -->
-      </ul>
-    </nav>
-
-    <div id="site-account-actions" role="group" aria-label="Accès au compte"> <!-- actions séparées de la navigation centrale -->
-      <a id="account-link" href="login.html" class="button-secondary">Se connecter</a>
-      <a id="register-link" href="register.html" class="primary-button">S'inscrire</a>
-    </div>
-  </header>
-
-  <div class="hero">
-    <div class="hero-stage">
-    <!-- Visuel décoratif derrière le contenu ; le filtre sombre est ajouté en CSS. -->
-    <img src="img/hero.svg" alt="" class="hero-image">
-    <svg id="hero-match" class="hero-match" aria-hidden="true" focusable="false"></svg>
-
-    <section class="search" aria-labelledby="hero-title">
-      <h1 id="hero-title">Bienvenue sur <span>Mercasport</span></h1>
-      <h2>Démarrez votre carrière professionnelle ici</h2>
-      <form action="offres.html" method="get">              <!-- GET transmet les critères dans l’URL de la page offres -->
-        <div>                                     <!-- regroupe les trois champs sur une même ligne -->
-          <input type="text" name="keywords" placeholder="Mot-clés" aria-label="Mot-clés">
-          <input type="text" name="location" placeholder="Localisation" aria-label="Localisation">
-          <input type="text" name="company" placeholder="Club" aria-label="Club">
-        </div>
-        <button type="submit">Rechercher</button>
-      </form>
+  <main id="main">
+    <section class="pitch-hero" aria-labelledby="hero-title">
+      <div class="wrap pitch-intro">
+        <h1 id="hero-title">Tu joues à quel poste ?</h1>
+        <p>Choisis ton maillot sur le terrain : on te montre les clubs amateurs qui le cherchent.</p>
+      </div>
+      <div class="pitch" id="pitch">
+        <!-- Les lignes du terrain : à l'horizontale sur ordinateur, à la verticale sur téléphone. -->
+        <svg class="pitch-lines pitch-wide" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="2" y="2" width="1196" height="556"/><path d="M600 2V558"/><ellipse cx="600" cy="280" rx="92" ry="92"/>
+          <path d="M2 120H180V440H2M2 205H64V355H2M180 215A92 92 0 0 1 180 345"/><path d="M1198 120H1020V440H1198M1198 205H1136V355H1198M1020 215A92 92 0 0 0 1020 345"/>
+        </svg>
+        <svg class="pitch-lines pitch-tall" viewBox="0 0 400 640" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="2" y="2" width="396" height="636"/><path d="M2 320H398"/><ellipse cx="200" cy="320" rx="56" ry="56"/>
+          <path d="M85 2V102H315V2M145 2V38H255V2M160 102A56 56 0 0 0 240 102"/><path d="M85 638V538H315V638M145 638V602H255V638M160 538A56 56 0 0 1 240 538"/>
+        </svg>
+        <ul id="pitch-players" aria-label="Les postes"></ul>
+      </div>
+      <p class="wrap pitch-status" id="pitch-status" role="status"></p>
     </section>
-    </div>
-  </div>
 
-  <section class="job-listings" aria-labelledby="listings-title">
-    <div class="job-listings-heading">
-      <h2 id="listings-title">Dernières offres</h2>
-      <div class="job-listings-controls" role="group" aria-label="Navigation des offres">
-        <button type="button" id="ads-previous" aria-label="Offres précédentes" aria-controls="ads-list" disabled><span aria-hidden="true">←</span></button>
-        <button type="button" id="ads-next" aria-label="Offres suivantes" aria-controls="ads-list" disabled><span aria-hidden="true">→</span></button>
+    <section class="wrap section" aria-labelledby="latest-title">
+      <div class="section-head">
+        <h2 id="latest-title">Les dernières annonces</h2>
+        <a href="offres.html">Voir toutes les offres</a>
       </div>
-    </div>
-    <!-- La liste reste alimentée par l'API ; tabindex permet le défilement au clavier. -->
-    <ul id="ads-list" tabindex="0" aria-label="Offres de recrutement" aria-busy="true"></ul>
-    <p id="ads-status" class="job-listings-status" role="status">Chargement des offres…</p>
-  </section>
+      <p id="latest-status" role="status">Chargement des annonces…</p>
+      <ul id="latest" class="ad-list"></ul>
+    </section>
 
-  <dialog id="ads-detail">                        <!-- la modale, cachée par défaut.
-                                                       JS : getElementById("ads-detail"), showModal() / close() -->
-    <div class="ads-inner">
-
-        <button id="x-detail" aria-label="Fermer la fenêtre">&#10005;</button>
-                                                  <!-- la croix. &#10005; = symbole ✕ ;
-                                                       aria-label = texte lu par les lecteurs d'écran ;
-                                                       JS : getElementById("x-detail"). Hors de la div ci-dessous,
-                                                       donc elle n'est jamais effacée -->
-        <div id="ads-content"></div>                  <!-- zone de contenu : JS la vide et la remplit à chaque clic.
-                                                       JS : getElementById("ads-content") -->
-    </div>
-  </dialog>
-
-  <footer class="site-footer">
-    <div class="footer-content">
-      <div class="footer-main">
-        <div class="footer-brand">
-          <a class="footer-logo" href="index.html" aria-label="Mercasport — Accueil">Mercasport</a>
-          <p>Le mercato du football amateur.</p>
-          <p>Des clubs, des joueurs et une même passion. Trouvez l’équipe dans laquelle écrire la suite de votre parcours.</p>
-        </div>
-
-        <nav class="footer-navigation" aria-labelledby="footer-navigation-title">
-          <h2 id="footer-navigation-title">Sur le terrain</h2>
-          <ul>
-            <li><a href="#ads-list">Découvrir les offres</a></li>
-            <li><a href="register.html">Créer un compte</a></li>
-            <li><a href="login.html">Se connecter</a></li>
-          </ul>
-        </nav>
-
-        <div class="footer-contact">
-          <h2>Parlons football</h2>
-          <!-- Coordonnées de démonstration, à remplacer avant publication. -->
-          <address>
-            <p>12, allée du Stade<br>67000 Strasbourg, France</p>
-            <p>bonjour@mercasport.example</p>
-            <p>Du lundi au vendredi<br>9 h – 18 h</p>
-          </address>
-          <p class="footer-demo-note">Coordonnées fictives pour cette démonstration.</p>
-        </div>
+    <section class="club-call" id="club-call">
+      <div class="wrap">
+        <h2>Il te manque un joueur dimanche ?</h2>
+        <p>Publie ton annonce, reçois les candidatures et réponds aux joueurs depuis ton espace club.</p>
+        <a class="button" href="publier.html">Publier une annonce</a>
       </div>
+    </section>
+  </main>
 
-      <div class="footer-bottom">
-        <p>© 2026 Mercasport. Tous droits réservés.</p>
-        <p>Le football commence par une rencontre.</p>
-      </div>
-    </div>
-  </footer>
-
-  <script type="module" src="js/account.mjs"></script>
- <script src="js/script.js"></script>
-  <script type="module" src="js/header.mjs"></script>
-  <script type="module" src="js/hero-match.mjs"></script>
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/accueil.js"></script>
 </body>
 </html>

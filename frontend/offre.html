@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offre, MercaSport</title>
+  <meta name="description" content="Le détail d’une annonce.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section">
+      <p><a href="offres.html">Retour aux offres</a></p>
+      <p id="status" role="status">Chargement de l’annonce…</p>
+      <article id="ad" class="ad-detail" hidden>
+        <div>
+          <h1 id="ad-title"></h1>
+          <p id="ad-club" class="ad-detail-club"></p>
+          <p id="ad-description" class="prose"></p>
+        </div>
+        <aside>
+          <dl id="ad-facts" class="facts"></dl>
+          <div id="apply"></div>
+        </aside>
+      </article>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/offre.js"></script>
+</body>
+</html>

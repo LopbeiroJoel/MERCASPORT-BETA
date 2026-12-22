@@ -1,0 +1,53 @@
+// Le menu et le pied de page, écrits une seule fois pour tout le site.
+import { api } from "./api.js";
+import { el } from "./ui.js";
+
+const page = location.pathname.split("/").pop() || "index.html";
+
+function link(href, text, className) {
+  return el("a", { href, class: className, "aria-current": href === page ? "page" : null }, text);
+}
+
+async function logout() {
+  await api("POST", "/auth/logout");
+  location.href = "index.html";
+}
+
+function drawHeader(account) {
+  const links = [link("offres.html", "Offres")];
+  if (!account) {
+    links.push(link("connexion.html", "Se connecter", "push"), link("inscription.html", "Créer un compte", "button"));
+  } else {
+    if (account.role === "player") links.push(link("candidatures.html", "Mes candidatures"));
+    if (account.role === "club") links.push(link("club.html", "Mes annonces"));
+    links.push(link("profil.html", "Mon profil"));
+    links.push(el("button", { type: "button", class: "link-button push", onclick: logout }, "Se déconnecter"));
+    if (account.role === "club" && page !== "club.html") links.push(link("publier.html", "Publier une annonce", "button"));
+  }
+
+  const menu = el("nav", { class: "menu", id: "menu", "aria-label": "Menu principal" }, ...links);
+  const toggle = el("button", {
+    type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
+    onclick: () => toggle.setAttribute("aria-expanded", String(menu.classList.toggle("open"))),
+  }, "Menu");
+
+  document.getElementById("site-header").replaceChildren(
+    el("div", { class: "wrap header-inner" }, el("a", { href: "index.html", class: "wordmark" }, "MercaSport"), toggle, menu));
+}
+
+document.getElementById("site-footer").append(
+  el("div", { class: "wrap footer-inner" },
+    el("p", {}, "MercaSport, le mercato du football amateur."),
+    el("p", {}, "Projet étudiant EPITECH Strasbourg. Les annonces sont fictives.")));
+
+// Les pages attendent « account » pour savoir qui est connecté (null = visiteur).
+export const account = await api("GET", "/auth/me").catch(() => null);
+drawHeader(account);
+
+// À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
+export function requireAccount(role) {
+  if (!account) location.replace(`connexion.html?retour=${encodeURIComponent(page)}`);
+  else if (role && account.role !== role) location.replace("index.html");
+  else return true;
+  return false;
+}
