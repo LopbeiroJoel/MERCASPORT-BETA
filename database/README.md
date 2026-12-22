@@ -1,5 +1,7 @@
 # PostgreSQL : clubs, equipes, annonces et candidatures
 
+Le [prototype MercaSport 2.0](v2/README.md) est documenté séparément, avec son instance locale et son test de charge.
+
 Modele principal : **clubs -> teams -> ads -> applications**.
 Un club a plusieurs equipes ; chaque equipe joue dans une division et peut avoir plusieurs annonces.
 Les annonces n'ont aucun statut ni etape de moderation : elles sont toutes consultables.
