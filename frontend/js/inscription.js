@@ -1,6 +1,10 @@
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 import { onSubmit, nextPage } from "./ui.js";
+import { drawPlay, sportOfOrigin } from "./passe.js";
+
+// Le terrain, tout de suite : il n'a pas besoin du serveur.
+const goTo = drawPlay(document.getElementById("play"), sportOfOrigin(), 1);
 
 const form = document.getElementById("form");
 const address = form.elements.email;
@@ -11,7 +15,8 @@ const retour = new URLSearchParams(location.search).get("retour");
 document.getElementById("other").search = location.search;
 
 function showRequest(sent) {
-  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Créer un compte");
+  goTo(sent ? 2 : 1);                                  // le lien est parti : le ballon fait la première passe
+  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Crée ton compte");
   document.getElementById("intro").hidden = sent;
   form.querySelector(".form-note").hidden = sent;
   document.getElementById("email-hint").textContent = sent

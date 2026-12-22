@@ -44,6 +44,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `009_player_cv_details.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
+| Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
 | Les limites : essais, durée et nombre des annonces | `database/v2/010_limits.sql` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
