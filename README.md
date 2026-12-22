@@ -48,6 +48,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
+| Le logo (menu, et version simplifiée pour l'onglet du navigateur) | `frontend/img/logo.svg`, `frontend/img/favicon.svg` |
 | Les pages légales | `frontend/confidentialite.html`, `frontend/mentions-legales.html` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |

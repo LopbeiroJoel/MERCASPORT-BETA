@@ -142,7 +142,8 @@ form + p { margin-top: 1.5rem; }
 /* ----- Menu ----- */
 #site-header { min-height: 6.95rem; border-bottom: 1px solid var(--ligne); }
 .header-inner { display: flex; align-items: center; gap: 0.5rem 2rem; min-height: 4.25rem; }
-.wordmark { font-size: 1.35rem; color: var(--encre); text-decoration: none; }
+.wordmark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; color: var(--encre); text-decoration: none; }
+.wordmark img { width: 2.25rem; height: 2.25rem; }
 .menu { flex: 1; display: flex; align-items: center; gap: 1.6rem; }
 .menu a:not(.button) { color: var(--encre); text-decoration: none; padding-block: 0.4rem; border-bottom: 3px solid transparent; }
 .menu a:not(.button):hover { border-color: var(--ligne); }

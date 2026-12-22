@@ -40,7 +40,10 @@ function drawHeader(account) {
   }, "Menu");
 
   document.getElementById("site-header").replaceChildren(
-    el("div", { class: "wrap header-inner" }, el("a", { href: "index.html", class: "wordmark" }, "MercaSport"), toggle, menu),
+    el("div", { class: "wrap header-inner" },
+      // alt vide : le nom est écrit juste à côté, un lecteur d'écran ne le dit donc qu'une fois.
+      el("a", { href: "index.html", class: "wordmark" }, el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), "MercaSport"),
+      toggle, menu),
     drawTabs());
 }
 
