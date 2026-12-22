@@ -116,7 +116,9 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
   Un club n'y trouve pas les candidatures reçues : ce sont les données des joueurs.
 - **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
   les annonces, les candidatures (envoyées ou reçues), les sessions et les liens e-mail. Un signalement envoyé
-  par ce compte reste, sans lien avec la personne. Le dernier admin ne peut pas être supprimé.
+  par ce compte reste pour les admins (motif, date, annonce), sans lien avec la personne et sans son commentaire,
+  qui pouvait contenir un nom ou un téléphone : un déclencheur (« trigger ») de `schema.sql` le vide à chaque
+  suppression de compte, quelle qu'en soit la raison. Le dernier admin ne peut pas être supprimé.
 - **Comptes inactifs** : chaque connexion note la date dans `users.last_seen_at`. La commande ci-dessous prévient par e-mail
   les comptes sans connexion depuis 2 ans moins 30 jours, puis supprime ceux qui ne sont pas revenus 2 ans après leur
   dernière connexion. Les admins ne sont jamais concernés ; un compte bloqué est supprimé sans e-mail.

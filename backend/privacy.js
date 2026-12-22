@@ -50,7 +50,8 @@ async function exportData(pool, user) {
 
 // Supprime vraiment le compte. « ON DELETE CASCADE » (voir schema.sql) efface avec lui sa fiche,
 // ses annonces, ses candidatures, celles reçues sur ses annonces, ses sessions et ses liens e-mail.
-// Ses signalements restent, avec « ON DELETE SET NULL » : sans lien avec la personne.
+// Ses signalements restent (motif, date, annonce), mais sans lien avec la personne (« ON DELETE SET NULL »)
+// et sans leur commentaire, vidé par un déclencheur de schema.sql : il pouvait contenir un nom ou un téléphone.
 // Le dernier admin n'est jamais supprimé : sinon plus personne ne pourrait vérifier les clubs.
 // Renvoie false si rien n'a été supprimé.
 async function deleteAccount(pool, userId) {
@@ -64,6 +65,7 @@ async function deleteAccount(pool, userId) {
 // « npm run accounts:cleanup » : prévient, puis supprime les comptes sans connexion depuis 2 ans.
 // Les admins ne sont jamais concernés. Un compte bloqué n'est pas prévenu (il ne peut plus se connecter),
 // mais il est supprimé lui aussi après 2 ans.
+// La suppression est la même que celle de deleteAccount : mêmes cascades, et commentaires des signalements vidés.
 // sendLink vient de backend/mail.js. Renvoie le nombre de comptes prévenus et supprimés.
 async function cleanupInactive(pool, sendLink) {
   const { rows: toWarn } = await pool.query(`

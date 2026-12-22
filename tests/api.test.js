@@ -619,7 +619,7 @@ test('supprimer son compte joueur : plus aucune donnée personnelle dans la base
   await call('PATCH', '/profile', { who: 'leaving', body: { ...person, phone: '0611223344', bio: 'Biographieunique' } });
   const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
   await call('POST', `/ads/${adId}/applications`, { who: 'leaving', body: { message: 'Candidatureunique, je suis motivé.' } });
-  await call('POST', `/ads/${adId}/reports`, { who: 'leaving', body: { reason: 'other' } });
+  await call('POST', `/ads/${adId}/reports`, { who: 'leaving', body: { reason: 'scam', details: 'Appelez Signaleurunique au 0699887766.' } });
   await call('POST', '/auth/forgot-password', { body: { email: 'efface@test.fr' } });     // un lien e-mail en attente
   const userId = await userIdOf('efface@test.fr');
 
@@ -640,8 +640,13 @@ test('supprimer son compte joueur : plus aucune donnée personnelle dans la base
   for (const table of ['sessions', 'tokens', 'players']) {
     assert.equal((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE user_id = $1`, [userId])).rows[0].n, 0, table);
   }
-  // Le signalement reste, pour l'admin, mais sans lien avec la personne.
-  assert.deepEqual((await db.query('SELECT user_id FROM reports WHERE ad_id = $1', [adId])).rows, [{ user_id: null }]);
+  // Le signalement reste, pour l'admin : motif, date et annonce. Mais sans lien avec la personne,
+  // et sans son commentaire, qui pouvait contenir un nom ou un téléphone.
+  const kept = (await db.query('SELECT user_id, reason, details, created_at FROM reports WHERE ad_id = $1', [adId])).rows;
+  assert.equal(kept.length, 1);
+  assert.deepEqual([kept[0].user_id, kept[0].reason, kept[0].details], [null, 'scam', '']);
+  assert.ok(kept[0].created_at);
+  for (const value of ['Signaleurunique', '0699887766']) assert.ok(!dump.includes(value), value);
 });
 
 test('supprimer son compte club : fiche, contact, annonces et candidatures reçues effacés', async () => {
@@ -704,10 +709,17 @@ test('comptes inactifs : avertis 30 jours avant, supprimés après 2 ans sans co
   await signUp('blockedSleeper', { email: 'bloque-inactif@test.fr' });
   await db.query("UPDATE users SET is_blocked = true WHERE email = 'bloque-inactif@test.fr'");
   await age('bloque-inactif@test.fr', '731 days');
+  // Le commentaire d'un signalement disparaît aussi avec un compte supprimé pour inactivité.
+  const reportedAd = (await call('GET', '/ads')).body[0].id;
+  await verify(lastToken('dormeur@test.fr'));
+  await db.query(`INSERT INTO reports (ad_id, user_id, reason, details) SELECT $1, id, 'fake', 'Je suis Dormeurunique, 0611002200.'
+    FROM users WHERE email = 'dormeur@test.fr'`, [reportedAd]);
   const before = mails.length;
   assert.deepEqual(await cleanupInactive(db, mailer), { warned: 0, deleted: 2 });
   assert.equal(mails.length, before);
   assert.equal(await userIdOf('dormeur@test.fr'), undefined);
+  const sleeperReport = (await db.query("SELECT user_id, reason, details FROM reports WHERE reason = 'fake' AND ad_id = $1", [reportedAd])).rows;
+  assert.deepEqual(sleeperReport, [{ user_id: null, reason: 'fake', details: '' }]);
   assert.equal(await userIdOf('bloque-inactif@test.fr'), undefined);
   assert.notEqual(await userIdOf('reveille@test.fr'), undefined);
   assert.notEqual(await userIdOf('admin@test.fr'), undefined);

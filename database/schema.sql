@@ -154,6 +154,20 @@ CREATE TABLE reports (
   UNIQUE (ad_id, user_id)                          -- un seul signalement par personne et par annonce
 );
 
+-- Quand un compte est supprimé (par la personne, ou pour inactivité), ses signalements restent pour les admins :
+-- motif, date et annonce. Mais « user_id » devient vide (ON DELETE SET NULL, plus haut), et le commentaire aussi,
+-- car il peut contenir un nom ou un téléphone.
+-- Un « trigger » (déclencheur) est une action que PostgreSQL lance tout seul : ici, juste avant chaque
+-- suppression dans users. Ainsi, aucune façon de supprimer un compte ne peut l'oublier.
+CREATE FUNCTION forget_report_details() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE reports SET details = '' WHERE user_id = OLD.id;   -- OLD : le compte en train d'être supprimé
+  RETURN OLD;
+END;
+$$;
+CREATE TRIGGER users_forget_report_details BEFORE DELETE ON users
+  FOR EACH ROW EXECUTE FUNCTION forget_report_details();
+
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.
 CREATE INDEX ads_club_idx ON ads(club_id);
 CREATE INDEX ads_position_idx ON ads(sport_code, position_code);
