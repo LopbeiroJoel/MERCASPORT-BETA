@@ -63,6 +63,16 @@ function website(body) {
 }
 
 // Un identifiant dans l'adresse arrive en texte : « 7 » devient 7.
+function bigId(value) {
+  if (!['string', 'number'].includes(typeof value)) throw new HttpError(400, 'Identifiant invalide.');
+  const key = String(value);
+  if (!/^[1-9][0-9]{0,18}$/.test(key) || BigInt(key) > 9223372036854775807n
+      || (typeof value === 'number' && !Number.isSafeInteger(value))) {
+    throw new HttpError(400, 'Identifiant invalide.');
+  }
+  return key;
+}
+
 function id(value) {
   const number = Number(value);
   if (!/^\d+$/.test(value) || number < 1 || number > 2147483647) {
@@ -86,4 +96,4 @@ async function sportFields(pool, body, { optional = false } = {}) {
   };
 }
 
-module.exports = { HttpError, text, choice, email, password, website, id, sportFields };
+module.exports = { HttpError, text, choice, email, password, website, id, bigId, sportFields };

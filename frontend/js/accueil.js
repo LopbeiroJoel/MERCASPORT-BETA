@@ -3,6 +3,7 @@ import { account, sports, sportsError, loadSports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
 import { el, bib, plural, showLatest, showFailure } from "./ui.js";
+import { lockLatest } from "./wall.js";
 
 // Un sport = un lien, avec son terrain en miniature.
 function sportTile(sport) {
@@ -44,4 +45,6 @@ showSports();
 // a déjà « Publier une annonce » dans le menu.
 document.getElementById("club-call").hidden = Boolean(account);
 
-showLatest("/ads", { showSport: true });
+// Les annonces sont réservées aux personnes inscrites : un visiteur n'en voit que le nombre.
+if (account) showLatest("/ads", { showSport: true });
+else lockLatest("index.html", sports.reduce((sum, sport) => sum + sport.open_ads, 0));

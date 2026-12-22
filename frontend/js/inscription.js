@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { onSubmit, nextPage } from "./ui.js";
+import { onSubmit, afterLogin } from "./ui.js";
 
 const form = document.getElementById("form");
 const address = form.elements.email;
@@ -51,7 +51,4 @@ onSubmit(form, async ({ email }) => {
 });
 
 const { account } = await import("./layout.js");
-if (account) {
-  const incomplete = account.role !== "admin" && !account.profile;
-  location.replace(incomplete ? "mon-parcours.html" + location.search : nextPage(account.role));
-}
+if (account) location.replace(afterLogin(account));

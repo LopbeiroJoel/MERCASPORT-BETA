@@ -8,15 +8,18 @@ const { installSite } = require('./site-database');
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
-  const existingV2 = process.argv.includes('--existing-v2');
-  const after007 = process.argv.includes('--after-007');
-  const after008 = process.argv.includes('--after-008');
-  if ((after007 && after008) || ((after007 || after008) && (existingV2 || process.argv.includes('--demo')))) {
-    throw new Error('Choisis uniquement --after-007 ou --after-008 selon la dernière migration installée.');
+  const steps = {
+    '--existing-v2': 'existingV2', '--after-007': 'after007', '--after-008': 'after008',
+    '--after-009': 'after009', '--after-010': 'after010',
+  };
+  const args = process.argv.slice(2);
+  if (args.length > 1 || args.some(arg => arg !== '--demo' && !Object.hasOwn(steps, arg))) {
+    throw new Error('Choisis une seule option correspondant à la dernière migration installée.');
   }
+  const step = steps[args[0]];
   const client = await pool.connect();
   try {
-    await installSite(client, { existingV2, after007, after008 });
+    await installSite(client, step ? { [step]: true } : {});
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

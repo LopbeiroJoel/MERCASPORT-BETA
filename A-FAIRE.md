@@ -76,7 +76,7 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 **Terminé quand** chaque action envoie un seul e-mail, à la bonne personne.
 
-## Étape 6 : sécurité et volume
+## Étape 6 : sécurité et volume (faite)
 
 - Limite des essais : elle est aujourd'hui dans la mémoire du serveur (`backend/routes/account.js`), donc inefficace sur Vercel, qui fait tourner plusieurs serveurs. La déplacer dans la base, et l'appliquer aussi à l'inscription, au mot de passe oublié, aux candidatures et aux signalements.
 - Ajouter les en-têtes de sécurité HTTP, dont une Content-Security-Policy (la liste de ce que la page a le droit de charger). Attention : les terrains utilisent des attributs `style`, à autoriser dans `style-src`.
@@ -85,11 +85,27 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 **Terminé quand** les tests couvrent chaque limite et que la console du navigateur n'affiche aucune erreur.
 
-## Étape 7 : mise en ligne
+## Étape 7 : compléter le site avant l'ouverture
 
-- Écrire `docs/mise-en-ligne.md`, un pas-à-pas pour Thomas : créer la base, régler les variables sur Vercel, lancer `npm run db:setup` **sans** `--demo`, créer le premier admin, relier le nom de domaine.
+Dans l'ordre conseillé. Un commit par point.
+
+- [x] Annonces réservées aux personnes inscrites : un visiteur ne voit que le nombre d'offres (voir « Qui voit les annonces » dans `README.md`).
+- [ ] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche. À faire avant d'avoir de vraies annonces.
+- [ ] Modifier une annonce : un club corrige le titre, la description, la division ou le poste sans la clôturer.
+- [ ] Retirer sa candidature : un joueur annule, et le club ne la voit plus.
+- [ ] Une page par club : sa présentation (écrite dans le profil, jamais montrée aujourd'hui) et ses annonces ouvertes. Le nom du club y mène.
+- [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.
+- [ ] L'aperçu d'un lien partagé (titre, texte et image sur WhatsApp ou Instagram). Une annonce étant réservée aux inscrits, l'aperçu montre le site, pas l'annonce.
+
+**Terminé quand** chaque point a ses tests, en français et en anglais, à 1280 px et 390 px.
+
+## Étape 8 : mise en ligne
+
+- Écrire `docs/mise-en-ligne.md`, un pas-à-pas pour Thomas : créer la base, régler les variables sur Vercel (dont `LIMIT_SECRET`, voir `.env.example`), lancer `npm run db:setup` **sans** `--demo`, créer le premier admin, relier le nom de domaine.
 - Utiliser deux bases séparées : une pour les essais, une pour le vrai site.
 - À partir de l'ouverture, ne plus modifier `schema.sql` pour une base existante : passer par des fichiers numérotés dans `database/migrations/`.
+- Programmer `npm run accounts:cleanup` chaque jour : il s'occupe des comptes inactifs et efface les empreintes d'essais, comme promis dans `confidentialite.html`.
+- Vérifier que les en-têtes de `vercel.json` arrivent bien sur le site en ligne (pages et API).
 - Vérifier les sauvegardes de la base, et essayer d'en restaurer une.
 - Dérouler tous les parcours sur Chrome, sur Safari et sur un vrai téléphone.
 
@@ -107,4 +123,4 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 ## Plus tard, pas maintenant
 
-Messagerie, équipes jeunes et mineurs, annonces de joueurs, autres sports, application mobile.
+Messagerie, recherche par distance, alerte pour une nouvelle annonce à son poste, page « Comment ça marche », équipes jeunes et mineurs, annonces de joueurs, autres sports, application mobile.

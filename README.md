@@ -30,7 +30,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 ## Le trajet d'une demande
 
-1. Tu ouvres `offres.html`. Le navigateur lit `frontend/js/offres.js`.
+1. Tu es connecté et tu ouvres `offres.html`. Le navigateur lit `frontend/js/offres.js`.
 2. Ce script appelle `api("GET", "/ads")` : c'est un `fetch()`, une demande envoyée au serveur.
 3. `backend/app.js` reçoit la demande et la confie à `backend/routes/ads.js`.
 4. Cette route interroge la base avec du SQL et reçoit des lignes.
@@ -41,13 +41,16 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `009_player_cv_details.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `011_ads_limits.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
+| Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
+| Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
+| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/schema.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
 | Les transitions, et les favoris gardés dans le navigateur | `frontend/js/motion.js`, `frontend/js/favoris.js`, `frontend/css/motion.css`, règles dans `docs/style.md` |
@@ -61,6 +64,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
 | La mise en page des terrains et des listes | `frontend/css/pages.css` |
+| Le bloc « Crée ton compte », montré aux visiteurs à la place des annonces | `frontend/js/wall.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
 
 ## Les tables
@@ -73,6 +77,8 @@ users ─── sessions
 
 sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
+
+mercasport_v2.registration_limits (compteurs d’essais temporaires)
 ```
 
 Les vues modifiables `public.users` et `public.clubs` utilisent les identifiants de
@@ -101,9 +107,60 @@ Le changement d'adresse (24 h) et la récupération du mot de passe (1 h) garden
 Les sessions sont communes à tous les parcours. La commande `npm run accounts:cleanup` purge aussi les demandes
 expirées et les compteurs d'envoi.
 
-Deux « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
+Trois « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
 `visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
-de joueurs non bloqués. **Une page publique doit toujours lire `visible_clubs`, jamais `clubs`.**
+de joueurs non bloqués. Pour afficher une annonce, utiliser `visible_club_sports` avec l’identifiant du club et le sport de l’annonce.
+
+## Qui voit les annonces
+
+**Il faut un compte.** Un visiteur voit l'accueil, les terrains et le nombre d'offres par sport et par poste (`GET /sports`),
+mais aucune annonce : ni la liste, ni la recherche, ni le détail. À la place, il lit « Crée ton compte pour voir les annonces ».
+Après l'inscription ou la connexion, il revient sur la page qu'il voulait, avec les mêmes filtres (`?retour=` dans l'adresse).
+
+Le blocage est sur le serveur (`requireLogin` dans `backend/routes/ads.js`), pas seulement dans les pages : sinon, il suffirait
+d'appeler l'API pour lire les annonces. L’inscription confirme l’adresse avant la création du compte.
+
+Conséquence à connaître : les moteurs de recherche ne voient pas les annonces, et un lien partagé mène d'abord à l'inscription.
+
+## Discuter après acceptation
+
+Depuis « Mes candidatures » côté joueur et « Mes annonces » côté club, le bouton de discussion ouvre un fil privé lié à la candidature acceptée. L’adresse e-mail de l’autre personne reste confidentielle. Une clôture ou une expiration ordinaire conserve le fil. L’accès est suspendu si la réponse change, si l’annonce est retirée par la modération, si un compte est bloqué ou si le club perd ses droits sur ce sport.
+
+La lecture renvoie jusqu’à 50 messages par page, par ordre chronologique. Les paramètres `before` et `after` utilisent l’identifiant d’un message et s’excluent mutuellement. Un envoi contient un champ `body` de 1 à 2 000 caractères.
+
+## La durée et le nombre des annonces
+
+- **60 jours** : une annonce a une date de fin, `ads.open_until`. Passé cette date, elle disparaît des offres et n'accepte
+  plus de candidature. Il n'y a pas de tâche programmée : chaque requête compare la date (`backend/open-ads.js`).
+  Le club la voit toujours dans « Mes annonces », et la rouvrir la remet en ligne pour 60 jours.
+- **20 annonces ouvertes par club et par sport** : la règle est dans la base (déclencheur `limit_open_ads`), pour que publier, rouvrir
+  ou rétablir une annonce ne puisse pas l'oublier.
+- **20 offres par page** : `GET /ads` renvoie `{ total, page, pages, ads }`.
+
+## Sécurité
+
+**Les limites** (`backend/limits.js`). Au-delà, le serveur répond `429` et la page dit combien de temps attendre.
+
+| Quoi | Limite | Comptée par |
+|---|---|---|
+| Mauvais mot de passe | 10 en 15 minutes | adresse IP et e-mail |
+| Mauvais mot de passe, tous e-mails confondus | 50 en 15 minutes | adresse IP |
+| « Mot de passe actuel », dans le profil | 10 en 15 minutes | compte |
+| Inscriptions | 50 par réseau, 5 par e-mail et 5 finalisations par lien en 15 minutes | réseau, e-mail ou lien |
+| Mot de passe oublié | 3 par heure, et 10 par heure | e-mail, et adresse IP |
+| Changement d’adresse e-mail | 5 par heure | compte |
+| Candidatures | 20 en 24 heures | compte |
+| Signalements | 10 en 24 heures | compte |
+| E-mails « le club a répondu » | 2 en 24 heures | candidature |
+
+Le compte est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
+écrite : on garde son **empreinte**, calculée avec la clé secrète `LIMIT_SECRET`. Les empreintes qui ne servent plus sont
+effacées à chaque nouvel essai, et chaque jour par `npm run accounts:cleanup`.
+
+**Les en-têtes de sécurité** (`backend/headers.js`) sont des consignes envoyées au navigateur. La principale,
+« Content-Security-Policy », est la liste de ce que la page a le droit de charger : ici, seulement les fichiers du site.
+Conséquence : pas de `<script>` écrit dans une page, pas d'image ni de police venue d'un autre site. Sur Vercel, les pages
+ne passent pas par Express : la même liste est donc dans `vercel.json`. `npm test` vérifie qu'elles sont identiques.
 
 ## Vérifier les clubs
 
@@ -138,7 +195,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
 - **Télécharger mes données** (profil) : `GET /my/data` donne un fichier JSON avec les seules données de la personne connectée.
   Un club n'y trouve pas les candidatures reçues : ce sont les données des joueurs.
 - **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
-  les annonces, les candidatures (envoyées ou reçues), les sessions et les liens e-mail. Un signalement envoyé
+  les annonces, les candidatures (envoyées ou reçues), leurs discussions, les sessions et les liens e-mail. Un signalement envoyé
   par ce compte reste pour les admins (motif, date, annonce), sans lien avec la personne et sans son commentaire,
   qui pouvait contenir un nom ou un téléphone : un déclencheur (« trigger ») de `schema.sql` le vide à chaque
   suppression de compte, quelle qu'en soit la raison. Le dernier admin ne peut pas être supprimé.
@@ -147,7 +204,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
   dernière connexion. Les admins ne sont jamais concernés ; un compte bloqué est supprimé sans e-mail.
 
 ```bash
-npm run accounts:cleanup   # à lancer chaque jour ; on la programmera à la mise en ligne (étape 7)
+npm run accounts:cleanup   # à lancer chaque jour ; on la programmera à la mise en ligne (étape 8)
 ```
 
 - **Aucun traceur** : le seul cookie est celui de la connexion, et rien n'est chargé depuis un autre site. Un test le vérifie.
@@ -185,14 +242,17 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 |---|---|---|
 | `GET /site` | tous | l'adresse de contact, et `demo: true` en démo (le bas de page affiche alors « annonces fictives ») |
 | `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
-| `GET /ads?sport=&position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
-| `GET /ads/:id` | tous | lire une annonce |
-| `GET /clubs/:id/ads` | tous | les annonces ouvertes d'un club |
+| `GET /ads?sport=&position=&division=&city=&q=&page=` | connecté | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }` |
+| `GET /ads?ids=3,8,21` | connecté | seulement ces annonces : la page « Mes favoris » |
+| `GET /ads/by-position?sport=` | connecté | les 3 dernières annonces de chaque poste, pour la bulle du terrain |
+| `GET /ads/:id` | connecté | lire une annonce |
+| `GET /clubs/:id/ads` | connecté | les annonces ouvertes d'un club |
 | `POST /auth/register` | tous | demander ou renvoyer le lien avec `email` et éventuellement `retour` |
 | `POST /auth/registration/check` | détenteur du lien | vérifier le jeton sans le consommer |
 | `POST /auth/registration/finish` | détenteur du lien | transmettre `token`, `password` et `role` (`player` ou `club`) |
 | `POST /auth/login`, `/auth/logout` | tous | ouvrir ou fermer la session |
 | `GET /onboarding?sport=football`, `PUT /onboarding` | joueur ou club | lire ou enregistrer un CV, inscrire le club et sa première équipe |
+| `GET /applications/:id/messages`, `POST /applications/:id/messages` | joueur et club concernés | discuter après acceptation de la candidature |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
 | `POST /auth/verify-email` | détenteur du lien | confirmer un changement d'adresse |
 | `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
@@ -206,7 +266,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
 | `GET /my/applications` | joueur | ses candidatures |
 | `POST /ads` | club, e-mail confirmé | publier |
-| `PATCH /ads/:id` | club | clôturer ou rouvrir |
+| `PATCH /ads/:id` | club | clôturer, ou rouvrir pour 60 jours |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
 | `POST /ads/:id/reports` | joueur ou club | signaler une annonce |
@@ -216,7 +276,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
 Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas connecté,
-`403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait, `429` trop d'essais.
+`403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait ou limite d'annonces atteinte, `429` trop d'essais.
 
 ## Tests
 
@@ -231,10 +291,11 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008 puis 009, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010 puis 011, en une transaction.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
    Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
+   Pour les installations déjà en 009 ou 010, indique respectivement `--after-009` ou `--after-010`. La migration 010 relie les messages aux candidatures du site et la 011 gère les échéances et quotas par sport.
    La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
    Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
    du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
@@ -243,7 +304,8 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 
 Pour tester avec des données fictives, utilise `npm run demo` sur ton ordinateur. Aucun accès à ta base distante n'est nécessaire.
 
-Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la V2 ne démarre pas.
+Sur Vercel, ajoute `DATABASE_URL_V2` et `LIMIT_SECRET` dans les variables du projet. Sans elles, la V2 ne démarre pas.
+`LIMIT_SECRET` est une clé à créer toi-même : la commande est dans `.env.example`. Sur ton ordinateur, elle est facultative.
 
 ## Les e-mails
 
@@ -263,7 +325,7 @@ de test que tu contrôles. Vérifie que le lien ouvre bien le site depuis le té
 Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
 Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
 Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
-Si le lien d'inscription ne peut pas être envoyé, le site propose un nouvel essai. Une alerte facultative
+Le transport Brevo interrompt la requête après 3 secondes. Si le lien d'inscription ne peut pas être envoyé, le site propose un nouvel essai. Une alerte facultative
 qui échoue ne bloque pas la candidature.
 
 ### Les alertes
@@ -273,7 +335,7 @@ qui échoue ne bloque pas la candidature.
 | Quand | À qui | Lien |
 |---|---|---|
 | Un joueur postule | le club | `club.html` |
-| Le club accepte ou refuse (seulement si la réponse change ; « remettre en attente » n'envoie rien) | le joueur | `candidatures.html` |
+| Le club accepte ou refuse (seulement si la réponse change, et 2 fois par jour au plus ; « remettre en attente » n'envoie rien) | le joueur | `candidatures.html` |
 | Un admin valide ou refuse un club (seulement si le statut change) | le club | `club.html` ou `profil.html` |
 
 Une alerte ne contient jamais le nom, l'e-mail ou le téléphone de l'autre personne : seulement le titre de l'annonce,
@@ -284,9 +346,7 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 
 ## Limites connues
 
-- Le compteur d'essais de connexion vit dans la mémoire du serveur : il repart de zéro à chaque redémarrage.
-- Seule la connexion limite les essais. Mot de passe oublié, renvoi du lien et « mot de passe actuel » n'ont pas encore de limite (étape 6).
+- Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
-- Il faut un compte confirmé pour signaler une annonce. Le nombre de signalements n'est pas encore limité (étape 6).
-- Pas encore de messagerie.
+- La messagerie privée est accessible depuis une candidature acceptée. Les conversations de groupe restent à développer.

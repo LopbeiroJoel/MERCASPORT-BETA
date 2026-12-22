@@ -6,11 +6,12 @@ Validé par Thomas le 22 décembre 2026.
 
 **Ce que fait le site**
 - Accueil général avec un terrain par sport, puis une page par sport (football, basket, volley, handball).
-- Visiteur : recherche d'offres avec filtres, détail d'une offre.
-- Joueur : inscription, profil, candidature, suivi de ses candidatures.
+- Visiteur : l'accueil, les terrains et le nombre d'offres. Pour lire les annonces, il faut un compte (demandé par Thomas le 22 décembre 2026).
+- Joueur : inscription, recherche d'offres avec filtres, détail d'une offre, profil, candidature, suivi de ses candidatures.
 - Club : publication d'une annonce, lecture des candidatures, accepter ou refuser, clôturer une annonce.
 
-**Hors V2** : messagerie, modération, administration, CV sportif, page À propos.
+**Hors V2** : messagerie, annonces de joueurs, CV sportif, page À propos.
+La modération et l'administration étaient aussi écartées au départ ; l'étape 3 les a ajoutées.
 
 **Approches envisagées**
 1. Garder le serveur et changer seulement le design : rapide, mais le code reste trop gros à expliquer.
@@ -18,7 +19,7 @@ Validé par Thomas le 22 décembre 2026.
 3. Repartir avec un framework comme React : plus d'outils à apprendre, sans besoin réel ici.
 
 **Règles**
-- 11 tables SQL, sans doublon (`tokens` garde les liens envoyés par e-mail, `reports` les signalements).
+- 12 tables SQL, sans doublon (`tokens` garde les liens envoyés par e-mail, `reports` les signalements, `attempts` les essais récents).
 - Les adresses principales de l'API ne changent pas : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
 - Le menu et le pied de page sont écrits une seule fois (`frontend/js/layout.js`).
 - La V2 utilise une base neuve : elle ne modifie jamais la base de la V1.

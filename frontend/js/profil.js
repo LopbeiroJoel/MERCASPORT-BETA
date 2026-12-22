@@ -1,16 +1,24 @@
 // Profil du joueur ou du club.
 import { api } from "./api.js";
-import { account, sports, requireAccount } from "./layout.js";
+import { account, sports, requireAccount, whenSportsReady, clearAccount } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
 import { el, onSubmit, linkSport } from "./ui.js";
 import { holdToConfirm } from "./motion.js";
 import { checkNewPassword } from "./password.js";
 
 if (requireAccount()) {
-  document.getElementById("status").hidden = true;
+  const status = document.getElementById("status");
   if (account.incomplete) {
-    document.getElementById("status").after(el("a", { class: "button", href: "mon-parcours.html" }, t("Terminer mon profil")));
-  } else if (account.role !== "admin") {
+    status.replaceChildren(el("a", { class: "button", href: "mon-parcours.html" }, t("Terminer mon profil")));
+  } else if (account.role === "player") {
+    // Sans la liste des sports, un enregistrement effacerait le sport et le poste.
+    whenSportsReady(status, showProfile);
+  } else {
+    status.hidden = true;
+    if (account.role === "club") showProfile();          // un admin n'a pas de fiche
+  }
+
+  function showProfile() {
     const form = document.getElementById(account.role + "-form");
     const success = form.querySelector(".form-success");
 
@@ -105,7 +113,7 @@ if (requireAccount()) {
   onSubmit(deleteForm, async data => {
     await api("DELETE", "/account", data);
     // On n'est plus connecté : on retire le menu du compte et on l'annonce.
-    document.querySelectorAll("#menu, .menu-toggle, .notice").forEach(node => node.remove());
+    clearAccount();
     document.querySelector("main .wrap").replaceChildren(
       el("h1", {}, t("Compte supprimé")),
       el("p", {}, t("Ton compte et tes données ont été effacés. Merci d’avoir utilisé MercaSport.")),

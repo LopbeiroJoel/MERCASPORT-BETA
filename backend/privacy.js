@@ -1,5 +1,6 @@
 // Les données personnelles : les télécharger, supprimer un compte, effacer les comptes inactifs.
 // La page confidentialite.html explique ces règles aux visiteurs : la garder à jour si elles changent.
+const { forgetOldAttempts } = require('./limits');
 
 // Un compte sans connexion depuis 2 ans est supprimé, après un e-mail envoyé 30 jours avant.
 // Le texte de cet e-mail (backend/mail.js, « inactive ») parle aussi de 30 jours.
@@ -18,6 +19,10 @@ async function exportData(pool, user) {
       FROM users WHERE id = $1`, [user.id]),
     profile: null,
     sessions: await all('SELECT expires_at FROM sessions WHERE user_id = $1 ORDER BY expires_at', [user.id]),
+    messages: await all(`
+      SELECT c.site_application_id AS application_id, m.body, m.created_at
+      FROM mercasport_v2.messages m JOIN mercasport_v2.conversations c ON c.id = m.conversation_id
+      WHERE c.site_application_id IS NOT NULL AND m.sender_account_id = $1 ORDER BY m.id`, [user.id]),
     reports: await all(`
       SELECT reports.created_at, reports.reason, reports.details, reports.is_handled, ads.id AS ad_id, ads.title AS ad_title
       FROM reports JOIN ads ON ads.id = reports.ad_id
@@ -46,7 +51,7 @@ async function exportData(pool, user) {
       FROM mercasport_v2.club_verifications WHERE applicant_account_id=$1`, [user.id]);
     data.ads = await all(`
       SELECT ads.id, ads.created_at, ads.sport_code, ads.position_code, ads.division, ads.foot, ads.title, ads.description,
-             ads.is_open, ads.closed_by_admin, count(applications.id)::int AS applications_received
+             ads.is_open, ads.open_until, ads.closed_by_admin, count(applications.id)::int AS applications_received
       FROM ads
       JOIN clubs ON clubs.id = ads.club_id
       LEFT JOIN applications ON applications.ad_id = ads.id
@@ -80,7 +85,6 @@ async function deleteAccount(pool, userId) {
 // sendLink vient de backend/mail.js. Renvoie le nombre de comptes prévenus et supprimés.
 async function cleanupInactive(pool, sendLink) {
   await pool.query('SELECT mercasport_v2.purge_expired_email_registrations()');
-  await pool.query('DELETE FROM mercasport_v2.registration_limits WHERE expires_at <= now()');
   const { rows: toWarn } = await pool.query(`
     SELECT id, email, lang FROM users
     WHERE role <> 'admin' AND NOT is_blocked AND inactivity_warned_at IS NULL
@@ -98,6 +102,7 @@ async function cleanupInactive(pool, sendLink) {
     WHERE role <> 'admin' AND last_seen_at < now() - INTERVAL '2 years'
       AND (is_blocked OR inactivity_warned_at < now() - make_interval(days => $1::int))
     RETURNING id`, [WARNING_DAYS]);
+  await forgetOldAttempts(pool);                       // les empreintes d'essais qui ne servent plus
   return { warned, deleted: deleted.length };
 }
 

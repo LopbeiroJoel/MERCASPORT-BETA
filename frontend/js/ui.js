@@ -23,6 +23,9 @@ export function plural(count, word) {
   return `${count} ${t(word)}${isPlural ? "s" : ""}`;
 }
 
+// Une date en toutes lettres : « 20 février », ou « 20 February ».
+export const longDate = date => new Date(date).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" });
+
 // « aujourd'hui », « hier », « il y a 3 jours », puis la date.
 export function since(isoDate) {
   const midnight = date => new Date(date).setHours(0, 0, 0, 0);
@@ -30,9 +33,7 @@ export function since(isoDate) {
   if (days <= 0) return t("aujourd’hui");
   if (days === 1) return t("hier");
   if (days < 7) return t("il y a {n} jours", { n: days });
-  return t("le {date}", {
-    date: new Date(isoDate).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" }),
-  });
+  return t("le {date}", { date: longDate(isoDate) });
 }
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
@@ -81,16 +82,16 @@ export function showFailure(box, message, retry) {
 }
 
 // Les 6 dernières annonces, sur l'accueil et sur la page d'un sport.
-// onShow reçoit toutes les annonces reçues, à chaque chargement réussi (y compris après « Réessayer »).
+// onShow est appelée après un chargement réussi (y compris après « Réessayer »).
 export async function showLatest(url, { showSport = false, onShow = () => {} } = {}) {
   const status = document.getElementById("latest-status");
   const show = loadingList(document.getElementById("latest"));
   try {
-    const ads = await api("GET", url);
+    const { ads } = await api("GET", url);
     show(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
     status.textContent = t("Aucune annonce pour le moment. Reviens bientôt.");
     status.hidden = ads.length > 0;
-    onShow(ads);
+    onShow();
   } catch (error) {
     show();
     showFailure(status, error.message, () => showLatest(url, { showSport, onShow }));
@@ -174,10 +175,23 @@ export function onSubmit(form, send) {
   });
 }
 
-// Après connexion, on revient à la page de départ. On n'accepte qu'une page
-// de notre site : sinon un lien piégé pourrait envoyer ailleurs.
+// On garde les filtres de la recherche. Une adresse extérieure, une page de connexion
+// ou une page réservée à un autre rôle ne peut pas servir de destination.
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
-  if (/^[a-z]+\.html(\?id=\d+)?$/.test(wanted)) return wanted;
+  const allowed = ["index", "offre", "offres", "sport", "profil"];
+  if (role === "club") allowed.push("club", "publier", "mon-parcours");
+  if (role === "player") allowed.push("candidatures", "mon-parcours");
+  if (role === "admin") allowed.push("admin");
+  const match = wanted.match(/^([a-z-]+)\.html(?:\?[^#\s]*)?$/);
+  if (match && allowed.includes(match[1])) return wanted;
   return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
+}
+
+// Le compte existe déjà mais sa fiche manque encore. On conserve la destination
+// demandée jusqu'à la fin du parcours, y compris si c'est le CV lui-même.
+export function afterLogin({ role, incomplete }) {
+  const next = nextPage(role);
+  if (!incomplete || next.split("?")[0] === "mon-parcours.html") return next;
+  return "mon-parcours.html" + location.search;
 }

@@ -1,4 +1,6 @@
 -- Tables du site après la migration V2 006. Les vues users et clubs utilisent les identités V2.
+-- Les compteurs partagés viennent de 006. La migration 011 complète les annonces
+-- après le catalogue et les CV, sur une installation neuve comme sur une base existante.
 BEGIN;
 
 -- 2. Les sessions : une ligne par navigateur connecté.
@@ -51,24 +53,6 @@ CREATE TABLE players (
   CHECK (foot IS NULL OR sport_code = 'football')
 );
 
--- Une « vue » est une requête enregistrée, qu'on lit comme une table.
--- Celle-ci ne contient que les clubs validés et non bloqués : les pages publiques
--- la lisent à la place de « clubs », et ne peuvent donc pas montrer un club non vérifié.
-CREATE VIEW visible_clubs AS
-SELECT clubs.id, clubs.user_id, clubs.name, clubs.city, clubs.description
-FROM clubs JOIN users ON users.id = clubs.user_id
-WHERE clubs.status = 'approved' AND NOT users.is_blocked AND (
-  NOT EXISTS (SELECT 1 FROM mercasport_v2.teams t WHERE t.club_id = clubs.id)
-  OR EXISTS (
-    SELECT 1 FROM mercasport_v2.club_verifications v
-    JOIN mercasport_v2.club_memberships m ON m.club_id = v.club_id AND m.account_id = v.applicant_account_id
-    WHERE v.club_id = clubs.id AND m.account_id = clubs.user_id
-      AND m.approved_at IS NOT NULL AND m.revoked_at IS NULL
-      AND v.status = 'APPROVED' AND (v.valid_until IS NULL OR v.valid_until > statement_timestamp())
-      AND v.sport_code = (SELECT t.sport_code FROM mercasport_v2.teams t WHERE t.club_id = clubs.id ORDER BY t.id LIMIT 1)
-  )
-);
-
 -- 8. Les annonces publiées par les clubs.
 CREATE TABLE ads (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -79,7 +63,7 @@ CREATE TABLE ads (
   foot          VARCHAR(20) CHECK (foot IN ('Droit', 'Gauche', 'Deux pieds')),  -- NULL = peu importe
   title         VARCHAR(120) NOT NULL,
   description   VARCHAR(3000) NOT NULL,
-  is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = annonce clôturée
+  is_open       BOOLEAN NOT NULL DEFAULT true,     -- choix du club, indépendant du retrait et de l'échéance
   closed_by_admin BOOLEAN NOT NULL DEFAULT false,  -- true = retirée par un admin : le club ne peut pas la rouvrir
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- Ces deux liens empêchent de publier un pivot de football ou une division d'un autre sport.

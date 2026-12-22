@@ -20,7 +20,7 @@
     <div class="wrap section narrow">
       <h1>Publier une annonce</h1>
       <p id="status" role="status">Chargement…</p>
-      <form id="form" novalidate hidden>
+      <form id="form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
         <div class="field">
           <label for="sport_code">Sport</label>
@@ -50,6 +50,7 @@
         <textarea id="description" name="description" aria-describedby="description-hint" rows="10" minlength="30" maxlength="3000" required></textarea>
         <small id="description-hint">Le profil recherché, les jours d’entraînement, l’ambiance du groupe.</small>
       </div>
+        <p>Ton annonce se ferme au bout de 60 jours. Tu pourras la rouvrir depuis « Mes annonces ».</p>
         <button class="button" type="submit">Publier l’annonce</button>
       </form>
     </div>

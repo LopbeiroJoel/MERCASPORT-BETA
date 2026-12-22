@@ -30,7 +30,7 @@ async function choosePassword() {
   document.title = title + ", MercaSport";
   status.hidden = true;
   form.elements.email.value = email;
-  if (retour === "publier.html") form.elements.role.value = "club";
+  if (retour?.split("?")[0] === "publier.html") form.elements.role.value = "club";
   form.hidden = false;
 
   onSubmit(form, async ({ password, confirm_password, role }) => {

@@ -27,20 +27,21 @@ const button = (text, action, style = "button quiet") =>
 // ----- Clubs -----
 
 function clubItem(club) {
+  const fieldKey = club.id + "-" + (club.verification_id || "club");
   // On renvoie le nom et le site affichés : le serveur refuse si le club les a changés entre-temps.
-  const answer = data => api("PATCH", "/admin/clubs/" + club.id, { ...data, name: club.name, website: club.website });
-  const refusal = el("form", { novalidate: "" },
+  const answer = data => api("PATCH", "/admin/clubs/" + club.id, { ...data, verification_id: club.verification_id, name: club.name, website: club.website });
+  const refusal = el("form", { method: "post", novalidate: "" },
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
-      el("label", { for: "note-" + club.id }, t("Raison du refus")),
-      el("textarea", { id: "note-" + club.id, name: "note", rows: 3, maxlength: 500, required: "", "aria-describedby": `note-${club.id}-hint` }),
-      el("small", { id: `note-${club.id}-hint` }, t("Le club la lira, pour pouvoir corriger sa fiche."))),
+      el("label", { for: "note-" + fieldKey }, t("Raison du refus")),
+      el("textarea", { id: "note-" + fieldKey, name: "note", rows: 3, maxlength: 500, required: "", "aria-describedby": `note-${fieldKey}-hint` }),
+      el("small", { id: `note-${fieldKey}-hint` }, t("Le club la lira, pour pouvoir corriger sa fiche."))),
     el("button", { type: "submit", class: "button" }, t("Confirmer le refus")));
   onSubmit(refusal, async data => { await answer({ status: "rejected", note: data.note }); await showAll(); });
 
   return el("li", { class: "admin-item" },
     el("div", {},
-      el("h3", {}, club.name),
+      el("h3", {}, club.name, club.sport ? " · " + t(club.sport) : null),
       el("p", {}, `${club.city}. `, t("Inscrit {date}, {ads}.", { date: since(club.created_at), ads: plural(club.ads, "annonce") })),
       el("dl", { class: "facts" },
         el("dt", {}, t("Contact")), el("dd", {}, `${club.contact_name}, ${club.contact_role}`),
@@ -69,16 +70,20 @@ async function showClubs() {
 // ----- Signalements -----
 
 function reportItem(report) {
+  const state = report.closed_by_admin ? t("Retirée par MercaSport")
+    : report.is_expired ? t("Expirée après 60 jours")
+    : report.is_open ? null : t("Clôturée par le club");
   return el("li", { class: "admin-item" },
     el("div", {},
       el("h3", {}, el("a", { href: "offre.html?id=" + report.ad_id }, report.title)),
       el("p", {}, `${report.club}. ${REASONS[report.reason]}.`),
+      state ? el("p", {}, state) : null,
       report.details ? el("p", { class: "prose" }, report.details) : null,
       el("p", {}, report.reporter
         ? t("Signalé {date} par {email}.", { date: since(report.created_at), email: report.reporter })
         : t("Signalé {date}.", { date: since(report.created_at) }))),
     el("div", { class: "admin-actions" },
-      report.is_open ? button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button") : null,
+      !report.closed_by_admin ? button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button") : null,
       button(t("Rien à signaler, classer"), () => api("PATCH", "/admin/reports/" + report.id, { is_handled: true })),
       report.is_blocked ? null : blockButton(report.club_user_id, report.club, true)));
 }
