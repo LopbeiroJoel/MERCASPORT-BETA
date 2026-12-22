@@ -3,11 +3,15 @@
 import { api } from "./api.js";
 import { sports } from "./layout.js";
 import { t } from "./i18n.js";
-import { adRow, linkSport, plural } from "./ui.js";
+import { adRow, el, linkSport, plural } from "./ui.js";
+import { loadingList } from "./motion.js";
+import { readFavorites } from "./favoris.js";
 
 const form = document.getElementById("filters");
 const status = document.getElementById("status");
 const list = document.getElementById("ads");
+
+let lastSearch;
 
 const updateSport = linkSport(sports, form.elements);
 
@@ -18,18 +22,33 @@ async function search() {
   updateSport();
   for (const name of ["q", "position", "division", "city"]) form.elements[name].value = filters.get(name) || "";
   document.getElementById("reset").hidden = !filters.toString();
+  const onlyFavorites = filters.has("favoris");
+  drawFavoritesLink(onlyFavorites);
 
+  const current = lastSearch = {};                     // si une autre recherche part entre-temps, celle-ci est oubliée
+  const show = loadingList(list);
+  let ads = [], message;
   try {
-    const ads = await api("GET", "/ads?" + filters);
-    list.replaceChildren(...ads.map(ad => adRow(ad, !filters.get("sport"))));
-    status.textContent = ads.length
-      ? plural(ads.length, "offre")
+    ads = await api("GET", "/ads?" + filters);
+    // Les favoris sont dans le navigateur, pas sur le serveur : le tri se fait donc ici.
+    if (onlyFavorites) ads = ads.filter(ad => readFavorites().includes(ad.id));
+    message = ads.length ? plural(ads.length, "offre")
+      : onlyFavorites ? t("Aucun favori pour le moment. Appuie sur le cœur d’une annonce pour la garder ici.")
       : t("Aucune offre avec ces filtres. Essaie une autre division ou une autre ville.");
   } catch (error) {
-    list.replaceChildren();
-    status.textContent = error.message;
+    message = error.message;
   }
+  show(...(current === lastSearch ? ads.map(ad => adRow(ad, !filters.get("sport"))) : []));
+  if (current === lastSearch) status.textContent = message;
 }
+
+// Le lien « Mes favoris (3) », à côté du nombre d'offres.
+function drawFavoritesLink(open) {
+  const count = readFavorites().length;
+  document.getElementById("favorites").replaceChildren(
+    open || !count ? "" : el("a", { href: "offres.html?favoris=1" }, t("Mes favoris ({n})", { n: count })));
+}
+list.addEventListener("favorite", () => drawFavoritesLink(new URLSearchParams(location.search).has("favoris")));
 
 form.addEventListener("submit", event => {
   event.preventDefault();

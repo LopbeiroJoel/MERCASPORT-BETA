@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { account, sports, requireAccount } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
 import { el, onSubmit, linkSport } from "./ui.js";
+import { holdToConfirm } from "./motion.js";
 
 if (requireAccount()) {
   document.getElementById("status").hidden = true;
@@ -57,19 +58,37 @@ if (requireAccount()) {
   if (account.role !== "admin") {
     const alertsForm = document.getElementById("alerts-form");
     const alertsSuccess = alertsForm.querySelector(".form-success");
-    alertsForm.elements.email_alerts.checked = account.email_alerts;
+    const alertsError = alertsForm.querySelector(".form-error");
+    const alertsSwitch = alertsForm.elements.email_alerts;
+    alertsSwitch.checked = account.email_alerts;
     document.getElementById("alerts-title").hidden = alertsForm.hidden = false;
-    alertsForm.addEventListener("change", () => { alertsSuccess.hidden = true; });
-    onSubmit(alertsForm, async data => {
-      // Une case décochée n'est pas envoyée par le formulaire : on envoie donc toujours true ou false.
-      await api("PATCH", "/auth/alerts", { email_alerts: data.email_alerts === "true" });
-      alertsSuccess.hidden = false;
+    alertsForm.addEventListener("submit", event => event.preventDefault());
+    // Un interrupteur agit tout de suite : pas de bouton « Enregistrer ».
+    alertsSwitch.addEventListener("change", async () => {
+      alertsSwitch.classList.add("moved");               // l'animation ne joue qu'après un geste
+      alertsSuccess.hidden = alertsError.hidden = true;
+      alertsSwitch.disabled = true;
+      try {
+        await api("PATCH", "/auth/alerts", { email_alerts: alertsSwitch.checked });
+        alertsSuccess.hidden = false;
+      } catch (error) {
+        alertsSwitch.checked = !alertsSwitch.checked;    // pas enregistré : il revient à sa place
+        alertsError.textContent = error.message;
+        alertsError.hidden = false;
+      } finally {
+        alertsSwitch.disabled = false;
+        alertsSwitch.focus({ preventScroll: true });
+      }
     });
   }
 
-  // Supprimer son compte : une dernière question, puis le serveur efface tout.
-  onSubmit(document.getElementById("delete-form"), async data => {
-    if (!confirm(t("Supprimer ton compte pour de bon ? Tes données seront effacées."))) return;
+  // Supprimer son compte : il faut garder le bouton appuyé, puis le serveur efface tout.
+  const deleteForm = document.getElementById("delete-form");
+  holdToConfirm(deleteForm.querySelector("[type=submit]"), {
+    question: t("Supprimer ton compte pour de bon ? Tes données seront effacées."),
+    hint: document.getElementById("hold-hint"),
+  });
+  onSubmit(deleteForm, async data => {
     await api("DELETE", "/account", data);
     // On n'est plus connecté : on retire le menu du compte et on l'annonce.
     document.querySelectorAll("#menu, .menu-toggle, .notice").forEach(node => node.remove());

@@ -36,6 +36,7 @@
 @media (max-width: 56rem) {
   .sports { grid-template-columns: 1fr 1fr; }
   .sport-tile { padding: 1rem 1rem 1.25rem; }
+  .sport-tile h2 { font-size: clamp(1.25rem, 6.5vw, 2rem); }   /* « Basketball » tient sur un écran de 320 px */
   .mini-court .bib { width: 1.8rem; height: 1.9rem; font-size: 0.6rem; }
 }
 
@@ -124,6 +125,7 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
   .filters .field:has(select:disabled) { display: none; }   /* poste et division apparaissent avec le sport */
 }
 .result-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; }
+.result-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
 
 /* ----- Détail d'une offre ----- */
 .ad-detail { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 2rem 4rem; align-items: start; }
@@ -153,11 +155,11 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 /* ----- Espace club ----- */
 .ad-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.5rem; padding: 0 0.5rem 1rem 10.5rem; }
 .ad-list .closed .division, .ad-list .closed .bib { opacity: 0.45; }
-.applicants { margin: 0 0.5rem 1.5rem 10.5rem; border-left: 4px solid var(--chasuble); padding-left: 1.25rem; }
+.applicants { margin: 0 0.5rem 1.5rem 10.5rem; border-top: 2px solid var(--encre); padding-top: 1.25rem; }
 .applicants > li + li { border-top: 1px solid var(--ligne); margin-top: 1.25rem; padding-top: 1.25rem; }
 .applicants p { margin: 0.35rem 0 0.6rem; }
 .applicants .prose { font-size: 1rem; line-height: 1.55; }
-@media (max-width: 40rem) { .ad-tools { padding-left: 0; } .applicants { margin-inline: 0; padding-left: 1rem; } }
+@media (max-width: 40rem) { .ad-tools { padding-left: 0; } .applicants { margin-inline: 0; } }
 
 /* ----- Profil : adresse e-mail et mot de passe ----- */
 .settings h2 { margin: 3rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--ligne); font-size: 1.5rem; }

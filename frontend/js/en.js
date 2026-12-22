@@ -311,8 +311,19 @@ export const EN = {
   "Me prévenir par e-mail": "Let me know by email",
   "Quand je reçois une candidature, quand un club répond à la mienne, quand mon club est validé ou refusé. Les e-mails de sécurité (confirmer mon adresse, mot de passe oublié) partent toujours.": "When I receive an application, when a club replies to mine, when my club is approved or declined. Security emails (confirming my address, forgotten password) are always sent.",
   "Réglage enregistré.": "Setting saved.",
+  "Maintenir pour supprimer mon compte": "Hold to delete my account",
+  "Rien n’est supprimé. Garde le bouton appuyé jusqu’à ce qu’il soit rempli.": "Nothing has been deleted. Keep holding the button until it is full.",
   "MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.": "For now, MercaSport is for players aged 18 or over: tick the box to confirm.",
   "Tu es le dernier administrateur : crée un autre compte admin avant de supprimer le tien.": "You are the last administrator: create another admin account before deleting yours.",
+
+  // ----- Recherche du menu, favoris, bulle du terrain -----
+  "Rechercher une offre": "Search openings",
+  "Garder en favori": "Save this opening",
+  "Dans tes favoris": "Saved",
+  "Garder « {title} » en favori": "Save “{title}”",
+  "Mes favoris ({n})": "Saved openings ({n})",
+  "Aucun favori pour le moment. Appuie sur le cœur d’une annonce pour la garder ici.": "Nothing saved yet. Press the heart on an opening to keep it here.",
+  "et {n} de plus": "and {n} more",
 
   // ----- Contrôle des champs : « Titre : champ à remplir. » -----
   "{field} : {rule}": "{field}: {rule}",

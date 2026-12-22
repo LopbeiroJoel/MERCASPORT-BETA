@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { el } from "./ui.js";
 import { t, tMessage, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
+import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
 
@@ -17,8 +18,18 @@ async function logout() {
   location.href = "index.html";
 }
 
+// La loupe du menu : elle mène à la page des offres, avec les mots cherchés dans l'adresse.
+function drawSearch() {
+  const input = el("input", { type: "search", name: "q", placeholder: t("Club, mot-clé"), "aria-label": t("Rechercher une offre"), maxlength: 100 });
+  const button = el("button", { type: "submit", "aria-label": t("Rechercher une offre") }, el("img", { src: "img/loupe.svg", alt: "" }));
+  const form = el("form", { class: "menu-search", role: "search", action: "offres.html" }, button, input);
+  unfoldSearch(form, button, input);
+  return form;
+}
+
 function drawHeader(account) {
   const links = [link("offres.html", t("Toutes les offres"))];
+  if (page !== "offres.html") links.push(drawSearch());  // la page des offres a déjà sa recherche
   // Le bouton est écrit dans l'autre langue, pour être compris de ceux qui en ont besoin.
   const languageButton = el("button", { type: "button", class: "link-button push", lang: lang === "fr" ? "en" : "fr", onclick: switchLanguage },
     lang === "fr" ? "English" : "Français");
@@ -36,8 +47,8 @@ function drawHeader(account) {
   const menu = el("nav", { class: "menu", id: "menu", "aria-label": t("Menu principal") }, ...links);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
-    onclick: () => toggle.setAttribute("aria-expanded", String(menu.classList.toggle("open"))),
   }, "Menu");
+  menuFrom(toggle, menu);
 
   document.getElementById("site-header").replaceChildren(
     el("div", { class: "wrap header-inner" },
@@ -81,6 +92,8 @@ export const sports = allSports.map(sport => ({
   divisions: sport.divisions.map(division => ({ ...division, label: t(division.label) })),
 }));
 drawHeader(account);
+slideTab(document.querySelector(".tabs ul"));
+startMagnets();
 
 // Un bandeau en haut de chaque page, quand il reste quelque chose à faire sur le compte.
 function drawNotice(...content) {

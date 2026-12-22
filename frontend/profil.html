@@ -9,6 +9,7 @@
   <script src="js/lang.js"></script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
@@ -127,11 +128,10 @@
         <h2 id="alerts-title" hidden>Alertes par e-mail</h2>
         <form id="alerts-form" novalidate hidden>
           <p class="form-error" role="alert" hidden></p>
-      <div class="field check">
-        <label><input id="email_alerts" name="email_alerts" type="checkbox" value="true" aria-describedby="alerts-hint"> <span>Me prévenir par e-mail</span></label>
+      <div class="field switch-line">
+        <label><input id="email_alerts" name="email_alerts" class="switch" type="checkbox" role="switch" aria-describedby="alerts-hint"> <span>Me prévenir par e-mail</span></label>
         <small id="alerts-hint">Quand je reçois une candidature, quand un club répond à la mienne, quand mon club est validé ou refusé. Les e-mails de sécurité (confirmer mon adresse, mot de passe oublié) partent toujours.</small>
       </div>
-          <button class="button" type="submit">Enregistrer</button>
           <p class="form-success" role="status" hidden>Réglage enregistré.</p>
         </form>
 
@@ -148,7 +148,8 @@
         <label for="delete_password">Mot de passe actuel</label>
         <input id="delete_password" name="password" type="password" autocomplete="current-password" required>
       </div>
-          <button class="button danger" type="submit">Supprimer mon compte</button>
+          <button class="button danger" type="submit">Maintenir pour supprimer mon compte</button>
+          <p id="hold-hint" class="hold-hint" role="status" hidden>Rien n’est supprimé. Garde le bouton appuyé jusqu’à ce qu’il soit rempli.</p>
         </form>
       </section>
     </div>

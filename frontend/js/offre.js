@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { account } from "./layout.js";
 import { t, tPosition } from "./i18n.js";
 import { el, since, onSubmit, STATUS, REASONS } from "./ui.js";
+import { heartButton } from "./favoris.js";
 
 const id = new URLSearchParams(location.search).get("id");
 const status = document.getElementById("status");
@@ -103,6 +104,7 @@ try {
   document.title = `${ad.title}, MercaSport`;
   document.getElementById("ad-title").textContent = ad.title;
   document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
+  document.getElementById("ad-club").after(heartButton(ad, { label: true }));
   document.getElementById("ad-description").textContent = ad.description;
   const facts = [
     [t("Sport"), t(ad.sport)],

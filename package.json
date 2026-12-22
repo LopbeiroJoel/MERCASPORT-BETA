@@ -6,6 +6,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "demo": "node scripts/demo.js",
+    "demo:lent": "node scripts/demo.js --lent",
     "start": "node --env-file-if-exists=.env server.js",
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",

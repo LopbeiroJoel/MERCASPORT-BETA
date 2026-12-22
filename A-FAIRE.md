@@ -15,6 +15,7 @@ Aucune base V2 n'existe en ligne : `database/schema.sql` peut donc encore être 
 - Travailler sur la branche `v2`, un commit par étape. Ne pas toucher à `main`. Ne rien envoyer sur GitHub sans accord.
 - Garder les mêmes outils : JavaScript simple, Express, PostgreSQL. Pas de framework. Demander avant d'ajouter une bibliothèque.
 - Garder le design : couleurs et boutons de `frontend/css/base.css`, menu dans `frontend/js/layout.js`. Vérifier chaque page sur téléphone (375 px).
+- Lire `docs/style.md` avant de toucher à une page : ce qu'on évite, et les transitions déjà en place.
 - Écrire les textes et les commentaires en français simple, et expliquer chaque nouveau terme technique.
 - Le site est en français et en anglais : tout nouveau texte a sa traduction dans `frontend/js/en.js`, et chaque e-mail existe dans les deux langues (`backend/mail.js`).
 - Une page publique lit toujours la vue `visible_clubs`, jamais la table `clubs`.

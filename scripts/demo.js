@@ -3,6 +3,7 @@
 // Tout ce que tu crées disparaît à l'arrêt (Ctrl + C).
 const fs = require('node:fs');
 const path = require('node:path');
+const express = require('express');
 const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
 const { printMail } = require('../backend/mail');
@@ -20,7 +21,12 @@ async function main() {
     ['admin@mercasport.example', await hashPassword('mercasport')]);
   const port = Number(process.env.PORT || 3000);
   // En démo, les e-mails sont affichés ici, dans le terminal : rien ne part.
-  createApp(db, { demo: true, sendMail: printMail }).listen(port, () => {
+  const site = createApp(db, { demo: true, sendMail: printMail });
+  // « npm run demo:lent » retarde les réponses, comme une mauvaise connexion : pour voir les chargements.
+  const slow = process.argv.includes('--lent');
+  const isFile = address => /\.\w+$/.test(address);
+  const app = slow ? express().use((req, res, next) => setTimeout(next, isFile(req.path) ? 0 : 900)).use(site) : site;
+  app.listen(port, () => {
     console.log(`\n  MercaSport (démo) : http://localhost:${port}\n`);
     console.log('  Joueur                : thomas@mercasport.example       Mot de passe : mercasport');
     console.log('  Club de football      : cerf-volant@mercasport.example  Mot de passe : mercasport');

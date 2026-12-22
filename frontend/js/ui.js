@@ -1,6 +1,8 @@
 // Petites fonctions partagées par plusieurs pages.
 import { api } from "./api.js";
 import { t, tCode, lang } from "./i18n.js";
+import { showSending, loadingList } from "./motion.js";
+import { heartButton } from "./favoris.js";
 
 // Crée un élément HTML : el("p", { class: "note" }, "Bonjour").
 // Le texte est ajouté comme du texte, jamais comme du HTML : un visiteur
@@ -48,24 +50,29 @@ export const bib = (code, sport) => el("span", { class: "bib", "data-sport": spo
 
 // Une ligne de la liste d'annonces. showSport ajoute le nom du sport, quand la liste les mélange.
 export function adRow(ad, showSport) {
-  return el("li", {},
+  return el("li", { class: "keep" },
     el("a", { class: "ad-row", href: `offre.html?id=${ad.id}` },
       el("span", { class: "division" }, ad.division),
       bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, ad.title), el("p", {}, `${ad.club}, ${ad.city}`)),
-      el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, t(ad.sport)) : null, el("p", {}, since(ad.created_at)))));
+      el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, t(ad.sport)) : null, el("p", {}, since(ad.created_at)))),
+    heartButton(ad));
 }
 
-// Les 6 dernières annonces, sur l'accueil et sur la page d'un sport.
+// Les 6 dernières annonces, sur l'accueil et sur la page d'un sport. Renvoie toutes les annonces reçues.
 export async function showLatest(url, { showSport = false } = {}) {
   const status = document.getElementById("latest-status");
+  const show = loadingList(document.getElementById("latest"));
   try {
     const ads = await api("GET", url);
-    document.getElementById("latest").append(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
+    show(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
     status.textContent = t("Aucune annonce pour le moment. Reviens bientôt.");
     status.hidden = ads.length > 0;
+    return ads;
   } catch (error) {
+    show();
     status.textContent = error.message;
+    return [];
   }
 }
 
@@ -127,11 +134,13 @@ export function onSubmit(form, send) {
     if (invalid) return showError(t("{field} : {rule}", { field: invalid.labels[0].textContent, rule: explain(invalid) }), invalid);
 
     button.disabled = true;                            // évite un double envoi
+    const finish = showSending(button);                // si l'envoi dure, le bouton devient une barre
     try {
       await send(Object.fromEntries(new FormData(form)));
     } catch (error) {
       showError(error.message, error.field && form.elements[error.field]);
     } finally {
+      await finish();
       button.disabled = false;
     }
   });
