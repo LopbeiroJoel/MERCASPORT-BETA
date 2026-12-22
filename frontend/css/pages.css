@@ -104,8 +104,14 @@
   align-items: center; padding: 1.1rem 0.5rem;
   color: inherit; text-decoration: none;
 }
-/* Un mot trop long pour la colonne (une adresse e-mail, par exemple) passe à la ligne au lieu de dépasser. */
-.ad-row > div { overflow-wrap: anywhere; }
+/* Les pages de résultats : « Précédente », où l'on est, « Suivante ». */
+.pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.5rem; }
+.pages[hidden] { display: none; }
+@media (max-width: 40rem) { .pages { justify-content: space-between; gap: 0.5rem; } .pages .button { padding-inline: 0.85rem; } }
+#status { scroll-margin-top: 1rem; }
+/* Un mot trop long pour la colonne (une adresse e-mail, par exemple) passe à la ligne au lieu de dépasser.
+   Pas dans la colonne du sport et de la date : « Football » serait coupé en deux sur téléphone. */
+.ad-row > div:not(.side) { overflow-wrap: anywhere; }
 a.ad-row:hover { background: var(--fond-doux); color: inherit; }
 a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 .division { font-size: 1.9rem; font-weight: 820; font-stretch: 100%; letter-spacing: -0.03em; line-height: 1; }

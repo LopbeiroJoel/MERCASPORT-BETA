@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { t, tPosition } from "./i18n.js";
-import { el, bib, plural, since, STATUS, positionForReaders, showFailure } from "./ui.js";
+import { el, bib, plural, since, longDate, STATUS, positionForReaders, showFailure } from "./ui.js";
 
 const status = document.getElementById("status");
 const list = document.getElementById("ads");
@@ -38,6 +38,15 @@ function applicantItem(person) {
         answer("pending", t("Annuler cette réponse"), "link-button")));
 }
 
+// Où en est l'annonce : « Football, Régional 2, publiée hier. Elle se ferme le 20 février. »
+function describe(ad) {
+  const values = { sport: t(ad.sport), division: t(ad.division_label), date: since(ad.created_at), end: longDate(ad.open_until) };
+  if (ad.is_open) return t("{sport}, {division}, publiée {date}. Elle se ferme le {end}.", values);
+  if (ad.closed_by_admin) return t("{sport}, {division}, annonce retirée par MercaSport", values);
+  if (ad.is_expired) return t("{sport}, {division}, annonce fermée après 60 jours", values);
+  return t("{sport}, {division}, annonce clôturée", values);
+}
+
 async function adItem(ad) {
   const isOpened = opened.has(ad.id);
   const people = isOpened ? await api("GET", `/ads/${ad.id}/applications`) : [];
@@ -45,11 +54,7 @@ async function adItem(ad) {
     el("div", { class: "ad-row" },
       el("span", { class: "division", "aria-hidden": "true" }, ad.division), bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, el("a", { href: `offre.html?id=${ad.id}` }, ad.title)),
-        el("p", {}, positionForReaders(ad), ad.is_open
-          ? t("{sport}, {division}, publiée {date}", { sport: t(ad.sport), division: t(ad.division_label), date: since(ad.created_at) })
-          : ad.closed_by_admin
-            ? t("{sport}, {division}, annonce retirée par MercaSport", { sport: t(ad.sport), division: t(ad.division_label) })
-            : t("{sport}, {division}, annonce clôturée", { sport: t(ad.sport), division: t(ad.division_label) }))),
+        el("p", {}, positionForReaders(ad), describe(ad))),
       el("span", { class: "side" }, ad.pending ? t("{n} à traiter", { n: ad.pending }) : null)),
     el("div", { class: "ad-tools" },
       ad.total

@@ -1,5 +1,5 @@
 // Tests de l'API : « npm test ». Chaque lancement crée une base temporaire neuve.
-const { test, before, after } = require('node:test');
+const { test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,6 +7,8 @@ const { PGlite } = require('@electric-sql/pglite');
 const { createApp } = require('../backend/app');
 const { createAdmin } = require('../scripts/create-admin');
 const { createMailer } = require('../backend/mail');
+const { createLimits, network } = require('../backend/limits');
+const { SECURITY_HEADERS } = require('../backend/headers');
 const { cleanupInactive } = require('../backend/privacy');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
@@ -31,6 +33,17 @@ async function call(method, url, { who, body, raw, lang } = {}) {
   });
   const cookie = response.headers.get('set-cookie');
   return { status: response.status, body: await response.json(), cookie: cookie?.split(';')[0], fullCookie: cookie };
+}
+
+// Toutes les annonces d'une recherche : la liste arrive par pages de 20.
+async function search(url) {
+  const ads = [];
+  for (let page = 1, pages = 1; page <= pages; page++) {
+    const { body } = await call('GET', `${url}${url.includes('?') ? '&' : '?'}page=${page}`);
+    ads.push(...body.ads);
+    pages = body.pages;
+  }
+  return ads;
 }
 
 // Crée un compte joueur (ou club avec role: 'club') et garde son cookie sous ce nom.
@@ -83,6 +96,8 @@ before(async () => {
   assert.equal((await review('club@test.fr', 'approved')).status, 200);
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
+// Chaque test repart de zéro : sinon les inscriptions des tests d'avant compteraient dans les limites.
+beforeEach(() => db.query('DELETE FROM attempts'));
 after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
 
 test('les 3 requêtes SQL d’exemple fonctionnent', async () => {
@@ -126,17 +141,17 @@ test('déconnexion : l’ancien cookie ne marche plus', async () => {
 });
 
 test('recherche : chaque filtre fonctionne', async () => {
-  const all = (await call('GET', '/ads')).body;
+  const all = await search('/ads');
   assert.ok(all.length >= 30);
-  const strikers = (await call('GET', '/ads?sport=football&position=BU')).body;
+  const strikers = await search('/ads?sport=football&position=BU');
   assert.ok(strikers.length > 0 && strikers.length < all.length);
   assert.ok(strikers.every(item => item.position_code === 'BU'));
-  assert.ok((await call('GET', '/ads?division=R1&city=colm')).body.every(item => item.division === 'R1' && item.city === 'Colmar'));
-  const pivots = (await call('GET', '/ads?sport=basket&position=PV')).body; // « PV » existe aussi au handball
+  assert.ok((await search('/ads?division=R1&city=colm')).every(item => item.division === 'R1' && item.city === 'Colmar'));
+  const pivots = await search('/ads?sport=basket&position=PV'); // « PV » existe aussi au handball
   assert.ok(pivots.length > 0 && pivots.every(item => item.sport === 'Basket' && item.position === 'Pivot'));
-  assert.ok((await call('GET', '/ads?q=cerf-volant')).body.length > 0);
-  assert.deepEqual((await call('GET', '/ads?q=%25')).body, []); // « % » est cherché tel quel
-  assert.deepEqual((await call('GET', "/ads?q=' OR 1=1 --")).body, []);
+  assert.ok((await search('/ads?q=cerf-volant')).length > 0);
+  assert.deepEqual(await search('/ads?q=%25'), []); // « % » est cherché tel quel
+  assert.deepEqual(await search("/ads?q=' OR 1=1 --"), []);
 });
 
 test('détail et annonces d’un club : 200, 400, 404', async () => {
@@ -192,11 +207,11 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   const pick = item => ({ division_label: item.division_label, position: item.position });
   assert.deepEqual(pick(mine), full);
   assert.deepEqual(pick((await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === created.body.id)), full);
-  assert.deepEqual(pick((await call('GET', '/ads')).body.find(item => item.id === created.body.id)), full);
+  assert.deepEqual(pick((await search('/ads')).find(item => item.id === created.body.id)), full);
 
   // Annonce clôturée : absente de la recherche, plus de candidature possible.
   assert.equal((await call('PATCH', url, { who: 'club', body: { is_open: false } })).status, 200);
-  assert.ok((await call('GET', '/ads')).body.every(item => item.id !== created.body.id));
+  assert.ok((await search('/ads')).every(item => item.id !== created.body.id));
   people.second = (await call('POST', '/auth/login', { body: { email: 'joel@mercasport.example', password: 'mercasport' } })).cookie;
   assert.equal((await call('POST', `${url}/applications`, { who: 'second', body: { message } })).status, 409);
 });
@@ -216,7 +231,7 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   const sports = (await call('GET', '/sports')).body;
   assert.deepEqual(sports.map(sport => sport.code), ['football', 'basket', 'volley', 'handball']);
   for (const sport of sports) {
-    const ads = (await call('GET', '/ads?sport=' + sport.code)).body;
+    const ads = await search('/ads?sport=' + sport.code);
     assert.equal(ads.length, sport.open_ads);
     assert.ok(sport.positions.length >= 5 && sport.divisions.length >= 5);
   }
@@ -420,7 +435,7 @@ test('e-mails : envoyés dans la langue de la page', async () => {
 async function placesOf(adId, clubId) {
   const count = async () => (await call('GET', '/sports')).body.find(sport => sport.code === 'volley').open_ads;
   return {
-    search: (await call('GET', '/ads')).body.some(item => item.id === adId),
+    search: (await search('/ads')).some(item => item.id === adId),
     club: (await call('GET', `/clubs/${clubId}/ads`)).status,
     detail: (await call('GET', '/ads/' + adId)).status,
     count: await count(),
@@ -519,11 +534,11 @@ test('signaler, puis retirer l’annonce : le club ne peut pas la rouvrir', asyn
   assert.equal(listed.club, 'FC Test');
 
   assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } })).status, 200);
-  assert.ok((await call('GET', '/ads')).body.every(item => item.id !== adId));
+  assert.ok((await search('/ads')).every(item => item.id !== adId));
   assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
   assert.ok((await call('GET', '/admin/reports', { who: 'admin' })).body.every(item => item.ad_id !== adId)); // classé
   assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: true } })).status, 200);
-  assert.ok((await call('GET', '/ads')).body.some(item => item.id === adId));
+  assert.ok((await search('/ads')).some(item => item.id === adId));
 });
 
 test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces et candidatures masquées', async () => {
@@ -550,7 +565,7 @@ test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces e
   assert.equal((await block('club@test.fr', true)).status, 200);
   assert.equal((await call('GET', '/auth/me', { who: 'club' })).body, null);
   assert.equal((await call('GET', '/ads/' + adId)).status, 404);
-  assert.ok((await call('GET', '/ads')).body.every(item => item.club !== 'FC Test'));
+  assert.ok((await search('/ads')).every(item => item.club !== 'FC Test'));
   assert.equal((await block('club@test.fr', false)).status, 200);
   assert.equal((await call('GET', '/ads/' + adId)).status, 200);
   people.club = (await login('club@test.fr', club.password)).cookie;
@@ -717,7 +732,7 @@ test('comptes inactifs : avertis 30 jours avant, supprimés après 2 ans sans co
   await db.query("UPDATE users SET is_blocked = true WHERE email = 'bloque-inactif@test.fr'");
   await age('bloque-inactif@test.fr', '731 days');
   // Le commentaire d'un signalement disparaît aussi avec un compte supprimé pour inactivité.
-  const reportedAd = (await call('GET', '/ads')).body[0].id;
+  const reportedAd = (await search('/ads'))[0].id;
   await verify(lastToken('dormeur@test.fr'));
   await db.query(`INSERT INTO reports (ad_id, user_id, reason, details) SELECT $1, id, 'fake', 'Je suis Dormeurunique, 0611002200.'
     FROM users WHERE email = 'dormeur@test.fr'`, [reportedAd]);
@@ -879,6 +894,286 @@ test('alertes : si l’envoi échoue, la candidature réussit quand même et l�
     broken.closeAllConnections(); broken.close();
   }
   assert.ok(printed.some(line => line.includes('Brevo en panne')), printed.join('\n'));
+});
+
+// ----- Limites -----
+
+const LOGIN = { email: 'inconnu@test.fr', password: 'faux' };
+const attempts = async () => (await db.query('SELECT key_hash, count, expires_at FROM attempts')).rows;
+// Répète une demande n fois et renvoie les codes de réponse, sans doublon : [201] ou [201, 429].
+async function repeat(times, action) {
+  const codes = [];
+  for (let i = 0; i < times; i++) codes.push((await action(i)).status);
+  return codes;
+}
+
+test('limites : comptées dans la base, donc communes à plusieurs serveurs, même au même moment', async () => {
+  // Sans clé dans .env, chaque serveur en tire une au hasard. Avec la même clé, ils partagent le même compte.
+  process.env.LIMIT_SECRET = 'une-cle-de-test-assez-longue-pour-passer';
+  const shared = await Promise.all([1, 2].map(() => new Promise(resolve => {
+    const s = createApp(db, { sendMail: async () => {} }).listen(0, () => resolve(s));
+  })));
+  try {
+    const tryOn = s => fetch(`http://localhost:${s.address().port}/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(LOGIN) }).then(response => response.status);
+    // 14 essais lancés ensemble, la moitié sur chaque serveur : 10 passent, pas un de plus.
+    const codes = await Promise.all(Array.from({ length: 14 }, (_, i) => tryOn(shared[i % 2])));
+    assert.equal(codes.filter(code => code === 401).length, 10);
+    assert.equal(codes.filter(code => code === 429).length, 4);
+  } finally {
+    delete process.env.LIMIT_SECRET;
+    for (const s of shared) { s.closeAllConnections(); s.close(); }
+  }
+});
+
+test('limites : l’adresse IP et l’e-mail ne sont jamais lisibles dans la base, et tout est effacé après usage', async () => {
+  await call('POST', '/auth/login', { body: LOGIN });
+  await call('POST', '/auth/forgot-password', { body: { email: 'inconnu@test.fr' } });
+  const rows = await attempts();
+  assert.equal(rows.length, 4);
+  for (const row of rows) {
+    assert.match(row.key_hash, /^[a-f0-9]{64}$/);
+    assert.ok(row.expires_at - Date.now() <= 60 * 60 * 1000);        // une adresse IP sert 1 heure au plus
+  }
+  // Passé ce délai, le prochain essai de n'importe qui efface les anciennes lignes.
+  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 minute'");
+  await call('POST', '/auth/login', { body: { ...LOGIN, email: 'quelquun-dautre@test.fr' } });
+  assert.equal((await attempts()).length, 2);
+  // Et la commande de chaque jour aussi, même si personne n'essaie rien.
+  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 minute'");
+  await cleanupInactive(db, async () => true);
+  assert.equal((await attempts()).length, 0);
+});
+
+test('limites : après la pause, on peut réessayer ; un bon mot de passe remet le compte à zéro', async () => {
+  assert.deepEqual(new Set(await repeat(10, () => login('inconnu@test.fr', 'faux'))), new Set([401]));
+  assert.equal((await login('inconnu@test.fr', 'faux')).status, 429);
+  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 second'");
+  assert.equal((await login('inconnu@test.fr', 'faux')).status, 401);
+
+  await repeat(9, () => login('lea@test.fr', 'faux'));
+  assert.equal((await login('lea@test.fr', 'motdepasse1')).status, 200);
+  assert.equal((await login('lea@test.fr', 'faux')).status, 401);    // et non 429 : le compte est reparti de zéro
+  // Bloqué, même le bon mot de passe est refusé : sinon la limite ne servirait à rien.
+  await repeat(9, () => login('lea@test.fr', 'faux'));
+  assert.equal((await login('lea@test.fr', 'motdepasse1')).status, 429);
+});
+
+test('limites : une adresse IP qui essaie beaucoup d’e-mails différents est arrêtée (50)', async () => {
+  const codes = await repeat(51, i => call('POST', '/auth/login', { body: { email: `cible${i}@test.fr`, password: 'faux' } }));
+  assert.deepEqual([codes.slice(0, 50).every(code => code === 401), codes[50]], [true, 429]);
+});
+
+test('limites : inscription, 20 par heure et par adresse IP ; les fautes de frappe ne comptent pas', async () => {
+  const register = changes => call('POST', '/auth/register', { body: { ...player, ...changes } });
+  await repeat(5, () => register({ email: 'pasunmail' }));
+  const codes = await repeat(20, i => register({ email: `equipe${i}@test.fr` }));
+  assert.deepEqual(new Set(codes), new Set([201]));
+  assert.equal((await register({ email: 'equipe20@test.fr' })).status, 429);
+});
+
+test('limites : mot de passe oublié, 3 par heure pour un e-mail, que le compte existe ou non', async () => {
+  const forgot = email => call('POST', '/auth/forgot-password', { body: { email } });
+  const before = sent.length;
+  assert.deepEqual(await repeat(4, () => forgot('lea@test.fr')), [200, 200, 200, 429]);
+  assert.equal(sent.length - before, 3);
+  assert.deepEqual(await repeat(4, () => forgot('jamais-inscrit@test.fr')), [200, 200, 200, 429]);
+  // Et 10 par heure pour une adresse IP : 8 demandes sont déjà passées.
+  assert.deepEqual(await repeat(3, i => forgot(`autre${i}@test.fr`)), [200, 200, 429]);
+});
+
+test('limites : renvoi du lien (5 par heure) et mot de passe actuel (10 essais)', async () => {
+  await signUp('insistent', { email: 'insiste@test.fr' });
+  const codes = await repeat(6, () => call('POST', '/auth/send-verification', { who: 'insistent' }));
+  assert.deepEqual(codes, [200, 200, 200, 200, 200, 429]);
+  const change = current_password => call('PATCH', '/auth/password', { who: 'insistent', body: { current_password, password: 'nouveau-mot-1' } });
+  assert.deepEqual(new Set(await repeat(10, () => change('faux'))), new Set([400]));
+  assert.equal((await change('motdepasse1')).status, 429);
+});
+
+test('limites : 20 candidatures et 10 signalements en 24 heures', async () => {
+  await signUp('eager', { email: 'presse@test.fr' });
+  await verify(lastToken('presse@test.fr'));
+  const ads = await search('/ads');
+  assert.ok(ads.length > 21);
+  const apply = i => call('POST', `/ads/${ads[i].id}/applications`, { who: 'eager', body: { message } });
+  assert.deepEqual(new Set(await repeat(20, apply)), new Set([201]));
+  assert.equal((await apply(20)).status, 429);
+  const reportAd = i => call('POST', `/ads/${ads[i].id}/reports`, { who: 'eager', body: { reason: 'other' } });
+  assert.deepEqual(new Set(await repeat(10, reportAd)), new Set([201]));
+  assert.equal((await reportAd(10)).status, 429);
+  await call('DELETE', '/account', { who: 'eager', body: { password: 'motdepasse1' } });
+});
+
+test('limites : la clé est obligatoire en ligne, et assez longue', () => {
+  const { VERCEL, LIMIT_SECRET } = process.env;
+  try {
+    process.env.VERCEL = '1';
+    delete process.env.LIMIT_SECRET;
+    assert.throws(() => createLimits(db), /LIMIT_SECRET est vide/);
+    process.env.LIMIT_SECRET = 'trop-court';
+    assert.throws(() => createLimits(db), /trop court/);
+  } finally {
+    for (const [name, value] of Object.entries({ VERCEL, LIMIT_SECRET })) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+  assert.match(fs.readFileSync(path.join(__dirname, '../.env.example'), 'utf8'), /^LIMIT_SECRET=$/m);   // le nom, sans valeur
+});
+
+test('limites : en IPv6, toutes les adresses d’une même box comptent ensemble', () => {
+  assert.equal(network('203.0.113.7'), '203.0.113.7');
+  assert.equal(network('::ffff:203.0.113.7'), '203.0.113.7');
+  assert.equal(network('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:db8:1:2');
+  assert.equal(network('2001:0db8:0001:0002::1'), '2001:db8:1:2');
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(network('::1'), '0:0:0:0');
+});
+
+// ----- Volume -----
+
+test('annonce de plus de 60 jours : elle disparaît du site, et le club peut la rouvrir', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce qui vieillit' } })).body.id;
+  await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } });
+  const position = async () => (await call('GET', '/sports')).body[0].positions.find(item => item.code === 'BU').open_ads;
+  const mine = async () => (await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === adId);
+  const { rows } = await db.query('SELECT extract(epoch FROM open_until - now())::float / 86400 AS days FROM ads WHERE id = $1', [adId]);
+  assert.ok(rows[0].days > 59.9 && rows[0].days <= 60);
+  assert.deepEqual([(await mine()).is_open, (await mine()).is_expired], [true, false]);
+  const open = await position();
+
+  await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [adId]);
+  assert.ok((await search('/ads')).every(item => item.id !== adId));
+  assert.ok((await call('GET', '/ads/by-position?sport=football')).body.every(item => item.title !== 'Annonce qui vieillit'));
+  assert.equal(await position(), open - 1);
+  const detail = (await call('GET', '/ads/' + adId)).body;           // le lien direct marche encore, et dit qu'elle est fermée
+  assert.deepEqual([detail.is_open, detail.is_expired], [false, true]);
+  assert.deepEqual([(await mine()).is_open, (await mine()).is_expired], [false, true]);
+  await signUp('late', { email: 'en-retard@test.fr' });
+  await verify(lastToken('en-retard@test.fr'));
+  const refused = await call('POST', `/ads/${adId}/applications`, { who: 'late', body: { message } });
+  assert.deepEqual([refused.status, refused.body.error], [409, 'Cette annonce a été fermée après 60 jours.']);
+  // Le club répond toujours aux candidatures déjà reçues.
+  assert.equal((await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.length, 1);
+
+  const reopened = await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } });
+  assert.deepEqual([reopened.status, reopened.body.is_open], [200, true]);
+  assert.ok((await search('/ads')).some(item => item.id === adId));
+  // Retirée par un admin puis trop vieille : le club ne peut pas la rouvrir.
+  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } });
+  await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [adId]);
+  assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
+});
+
+test('20 annonces ouvertes par club : publier, rouvrir et rétablir respectent la limite', async () => {
+  await signUp('busyClub', { ...club, email: 'club-actif@test.fr', name: 'Club Actif' });
+  await verify(lastToken('club-actif@test.fr'));
+  await review('club-actif@test.fr', 'approved');
+  const publish = () => call('POST', '/ads', { who: 'busyClub', body: ad });
+  const setOpen = (adId, is_open) => call('PATCH', '/ads/' + adId, { who: 'busyClub', body: { is_open } });
+  // 25 annonces lancées en même temps : 20 passent, pas une de plus.
+  const results = await Promise.all(Array.from({ length: 25 }, publish));
+  const ids = results.filter(result => result.status === 201).map(result => result.body.id);
+  assert.equal(ids.length, 20);
+  assert.match(results.find(result => result.status !== 201).body.error, /20 annonces ouvertes/);
+  assert.equal((await publish()).status, 409);
+
+  // Clôturer libère une place. Elle est prise : l'ancienne ne peut plus rouvrir.
+  assert.equal((await setOpen(ids[0], false)).status, 200);
+  assert.equal((await publish()).status, 201);
+  assert.equal((await setOpen(ids[0], true)).status, 409);
+  // Une annonce de plus de 60 jours ne compte plus, mais la rouvrir compte.
+  await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [ids[1]]);
+  assert.equal((await setOpen(ids[0], true)).status, 200);
+  assert.equal((await setOpen(ids[1], true)).status, 409);
+  // Un admin ne peut pas non plus la dépasser en rétablissant une annonce.
+  assert.equal((await call('PATCH', '/admin/ads/' + ids[2], { who: 'admin', body: { is_open: false } })).status, 200);
+  assert.equal((await setOpen(ids[1], true)).status, 200);
+  assert.equal((await call('PATCH', '/admin/ads/' + ids[2], { who: 'admin', body: { is_open: true } })).status, 409);
+  await call('DELETE', '/account', { who: 'busyClub', body: { password: 'motdepasse1' } });
+});
+
+test('offres : 20 par page, avec le total, sans doublon ni oubli', async () => {
+  const { rows } = await db.query('SELECT count(*)::int AS total FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE is_open AND open_until > now()');
+  const first = (await call('GET', '/ads')).body;
+  assert.equal(first.total, rows[0].total);
+  assert.deepEqual([first.page, first.pages, first.ads.length], [1, Math.ceil(first.total / 20), 20]);
+  const all = await search('/ads');
+  assert.equal(all.length, first.total);
+  assert.equal(new Set(all.map(item => item.id)).size, first.total);
+  // Les filtres restent d'une page à l'autre, et le total suit les filtres.
+  const football = (await call('GET', '/ads?sport=football&page=2')).body;
+  assert.ok(football.ads.length > 0 && football.ads.every(item => item.sport_code === 'football'));
+  assert.ok(football.total < first.total);
+  // Une page qui n'existe pas mène à la plus proche.
+  for (const [asked, given] of [['0', 1], ['-3', 1], ['abc', 1], ['999', first.pages], ['1e99', first.pages]]) {
+    assert.equal((await call('GET', '/ads?page=' + asked)).body.page, given, asked);
+  }
+});
+
+test('favoris : cherchés par numéro, même ceux des pages suivantes', async () => {
+  const all = await search('/ads');
+  const oldest = all.slice(-25).map(item => item.id);
+  const favorites = await call('GET', '/ads?ids=' + oldest.join(','));
+  assert.deepEqual([favorites.body.total, favorites.body.pages], [25, 2]);
+  assert.deepEqual((await search('/ads?ids=' + oldest.join(','))).map(item => item.id), oldest);
+  // Ce qui n'est pas un numéro est ignoré.
+  assert.equal((await call('GET', `/ads?ids=abc,-1,1.5,99999999999,${oldest[0]}`)).body.total, 1);
+  assert.equal((await call('GET', '/ads?ids=')).body.total, 0);
+});
+
+test('bulle du terrain : les 3 dernières annonces de chaque poste', async () => {
+  const football = await search('/ads?sport=football');
+  const { body } = await call('GET', '/ads/by-position?sport=football');
+  for (const code of new Set(football.map(item => item.position_code))) {
+    const expected = football.filter(item => item.position_code === code).slice(0, 3).map(({ club, city, division_label }) => ({ club, city, division_label }));
+    const given = body.filter(item => item.position_code === code).map(({ club, city, division_label }) => ({ club, city, division_label }));
+    assert.deepEqual(given, expected, code);
+  }
+  assert.deepEqual((await call('GET', '/ads/by-position?sport=curling')).body, []);
+});
+
+test('alertes : 2 e-mails par jour au plus pour une même candidature', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const appId = (await call('POST', `/ads/${adId}/applications`, { who: 'alertPlayer', body: { message } })).body.id;
+  const answer = status => call('PATCH', `/applications/${appId}`, { who: 'club', body: { status } });
+  const mails = await mailsDuring(async () => { for (const status of ['accepted', 'pending', 'accepted', 'pending', 'accepted']) await answer(status); });
+  assert.equal(mails.length, 2);
+  assert.equal((await call('GET', '/my/applications', { who: 'alertPlayer' })).body.find(item => item.id === appId).status, 'accepted');
+});
+
+test('e-mail : si Brevo ne répond pas, la page attend 3 secondes au plus', async () => {
+  const { fetch: realFetch } = globalThis;
+  const { error } = console;
+  const { MAIL_FROM } = process.env;
+  console.error = () => {};
+  process.env.BREVO_API_KEY = 'cle-de-test';
+  process.env.MAIL_FROM = 'test@test.fr';
+  // Un Brevo qui ne répond jamais : seul le délai de mail.js peut arrêter l'attente.
+  globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  try {
+    const start = Date.now();
+    assert.equal(await createMailer()('verify', 'x@test.fr', 'a'.repeat(64), 'fr'), false);
+    assert.ok(Date.now() - start < 3500, `${Date.now() - start} ms`);
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = error;
+    delete process.env.BREVO_API_KEY;
+    if (MAIL_FROM === undefined) delete process.env.MAIL_FROM; else process.env.MAIL_FROM = MAIL_FROM;
+  }
+});
+
+// ----- En-têtes de sécurité -----
+
+test('en-têtes de sécurité : sur les pages et sur l’API, et identiques dans vercel.json', async () => {
+  for (const url of ['/', '/offres.html', '/js/ui.js', '/sports', '/nimporte-quoi']) {
+    const { headers } = await fetch(base + url);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) assert.equal(headers.get(name), value, `${url} : ${name}`);
+  }
+  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
+  assert.equal(vercel.headers.length, 1);
+  assert.equal(vercel.headers[0].source, '/(.*)');
+  assert.deepEqual(Object.fromEntries(vercel.headers[0].headers.map(({ key, value }) => [key, value])), SECURITY_HEADERS);
 });
 
 test('adresse inconnue : 404', async () => {

@@ -1,4 +1,4 @@
--- MercaSport V2 : les 11 tables du site.
+-- MercaSport V2 : les 12 tables du site.
 -- À lancer sur une base NEUVE. Si une table du même nom existe déjà,
 -- PostgreSQL s'arrête avec une erreur et ne modifie rien (BEGIN ... COMMIT).
 BEGIN;
@@ -105,12 +105,35 @@ CREATE TABLE ads (
   description   VARCHAR(3000) NOT NULL,
   is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = annonce clôturée
   closed_by_admin BOOLEAN NOT NULL DEFAULT false,  -- true = retirée par un admin : le club ne peut pas la rouvrir
+  open_until    TIMESTAMPTZ NOT NULL DEFAULT now() + INTERVAL '60 days',  -- après cette date, l'annonce se ferme toute seule
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
   -- Ces deux liens empêchent de publier un pivot de football ou une division d'un autre sport.
   FOREIGN KEY (sport_code, position_code) REFERENCES positions(sport_code, code),
   FOREIGN KEY (sport_code, division)      REFERENCES divisions(sport_code, code),
   CHECK (foot IS NULL OR sport_code = 'football')
 );
+
+-- Une annonce est ouverte si « is_open » vaut true ET si sa date de fin n'est pas passée.
+-- Aucune tâche programmée : la date est comparée à chaque lecture. En JavaScript, cette règle
+-- est écrite dans backend/open-ads.js.
+
+-- Un club a 20 annonces ouvertes au plus. La règle est ici, dans un « trigger » (déclencheur : une action que
+-- PostgreSQL lance tout seul), pour que publier, rouvrir ou rétablir une annonce ne puisse pas l'oublier.
+-- « FOR NO KEY UPDATE » réserve la ligne du club un instant : si deux annonces partent au même moment,
+-- la deuxième attend, puis compte la première. Sans lui, un club pourrait dépasser la limite.
+CREATE FUNCTION limit_open_ads() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT NEW.is_open OR NEW.open_until <= now() THEN RETURN NEW; END IF;                        -- elle ne s'ouvre pas
+  IF TG_OP = 'UPDATE' AND OLD.is_open AND OLD.open_until > now() THEN RETURN NEW; END IF;       -- elle l'était déjà
+  PERFORM 1 FROM clubs WHERE id = NEW.club_id FOR NO KEY UPDATE;
+  IF (SELECT count(*) FROM ads WHERE club_id = NEW.club_id AND id <> NEW.id AND is_open AND open_until > now()) >= 20 THEN
+    RAISE EXCEPTION '20 annonces ouvertes au plus par club' USING ERRCODE = 'MS020';            -- lu par backend/open-ads.js
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER ads_limit_open BEFORE INSERT OR UPDATE ON ads
+  FOR EACH ROW EXECUTE FUNCTION limit_open_ads();
 
 -- 9. Les candidatures : le lien entre un joueur et une annonce.
 CREATE TABLE applications (
@@ -158,8 +181,7 @@ CREATE TABLE reports (
 -- Quand un compte est supprimé (par la personne, ou pour inactivité), ses signalements restent pour les admins :
 -- motif, date et annonce. Mais « user_id » devient vide (ON DELETE SET NULL, plus haut), et le commentaire aussi,
 -- car il peut contenir un nom ou un téléphone.
--- Un « trigger » (déclencheur) est une action que PostgreSQL lance tout seul : ici, juste avant chaque
--- suppression dans users. Ainsi, aucune façon de supprimer un compte ne peut l'oublier.
+-- Le déclencheur agit juste avant chaque suppression dans users : aucune façon de supprimer un compte ne peut l'oublier.
 CREATE FUNCTION forget_report_details() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE reports SET details = '' WHERE user_id = OLD.id;   -- OLD : le compte en train d'être supprimé
@@ -169,12 +191,21 @@ $$;
 CREATE TRIGGER users_forget_report_details BEFORE DELETE ON users
   FOR EACH ROW EXECUTE FUNCTION forget_report_details();
 
+-- 12. Les essais récents, pour arrêter ceux qui insistent trop (voir backend/limits.js).
+-- « key_hash » est une empreinte : on ne peut pas y lire l'adresse IP, l'e-mail ou le compte.
+CREATE TABLE attempts (
+  key_hash   TEXT PRIMARY KEY,
+  count      INTEGER NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL                  -- la ligne ne compte plus après cette date, puis elle est effacée
+);
+
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.
 CREATE INDEX ads_club_idx ON ads(club_id);
 CREATE INDEX ads_position_idx ON ads(sport_code, position_code);
 CREATE INDEX applications_player_idx ON applications(player_id);
 CREATE INDEX sessions_user_idx ON sessions(user_id);
 CREATE INDEX tokens_user_idx ON tokens(user_id);
+CREATE INDEX attempts_expires_idx ON attempts(expires_at);
 
 -- Le catalogue. Pour ajouter un sport : une ligne dans sports, ses postes, ses divisions,
 -- puis le dessin de son terrain dans frontend/js/courts.js et ses couleurs dans base.css.

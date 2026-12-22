@@ -1,6 +1,6 @@
 // Le menu et le pied de page, écrits une seule fois pour tout le site.
 import { api } from "./api.js";
-import { el } from "./ui.js";
+import { el, showFailure } from "./ui.js";
 import { t, tMessage, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
 import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
 
@@ -124,6 +124,19 @@ export async function loadSports() {
   }
   drawTabs();
   return sports;
+}
+
+// Pour les pages qui ont une liste de sports (offres, publier, profil) : lance « start » quand les sports sont là.
+// En cas de panne, l'explique dans « box », avec un bouton qui redemande la liste. Un choix vide n'aiderait personne.
+export function whenSportsReady(box, start) {
+  if (!sportsError) {
+    box.hidden = true;
+    return start();
+  }
+  showFailure(box, `${t("Impossible de charger les sports.")} ${sportsError}`, async () => {
+    await loadSports();
+    whenSportsReady(box, start);
+  });
 }
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».

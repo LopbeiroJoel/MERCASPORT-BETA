@@ -1,6 +1,7 @@
 // Les sports du site, avec leurs postes et leurs divisions.
 // Les onglets, les terrains et les listes déroulantes viennent tous d'ici.
 const express = require('express');
+const { IS_OPEN } = require('../open-ads');
 
 module.exports = pool => {
   const router = express.Router();
@@ -14,7 +15,7 @@ module.exports = pool => {
       LEFT JOIN (
         SELECT ads.id, ads.sport_code, ads.position_code
         FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id
-        WHERE ads.is_open
+        WHERE ${IS_OPEN}
       ) AS ads ON ads.sport_code = positions.sport_code AND ads.position_code = positions.code
       GROUP BY positions.sport_code, positions.code
       ORDER BY positions.sort_order`);

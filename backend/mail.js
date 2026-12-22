@@ -3,6 +3,7 @@
 // Sans clé (démo, tests, ordinateur perso), il est affiché dans le terminal : rien ne part.
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+const MAIL_TIMEOUT = 3000;     // 3 secondes : la personne attend devant la page pendant l'envoi
 
 // L'adresse du site, pour fabriquer les liens. On ne la lit jamais dans la demande du visiteur :
 // sinon un pirate pourrait faire pointer le lien vers son propre site et voler le jeton.
@@ -28,7 +29,7 @@ async function sendWithBrevo({ to, subject, text }) {
       subject,
       textContent: text,
     }),
-    signal: AbortSignal.timeout(10000),               // abandonne au bout de 10 secondes
+    signal: AbortSignal.timeout(MAIL_TIMEOUT),        // abandonne si Brevo ne répond pas
   });
   if (!response.ok) throw new Error(`Brevo a refusé l’e-mail (code ${response.status}).`);
 }

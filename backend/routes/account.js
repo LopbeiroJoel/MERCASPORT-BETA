@@ -6,19 +6,14 @@ const {
 } = require('../auth');
 const { HttpError, text, choice, email, password, website, sportFields } = require('../validate');
 const { exportData, deleteAccount } = require('../privacy');
-
-// Limite les essais de mot de passe : 10 échecs en 15 minutes, puis pause.
-// La liste vit dans la mémoire du serveur : elle repart de zéro s'il redémarre.
-const MAX_FAILURES = 10;
-const WINDOW = 15 * 60 * 1000;
+const { network } = require('../limits');
 
 // La langue de la page, annoncée par frontend/js/api.js : l'e-mail part dans la même.
 const langOf = req => req.acceptsLanguages('fr', 'en') || 'fr';
 
-// sendLink envoie un e-mail avec un lien : voir backend/mail.js.
-module.exports = (pool, sendLink) => {
+// sendLink envoie un e-mail avec un lien : voir backend/mail.js. limits compte les essais : voir backend/limits.js.
+module.exports = (pool, sendLink, limits) => {
   const router = express.Router();
-  const failures = new Map();
   let fakeHash; // sert à répondre aussi lentement quand l'e-mail n'existe pas
 
   // La fiche complète de la personne connectée.
@@ -43,9 +38,11 @@ module.exports = (pool, sendLink) => {
 
   // Redemande le mot de passe avant une action sensible. « field » : le champ à signaler en cas d'erreur.
   async function confirmPassword(userId, value, field) {
+    if (await limits.tooMany('password', userId)) throw new HttpError(429, 'Trop d’essais. Attends 15 minutes avant de recommencer.');
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
     const valid = typeof value === 'string' && value.length <= 200 && await checkPassword(value, rows[0].password_hash);
     if (!valid) throw new HttpError(400, 'Mot de passe actuel incorrect.', field);
+    await limits.reset('password', userId);
   }
 
   router.post('/auth/register', async (req, res) => {
@@ -60,6 +57,11 @@ module.exports = (pool, sendLink) => {
     // La page envoie true quand la case est cochée. On ne demande pas la date de naissance.
     if (role === 'player' && req.body.adult !== true) {
       throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
+    }
+
+    // Compté ici, une fois les champs corrects : une faute de frappe ne coûte pas un essai.
+    if (await limits.tooMany('register', network(req.ip))) {
+      throw new HttpError(429, 'Trop d’inscriptions depuis cette connexion. Réessaie dans une heure.');
     }
 
     // WITH crée le compte, puis sa fiche, dans une seule requête :
@@ -90,24 +92,20 @@ module.exports = (pool, sendLink) => {
     const secret = typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '';
     if (!mail || !secret) throw new HttpError(400, 'Remplis ton e-mail et ton mot de passe.');
 
-    const key = `${req.ip} ${mail}`;
-    const now = Date.now();
-    for (const [name, entry] of failures) if (entry.until < now) failures.delete(name);
-    if (failures.get(key)?.count >= MAX_FAILURES) {
+    // Deux comptes : cette adresse IP sur cet e-mail, et cette adresse IP sur tous les e-mails.
+    const address = network(req.ip);
+    if (await limits.tooMany('login', address, mail) || await limits.tooMany('loginAddress', address)) {
       throw new HttpError(429, 'Trop d’essais. Attends 15 minutes avant de recommencer.');
     }
 
     const { rows } = await pool.query('SELECT id, role, password_hash, is_blocked FROM users WHERE email = $1', [mail]);
     fakeHash ??= await hashPassword('aucun-compte');
     const valid = await checkPassword(secret, rows[0]?.password_hash || fakeHash);
-    if (!rows[0] || !valid) {
-      const entry = failures.get(key) || { count: 0, until: now + WINDOW };
-      entry.count += 1;
-      failures.set(key, entry);
-      // Même message dans les deux cas : on ne révèle pas quels e-mails sont inscrits.
-      throw new HttpError(401, 'E-mail ou mot de passe incorrect.');
-    }
-    failures.delete(key);
+    // Même message dans les deux cas : on ne révèle pas quels e-mails sont inscrits.
+    if (!rows[0] || !valid) throw new HttpError(401, 'E-mail ou mot de passe incorrect.');
+    // Le mot de passe est bon : cet essai ne compte pas.
+    await limits.reset('login', address, mail);
+    await limits.forgive('loginAddress', address);
     // Dit seulement à qui connaît le mot de passe : les autres n'apprennent rien sur ce compte.
     if (rows[0].is_blocked) throw new HttpError(403, 'Ce compte a été bloqué par l’équipe de MercaSport.');
     await openSession(pool, res, rows[0].id, langOf(req));
@@ -129,6 +127,7 @@ module.exports = (pool, sendLink) => {
   // Renvoyer le lien de confirmation. L'ancien lien ne marche plus.
   router.post('/auth/send-verification', requireLogin, async (req, res) => {
     if (req.user.verified) throw new HttpError(409, 'Ton adresse e-mail est déjà confirmée.');
+    if (await limits.tooMany('link', req.user.id)) throw new HttpError(429, 'Trop de demandes. Regarde dans tes courriers indésirables, ou réessaie dans une heure.');
     await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email), langOf(req));
     res.json({ message: `Un nouveau lien vient d’être envoyé à ${req.user.email}.` });
   });
@@ -160,6 +159,10 @@ module.exports = (pool, sendLink) => {
 
   router.post('/auth/forgot-password', async (req, res) => {
     const mail = email(req.body);
+    // La limite est la même que le compte existe ou non : elle ne révèle rien.
+    if (await limits.tooMany('forgotAddress', network(req.ip)) || await limits.tooMany('forgotEmail', mail)) {
+      throw new HttpError(429, 'Trop de demandes. Regarde dans tes courriers indésirables, ou réessaie dans une heure.');
+    }
     const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [mail]);
     if (rows[0]) await sendLink('reset', mail, await createToken(pool, rows[0].id, 'reset'), langOf(req));
     // Même réponse dans les deux cas : on ne révèle pas quels e-mails sont inscrits.
@@ -204,6 +207,7 @@ module.exports = (pool, sendLink) => {
     if (mail === req.user.email) throw new HttpError(400, 'C’est déjà ton adresse e-mail.', 'email');
     const taken = await pool.query('SELECT 1 FROM users WHERE email = $1', [mail]);
     if (taken.rows[0]) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email');
+    if (await limits.tooMany('link', req.user.id)) throw new HttpError(429, 'Trop de demandes. Regarde dans tes courriers indésirables, ou réessaie dans une heure.');
     await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail), langOf(req));
     res.json({ message: `Un lien vient d’être envoyé à ${mail}. Ton adresse changera quand tu l’auras ouvert.` });
   });

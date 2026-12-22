@@ -3,9 +3,10 @@ const express = require('express');
 const { requireRole, requireVerified } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
 const { sendAlert } = require('../alerts');
+const { IS_OPEN, IS_EXPIRED } = require('../open-ads');
 
-// sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js.
-module.exports = (pool, sendLink) => {
+// sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js. limits compte les essais : voir backend/limits.js.
+module.exports = (pool, sendLink, limits) => {
   const router = express.Router();
 
   // Un joueur postule.
@@ -13,10 +14,14 @@ module.exports = (pool, sendLink) => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
     const ad = await pool.query(`
-      SELECT ads.is_open, ads.title, visible_clubs.user_id AS club_user_id
+      SELECT ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, ads.title, visible_clubs.user_id AS club_user_id
       FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
+    if (ad.rows[0].is_expired) throw new HttpError(409, 'Cette annonce a été fermée après 60 jours.');
     if (!ad.rows[0].is_open) throw new HttpError(409, 'Le club a clôturé cette annonce.');
+    if (await limits.tooMany('application', req.user.id)) {
+      throw new HttpError(429, 'Tu as envoyé 20 candidatures en 24 heures, le maximum. Réessaie demain.');
+    }
     try {
       const { rows } = await pool.query(
         'INSERT INTO applications (ad_id, player_id, message) VALUES ($1, $2, $3) RETURNING id, status',
@@ -34,7 +39,7 @@ module.exports = (pool, sendLink) => {
   router.get('/my/applications', requireRole('player'), async (req, res) => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
-             ads.id AS ad_id, ads.title, ads.division, ads.is_open, ads.sport_code, ads.position_code,
+             ads.id AS ad_id, ads.title, ads.division, ${IS_OPEN} AS is_open, ads.sport_code, ads.position_code,
              positions.label AS position, divisions.label AS division_label,
              sports.label AS sport, clubs.name AS club, clubs.city,
              visible_clubs.id IS NOT NULL AS is_visible,
@@ -88,8 +93,9 @@ module.exports = (pool, sendLink) => {
     [status, id(req.params.id), req.user.club_id]);
     if (!rows[0]) throw new HttpError(404, 'Cette candidature n’existe pas dans ton club.');
     // Accepter ou refuser prévient le joueur, une fois. « Remettre en attente » ne lui envoie rien.
+    // Deux e-mails par jour au plus pour une même candidature : un club qui change d'avis dix fois n'en envoie pas dix.
     const { previous, player_id: playerId, title } = rows[0];
-    if (status !== 'pending' && status !== previous) {
+    if (status !== 'pending' && status !== previous && !await limits.tooMany('answerAlert', rows[0].id)) {
       const player = await pool.query('SELECT user_id FROM players WHERE id = $1', [playerId]);
       const club = await pool.query('SELECT name FROM clubs WHERE id = $1', [req.user.club_id]);
       await sendAlert(pool, sendLink, player.rows[0].user_id,

@@ -76,7 +76,7 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 **Terminé quand** chaque action envoie un seul e-mail, à la bonne personne.
 
-## Étape 6 : sécurité et volume
+## Étape 6 : sécurité et volume (faite)
 
 - Limite des essais : elle est aujourd'hui dans la mémoire du serveur (`backend/routes/account.js`), donc inefficace sur Vercel, qui fait tourner plusieurs serveurs. La déplacer dans la base, et l'appliquer aussi à l'inscription, au mot de passe oublié, aux candidatures et aux signalements.
 - Ajouter les en-têtes de sécurité HTTP, dont une Content-Security-Policy (la liste de ce que la page a le droit de charger). Attention : les terrains utilisent des attributs `style`, à autoriser dans `style-src`.
@@ -87,9 +87,11 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 ## Étape 7 : mise en ligne
 
-- Écrire `docs/mise-en-ligne.md`, un pas-à-pas pour Thomas : créer la base, régler les variables sur Vercel, lancer `npm run db:setup` **sans** `--demo`, créer le premier admin, relier le nom de domaine.
+- Écrire `docs/mise-en-ligne.md`, un pas-à-pas pour Thomas : créer la base, régler les variables sur Vercel (dont `LIMIT_SECRET`, voir `.env.example`), lancer `npm run db:setup` **sans** `--demo`, créer le premier admin, relier le nom de domaine.
 - Utiliser deux bases séparées : une pour les essais, une pour le vrai site.
 - À partir de l'ouverture, ne plus modifier `schema.sql` pour une base existante : passer par des fichiers numérotés dans `database/migrations/`.
+- Programmer `npm run accounts:cleanup` chaque jour : il s'occupe des comptes inactifs et efface les empreintes d'essais, comme promis dans `confidentialite.html`.
+- Vérifier que les en-têtes de `vercel.json` arrivent bien sur le site en ligne (pages et API).
 - Vérifier les sauvegardes de la base, et essayer d'en restaurer une.
 - Dérouler tous les parcours sur Chrome, sur Safari et sur un vrai téléphone.
 

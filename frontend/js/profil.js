@@ -1,13 +1,20 @@
 // Profil du joueur ou du club.
 import { api } from "./api.js";
-import { account, sports, requireAccount } from "./layout.js";
+import { account, sports, requireAccount, whenSportsReady } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
 import { el, onSubmit, linkSport } from "./ui.js";
 import { holdToConfirm } from "./motion.js";
 
 if (requireAccount()) {
-  document.getElementById("status").hidden = true;
-  if (account.role !== "admin") {                        // un admin n'a pas de fiche
+  const status = document.getElementById("status");
+  // La fiche d'un joueur attend la liste des sports : enregistrée sans elle, elle perdrait son sport et son poste.
+  if (account.role === "player") whenSportsReady(status, showProfile);
+  else {
+    status.hidden = true;
+    if (account.role === "club") showProfile();          // un admin n'a pas de fiche
+  }
+
+  function showProfile() {
     const form = document.getElementById(account.role + "-form");
     const success = form.querySelector(".form-success");
 

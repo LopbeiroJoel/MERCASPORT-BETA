@@ -42,11 +42,13 @@
       </div>
         <button class="button" type="submit">Rechercher</button>
       </form>
+      <p id="sports-status" role="alert" hidden></p> <!-- seulement si la liste des sports n'arrive pas -->
       <div class="result-line">
-        <p id="status" role="status">Chargement des offres…</p>
+        <p id="status" role="status" tabindex="-1">Chargement des offres…</p>
         <p class="result-links"><span id="favorites"></span> <a id="reset" href="offres.html" hidden>Effacer les filtres</a></p>
       </div>
       <ul id="ads" class="ad-list"></ul>
+      <nav id="pages" class="pages" aria-label="Pages de résultats" hidden></nav> <!-- rempli par js/offres.js -->
     </div>
   </main>
 

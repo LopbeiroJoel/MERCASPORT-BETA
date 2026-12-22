@@ -23,6 +23,9 @@ export function plural(count, word) {
   return `${count} ${t(word)}${isPlural ? "s" : ""}`;
 }
 
+// Une date en toutes lettres : « 20 février », ou « 20 February ».
+export const longDate = date => new Date(date).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" });
+
 // « aujourd'hui », « hier », « il y a 3 jours », puis la date.
 export function since(isoDate) {
   const midnight = date => new Date(date).setHours(0, 0, 0, 0);
@@ -30,9 +33,7 @@ export function since(isoDate) {
   if (days <= 0) return t("aujourd’hui");
   if (days === 1) return t("hier");
   if (days < 7) return t("il y a {n} jours", { n: days });
-  return t("le {date}", {
-    date: new Date(isoDate).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long" }),
-  });
+  return t("le {date}", { date: longDate(isoDate) });
 }
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
@@ -81,16 +82,16 @@ export function showFailure(box, message, retry) {
 }
 
 // Les 6 dernières annonces, sur l'accueil et sur la page d'un sport.
-// onShow reçoit toutes les annonces reçues, à chaque chargement réussi (y compris après « Réessayer »).
+// onShow est appelée après un chargement réussi (y compris après « Réessayer »).
 export async function showLatest(url, { showSport = false, onShow = () => {} } = {}) {
   const status = document.getElementById("latest-status");
   const show = loadingList(document.getElementById("latest"));
   try {
-    const ads = await api("GET", url);
+    const { ads } = await api("GET", url);
     show(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
     status.textContent = t("Aucune annonce pour le moment. Reviens bientôt.");
     status.hidden = ads.length > 0;
-    onShow(ads);
+    onShow();
   } catch (error) {
     show();
     showFailure(status, error.message, () => showLatest(url, { showSport, onShow }));

@@ -2,6 +2,7 @@
 import { account, sports, sportsError, loadSports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
+import { api } from "./api.js";
 import { el, bib, plural, showLatest, showFailure } from "./ui.js";
 import { tiltBubble } from "./motion.js";
 
@@ -46,19 +47,19 @@ function showSport(sport) {
   // Ce bloc ne parle qu'aux visiteurs : un club connecté a déjà « Publier une annonce » dans le menu.
   document.getElementById("club-call").hidden = Boolean(account);
 
-  // À la souris, une bulle montre les clubs qui cherchent ce poste. Elle attend les annonces :
-  // si elles n'arrivent pas, elle apparaîtra après « Réessayer ».
-  let ads = null;
-  showLatest("/ads?sport=" + sport.code, {
-    onShow: received => {
-      if (!ads) tiltBubble(document.getElementById("court-players"), describe);
-      ads = received;
-    },
+  showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
+}
+
+// À la souris, une bulle montre les clubs qui cherchent ce poste. Le serveur envoie les 3 dernières annonces
+// de chaque poste ; le nombre total est déjà dans la liste des sports.
+// La bulle est un plus : si ses annonces n'arrivent pas, le terrain marche sans elle.
+async function showBubble(sport) {
+  const ads = await api("GET", "/ads/by-position?sport=" + sport.code).catch(() => null);
+  if (!ads) return;
+  tiltBubble(document.getElementById("court-players"), link => {
+    const { code, open_ads: total } = sport.positions.find(position => position.code === link.dataset.position);
+    const lines = ads.filter(ad => ad.position_code === code).map(ad => `${t(ad.division_label)}, ${ad.club}, ${ad.city}`);
+    if (!lines.length) return [t("Aucune offre pour le moment")];
+    return total > lines.length ? [...lines, t("et {n} de plus", { n: total - lines.length })] : lines;
   });
-  function describe(link) {
-    const wanted = ads.filter(ad => ad.position_code === link.dataset.position);
-    if (!wanted.length) return [t("Aucune offre pour le moment")];
-    const lines = wanted.slice(0, 3).map(ad => `${t(ad.division_label)}, ${ad.club}, ${ad.city}`);
-    return wanted.length > 3 ? [...lines, t("et {n} de plus", { n: wanted.length - 3 })] : lines;
-  }
 }

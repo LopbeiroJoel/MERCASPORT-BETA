@@ -1,7 +1,7 @@
 // Recherche d'offres. Les filtres sont dans l'adresse (offres.html?sport=football&position=BU) :
 // on peut donc partager une recherche, et le bouton Retour du navigateur fonctionne.
 import { api } from "./api.js";
-import { sports } from "./layout.js";
+import { sports, whenSportsReady } from "./layout.js";
 import { t } from "./i18n.js";
 import { adRow, el, linkSport, plural, showFailure } from "./ui.js";
 import { loadingList } from "./motion.js";
@@ -10,10 +10,19 @@ import { readFavorites } from "./favoris.js";
 const form = document.getElementById("filters");
 const status = document.getElementById("status");
 const list = document.getElementById("ads");
+const pages = document.getElementById("pages");
 
 let lastSearch;
+let updateSport = () => {};                            // remplacée quand la liste des sports est là
 
-const updateSport = linkSport(sports, form.elements);
+// Remplit le formulaire avec les filtres de l'adresse.
+function showFilters(filters) {
+  // Le sport d'abord : il décide des postes et des divisions proposés.
+  const sport = filters.get("sport");
+  form.elements.sport.value = sports.some(item => item.code === sport) ? sport : "";
+  updateSport();
+  for (const name of ["q", "position", "division", "city"]) form.elements[name].value = filters.get(name) || "";
+}
 
 async function search() {
   const filters = new URLSearchParams(location.search);
@@ -21,34 +30,61 @@ async function search() {
   // on le retire, de l'adresse aussi.
   for (const [name, value] of [...filters]) if (!value.trim()) filters.delete(name);
   if (filters.toString() !== location.search.slice(1)) history.replaceState(null, "", filters.toString() ? "?" + filters : location.pathname);
-  // Le sport d'abord : il décide des postes et des divisions proposés.
-  form.elements.sport.value = filters.get("sport") || "";
-  updateSport();
-  for (const name of ["q", "position", "division", "city"]) form.elements[name].value = filters.get(name) || "";
-  document.getElementById("reset").hidden = !filters.toString();
+  showFilters(filters);
+  document.getElementById("reset").hidden = ![...filters.keys()].some(name => name !== "page");
   const onlyFavorites = filters.has("favoris");
   drawFavoritesLink(onlyFavorites);
 
   const current = lastSearch = {};                     // si une autre recherche part entre-temps, celle-ci est oubliée
   const show = loadingList(list);
-  let ads = [], message, failed = false;
+  const query = new URLSearchParams(filters);
+  if (onlyFavorites) {
+    // Les favoris sont dans le navigateur, pas sur le serveur : on lui demande ces annonces par leur numéro.
+    query.delete("favoris");
+    query.set("ids", readFavorites().slice(-500).join(","));   // les 500 derniers, le maximum accepté par le serveur
+  }
+  let result = { ads: [], total: 0, page: 1, pages: 1 }, message, failed = false;
   try {
-    ads = await api("GET", "/ads?" + filters);
-    // Les favoris sont dans le navigateur, pas sur le serveur : le tri se fait donc ici.
-    if (onlyFavorites) ads = ads.filter(ad => readFavorites().includes(ad.id));
-    message = ads.length ? plural(ads.length, "offre")
+    result = await api("GET", "/ads?" + query);
+    message = result.pages > 1 ? t("{offers}, page {page} sur {pages}", { offers: plural(result.total, "offre"), page: result.page, pages: result.pages })
+      : result.total ? plural(result.total, "offre")
       : onlyFavorites ? t("Aucun favori pour le moment. Appuie sur le cœur d’une annonce pour la garder ici.")
       : t("Aucune offre avec ces filtres. Essaie une autre division ou une autre ville.");
   } catch (error) {
     message = error.message;
     failed = true;
   }
-  show(...(current === lastSearch ? ads.map(ad => adRow(ad, !filters.get("sport"))) : []));
+  show(...(current === lastSearch ? result.ads.map(ad => adRow(ad, !filters.get("sport"))) : []));
   if (current !== lastSearch) return;
+  drawPages(result, filters);
   if (failed) return showFailure(status, message, search);   // « Réessayer » relance la même recherche
   status.classList.remove("form-error");
   status.textContent = message;
 }
+
+// « Précédente » et « Suivante ». De simples liens : on peut ouvrir une page dans un nouvel onglet ou la partager.
+function drawPages({ page, pages: count }, filters) {
+  const link = (to, text, rel) => {
+    const next = new URLSearchParams(filters);
+    next.set("page", to);
+    return el("a", { class: "button quiet", href: "offres.html?" + next, rel }, text);
+  };
+  pages.hidden = count < 2;
+  pages.replaceChildren(
+    page > 1 ? link(page - 1, t("Précédente"), "prev") : "",
+    el("span", {}, t("Page {page} sur {pages}", { page, pages: count })),
+    page < count ? link(page + 1, t("Suivante"), "next") : "");
+}
+pages.addEventListener("click", async event => {
+  const target = event.target.closest("a");
+  if (!target || event.metaKey || event.ctrlKey || event.shiftKey) return;   // « ouvrir dans un nouvel onglet » reste possible
+  event.preventDefault();
+  history.pushState(null, "", target.href);            // change l'adresse sans recharger
+  // On remonte au début de la liste. Le clavier et le lecteur d'écran y repartent aussi.
+  status.scrollIntoView({ block: "start" });
+  await search();
+  status.focus({ preventScroll: true });
+});
 
 // Le lien « Mes favoris (3) », à côté du nombre d'offres.
 function drawFavoritesLink(open) {
@@ -68,4 +104,9 @@ form.addEventListener("submit", event => {
 form.addEventListener("change", event => { if (event.target.tagName === "SELECT") form.requestSubmit(); });
 window.addEventListener("popstate", search);           // boutons Retour et Suivant
 
+// Une panne de la liste des sports n'empêche pas de voir les annonces : la recherche part de toute façon.
+whenSportsReady(document.getElementById("sports-status"), () => {
+  updateSport = linkSport(sports, form.elements);
+  showFilters(new URLSearchParams(location.search));
+});
 search();

@@ -3,6 +3,7 @@ const express = require('express');
 const { requireRole, closeSessions } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
 const { sendAlert } = require('../alerts');
+const { TOO_MANY_OPEN } = require('../open-ads');
 
 // Lit une valeur true ou false dans la demande.
 function flag(body, field) {
@@ -84,8 +85,14 @@ module.exports = (pool, sendLink) => {
   router.patch('/ads/:id', async (req, res) => {
     const isOpen = flag(req.body, 'is_open');
     const adId = id(req.params.id);
-    const { rows } = await pool.query(
-      'UPDATE ads SET is_open = $1, closed_by_admin = NOT $1 WHERE id = $2 RETURNING id, is_open, closed_by_admin', [isOpen, adId]);
+    let rows;
+    try {
+      ({ rows } = await pool.query(
+        'UPDATE ads SET is_open = $1, closed_by_admin = NOT $1 WHERE id = $2 RETURNING id, is_open, closed_by_admin', [isOpen, adId]));
+    } catch (error) {
+      if (error.code === TOO_MANY_OPEN) throw new HttpError(409, 'Ce club a déjà 20 annonces ouvertes, le maximum.');
+      throw error;
+    }
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     if (!isOpen) await pool.query('UPDATE reports SET is_handled = true WHERE ad_id = $1', [adId]);
     res.json(rows[0]);

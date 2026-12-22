@@ -6,11 +6,11 @@ FROM ads
 JOIN visible_clubs AS clubs ON clubs.id = ads.club_id
 JOIN sports    ON sports.code = ads.sport_code
 JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
-WHERE ads.is_open
+WHERE ads.is_open AND ads.open_until > now()
 ORDER BY ads.created_at DESC;
 
 -- 2. Toutes les annonces d'un club (ici US Cerf-Volant).
-SELECT ads.id, ads.title, ads.division, ads.is_open
+SELECT ads.id, ads.title, ads.division, ads.is_open, ads.open_until
 FROM ads
 JOIN clubs ON clubs.id = ads.club_id
 WHERE clubs.name = 'US Cerf-Volant'

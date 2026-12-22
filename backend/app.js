@@ -5,6 +5,8 @@ const path = require('node:path');
 const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
 const { createMailer } = require('./mail');
+const { createLimits } = require('./limits');
+const { SECURITY_HEADERS } = require('./headers');
 const accountRoutes = require('./routes/account');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
@@ -20,8 +22,12 @@ const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 function createApp(pool, { demo = false, sendMail } = {}) {
   const app = express();
   const sendLink = createMailer(sendMail);
+  const limits = createLimits(pool);
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // derrière Vercel, donne la vraie adresse IP du visiteur
+
+  // Les consignes de sécurité, sur toutes les réponses (voir backend/headers.js).
+  app.use((req, res, next) => { res.set(SECURITY_HEADERS); next(); });
 
   // 1. Le site : les fichiers HTML, CSS, JS et images.
   app.use(express.static(path.join(__dirname, '../frontend')));
@@ -33,10 +39,10 @@ function createApp(pool, { demo = false, sendMail } = {}) {
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
   app.get('/site', (req, res) => res.json({ demo, contact: CONTACT_EMAIL })); // lu par js/layout.js
-  app.use(accountRoutes(pool, sendLink));
+  app.use(accountRoutes(pool, sendLink, limits));
   app.use(sportRoutes(pool));
-  app.use(adRoutes(pool));
-  app.use(applicationRoutes(pool, sendLink));
+  app.use(adRoutes(pool, limits));
+  app.use(applicationRoutes(pool, sendLink, limits));
   app.use('/admin', adminRoutes(pool, sendLink));
 
   // 4. Aucune adresse n'a répondu.

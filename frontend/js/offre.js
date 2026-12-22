@@ -36,18 +36,19 @@ function showForm() {
 // Pour un admin : retirer l'annonce, ou la rétablir.
 function showAdminTools(ad) {
   const error = el("p", { class: "form-error", role: "alert", hidden: "" });
+  // Une annonce clôturée par le club, ou trop vieille, peut encore être retirée : le club ne pourra plus la rouvrir.
   const button = el("button", {
     type: "button", class: "button",
     onclick: async () => {
       try {
-        await api("PATCH", "/admin/ads/" + ad.id, { is_open: !ad.is_open });
+        await api("PATCH", "/admin/ads/" + ad.id, { is_open: ad.closed_by_admin });
         location.reload();
       } catch (problem) {
         error.textContent = problem.message;
         error.hidden = false;
       }
     },
-  }, ad.is_open ? t("Retirer l’annonce") : t("Rétablir l’annonce"));
+  }, ad.closed_by_admin ? t("Rétablir l’annonce") : t("Retirer l’annonce"));
   apply.replaceChildren(
     ad.is_visible ? "" : el("p", {}, t("Annonce invisible : ce club n’est pas validé, ou son compte est bloqué.")),
     error, button);
@@ -83,6 +84,7 @@ function showApply(ad) {
   if (account?.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
   if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
+  if (ad.is_expired) return apply.replaceChildren(el("p", {}, t("Cette annonce a été fermée après 60 jours : elle n’accepte plus de candidature.")));
   if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
   if (account?.role === "player") return showForm();
   if (account?.role === "club") {
