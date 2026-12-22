@@ -75,24 +75,40 @@ function seasons(input, divisions, keys) {
   });
 }
 
+function additionalPositions(body, primary, codes) {
+  if (body.additional_positions === undefined) {
+    const secondary = choice(body, 'secondary_position', 'Poste secondaire', codes, { optional: true });
+    if (primary === secondary) {
+      throw new HttpError(400, 'Choisis un poste secondaire différent du poste principal.', 'secondary_position');
+    }
+    return secondary ? [secondary] : [];
+  }
+  const list = body.additional_positions;
+  if (!Array.isArray(list) || list.some(code => !codes.includes(code)) ||
+      new Set([primary, ...list]).size !== list.length + 1) {
+    throw new HttpError(400, 'Choisis uniquement des postes de ce sport, sans doublon.', 'additional_positions');
+  }
+  return list;
+}
+
 function player(body, sport, divisions, positions) {
   checkFields(body, ['first_name', 'last_name', 'city', 'adult', 'sport_code', 'position_code',
-    'secondary_position', 'foot', 'hand', 'height_cm', 'bio', 'division', 'availability', 'radius_km', 'seasons']);
+    'additional_positions', 'secondary_position', 'foot', 'hand', 'height_cm', 'bio', 'division',
+    'availability', 'radius_km', 'seasons']);
   if (body.adult !== true) {
     throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
   }
   const codes = Object.keys(positions);
   const primary = choice(body, 'position_code', 'Poste', codes);
-  const secondary = choice(body, 'secondary_position', 'Poste secondaire', codes, { optional: true });
-  if (primary === secondary) {
-    throw new HttpError(400, 'Choisis un poste secondaire différent du poste principal.', 'secondary_position');
-  }
+  const additional = additionalPositions(body, primary, codes);
   if (!empty(body.bio) && typeof body.bio !== 'string') throw new HttpError(400, 'Vérifie les informations du profil.', 'bio');
   return {
     firstName: text(body, 'first_name', 'Prénom', { max: 100 }),
     lastName: text(body, 'last_name', 'Nom', { max: 100 }),
     city: text(body, 'city', 'Ville', { max: 100 }),
-    sport, primary, primaryCode: positions[primary], secondaryCode: secondary ? positions[secondary] : null,
+    sport, primary, primaryCode: positions[primary],
+    additionalCodes: additional.map(code => positions[code]),
+    legacyPositions: body.additional_positions === undefined,
     foot: choice(body, 'foot', 'Pied fort', sport === 'football' ? ['Droit', 'Gauche', 'Deux pieds'] : [], { optional: true }),
     hand: choice(body, 'hand', 'Main dominante', sport === 'football' ? [] : ['Droite', 'Gauche', 'Les deux'], { optional: true }),
     height: integer(body.height_cm, 100, 250, 'Indique une taille entre 100 et 250 cm.', 'height_cm'),

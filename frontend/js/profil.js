@@ -4,6 +4,7 @@ import { account, sports, requireAccount } from "./layout.js";
 import { t, tMessage } from "./i18n.js";
 import { el, onSubmit, linkSport } from "./ui.js";
 import { holdToConfirm } from "./motion.js";
+import { checkNewPassword } from "./password.js";
 
 if (requireAccount()) {
   document.getElementById("status").hidden = true;
@@ -61,6 +62,7 @@ if (requireAccount()) {
   const passwordSuccess = passwordForm.querySelector(".form-success");
   onSubmit(passwordForm, async data => {
     passwordSuccess.hidden = true;
+    checkNewPassword(data.password);
     await api("PATCH", "/auth/password", data);
     passwordSuccess.hidden = false;
     passwordForm.reset();

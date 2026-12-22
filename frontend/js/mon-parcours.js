@@ -16,6 +16,7 @@ const currentSeason = new Date().getMonth() < 6 ? year - 1 : year;
 const limit = 15;
 let sport;
 let seasonCount = 0;
+const selectedPositions = new Set();
 
 function metrics() {
   const position = byId("position_code").value;
@@ -133,7 +134,7 @@ function playerData() {
     first_name: byId("first_name").value.trim(), last_name: byId("last_name").value.trim(),
     city: byId("city").value.trim(), adult: byId("adult").checked,
     sport_code: sport.code, position_code: byId("position_code").value,
-    secondary_position: byId("secondary_position").value,
+    additional_positions: [...selectedPositions],
     division: byId("goal").value, availability: byId("availability").value,
     bio: byId("bio").value.trim(), seasons: readSeasons(),
   };
@@ -147,9 +148,17 @@ function playerData() {
 
 function updatePositions() {
   const main = byId("position_code").value;
-  const secondary = byId("secondary_position");
-  if (main === secondary.value) secondary.value = "";
-  for (const option of secondary.options) option.disabled = main !== "" && option.value === main;
+  const choices = [...byId("additional_positions").elements];
+  // Si un autre poste devient principal, le précédent prend sa place dans la sélection.
+  const previous = choices.find(input => input.disabled);
+  const selected = choices.find(input => input.value === main);
+  if (selected?.checked && previous) previous.checked = true;
+  for (const input of choices) {
+    input.disabled = input.closest("label").hidden = input === selected;
+    if (input === selected) input.checked = false;
+    if (input.checked) selectedPositions.add(input.value);
+    else selectedPositions.delete(input.value);
+  }
   for (const row of seasons.children) updateStatistics(row);
 }
 
@@ -167,31 +176,47 @@ function updateSummary() {
   if (!player) {
     const numberLabel = byId("credential_kind").value === "AFFILIATION" ? t("Numéro d’affiliation") : t("Numéro de licence");
     byId("credential-label").textContent = numberLabel;
+    const team = byId("team_name").value.trim();
+    const division = byId("division").value;
+    byId("preview-title").textContent = byId("name").value.trim() || t("Aperçu du club");
     summary.replaceChildren(
-      el("h3", {}, byId("name").value.trim() || t("Mon club")),
-      facts([[t("Ville"), byId("club_city").value], [t("Nom de l’équipe"), byId("team_name").value],
-        [t("Division de l’équipe"), byId("division").value]]),
+      team || division ? el("div", { class: "preview-role" },
+        el("strong", {}, team || t("Nom de l’équipe")), el("span", {}, division)) : null,
+      facts([[t("Ville"), byId("club_city").value]]),
       el("p", { class: "form-note" }, t("MercaSport vérifie le club et ton rôle avant de publier les annonces.")));
     return;
   }
   const data = playerData();
   const position = key => sport.positions.find(item => item.code === key)?.label;
-  pitch.querySelectorAll(".bib").forEach(node => node.remove());
-  for (const code of [data.position_code, data.secondary_position]) {
-    if (!code) continue;
-    const shirt = bib(code, sport.code);
-    shirt.style = placeStyle(sport.code, code);
-    if (code !== data.position_code) shirt.classList.add("secondary");
-    pitch.append(shirt);
+  const extras = data.additional_positions;
+  byId("positions-label").textContent = extras.length
+    ? t("Autres postes ({n})", { n: extras.length }) : t("Autres postes (facultatif)");
+  // Ne pas reconstruire le terrain à chaque lettre saisie dans le formulaire.
+  const positions = [data.position_code, ...extras].filter(Boolean);
+  for (const shirt of pitch.querySelectorAll(".bib")) {
+    if (!positions.includes(shirt.dataset.position)) shirt.remove();
+  }
+  for (const code of positions) {
+    let shirt = pitch.querySelector('[data-position="' + code + '"]');
+    if (!shirt) {
+      shirt = bib(code, sport.code);
+      shirt.dataset.position = code;
+      shirt.style = placeStyle(sport.code, code);
+      pitch.append(shirt);
+    }
+    shirt.classList.toggle("secondary", code !== data.position_code);
   }
   const title = [data.first_name, data.last_name].filter(Boolean).join(" ");
+  byId("preview-title").textContent = title || t("Aperçu de mon CV");
   const foot = sport.code === "football";
   const side = byId(foot ? "foot" : "hand");
   summary.replaceChildren(
-    el("h3", {}, title || t("Mon profil")),
+    data.position_code ? el("div", { class: "preview-role" },
+      bib(data.position_code, sport.code), el("strong", {}, position(data.position_code)),
+      el("span", {}, t("Poste principal"))) : null,
     facts([
-      [t("Ville"), data.city], [t("Poste principal"), position(data.position_code)],
-      [t("Poste secondaire"), position(data.secondary_position)],
+      [t("Autres postes"), extras.map(position).join(", ")],
+      [t("Ville"), data.city],
       [foot ? t("Pied fort") : t("Main dominante"), side.value && side.selectedOptions[0].text],
       [t("Taille (cm)"), data.height_cm], [t("Niveau recherché"), data.division],
       [t("Disponibilité"), byId("availability").selectedOptions[0]?.text],
@@ -210,13 +235,19 @@ function updateSummary() {
 
 function fillPlayer(profile) {
   addOptions(byId("position_code"), sport.positions);
-  addOptions(byId("secondary_position"), sport.positions);
+  const extras = profile?.additional_positions ?? (profile?.secondary_position ? [profile.secondary_position] : []);
+  extras.forEach(code => selectedPositions.add(code));
+  for (const { code, label } of sport.positions) {
+    const input = el("input", { type: "checkbox", name: "extra_position", value: code });
+    input.checked = extras.includes(code);
+    byId("additional_positions").append(el("label", {}, input, label));
+  }
   addOptions(byId("goal"), sport.divisions, true);
   const unused = byId(sport.code === "football" ? "hand" : "foot");
   unused.disabled = unused.closest(".field").hidden = true;
   for (const name of ["first_name", "last_name", "city"]) byId(name).value = account.profile?.[name] ?? "";
   if (profile) {
-    for (const name of ["first_name", "last_name", "city", "position_code", "secondary_position",
+    for (const name of ["first_name", "last_name", "city", "position_code",
       "foot", "hand", "height_cm", "radius_km", "bio"]) byId(name).value = profile[name] ?? "";
     byId("goal").value = profile.division ?? "";
     byId("availability").value = profile.availability || "discuss";
@@ -225,6 +256,17 @@ function fillPlayer(profile) {
   }
   updatePositions();
   byId("position_code").addEventListener("input", updatePositions);
+  byId("additional_positions").addEventListener("input", event => {
+    const choice = event.target;
+    if (choice.checked) selectedPositions.add(choice.value);
+    else selectedPositions.delete(choice.value);
+  });
+  document.querySelector(".pitch-link").addEventListener("click", () => {
+    document.querySelector(".back-to-form").href = "#position_code";
+  });
+  byId("view-preview").addEventListener("click", () => {
+    document.querySelector(".back-to-form").href = "#form";
+  });
   byId("add-season").addEventListener("click", () => addSeason());
 }
 
@@ -247,7 +289,6 @@ function finish(saved) {
 function edit(profile) {
   byId("editor-title").textContent = player ? t("Mon CV sportif") : t("Inscrire mon club");
   byId("change-sport").href = pathFor();
-  byId("preview-title").textContent = player ? t("Aperçu de mon CV") : t("Aperçu du club");
   byId("sport-hero").dataset.sport = sport.code;
   byId("sport-label").textContent = sport.label;
   byId("pitch").style.setProperty("--ratio", COURTS[sport.code].size.join(" / "));

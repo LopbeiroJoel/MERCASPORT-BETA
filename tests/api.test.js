@@ -70,13 +70,13 @@ async function hoursLeft(email) {
 const expire = email => db.query(`UPDATE tokens SET expires_at = now() - INTERVAL '1 minute'
   WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
 
-const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1' };
+const player = { role: 'player', email: 'Lea@test.fr', password: 'Motdepasse1!' };
 const playerProfile = {
   first_name: 'Léa', last_name: 'Martin', city: 'Colmar', adult: true,
   sport_code: 'football', position_code: 'BU', foot: 'Droit', division: 'R1', availability: 'now',
   seasons: [{ year: 2025, club: 'FC Nord', division: 'R2', stats: { matches: 18, goals: 9 } }],
 };
-const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1' };
+const club = { role: 'club', email: 'club@test.fr', password: 'Motdepasse1!' };
 const clubProfile = {
   name: 'FC Test', city: 'Sélestat', contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr',
   sport_code: 'football', team_name: 'Seniors A', division: 'R2', credential_kind: 'AFFILIATION',
@@ -103,8 +103,8 @@ before(async () => {
   await signUp('club', club);
   // Le compte admin vient de la commande « npm run admin:create » : elle donne un lien pour choisir le mot de passe.
   const token = (await createAdmin(db, 'Admin@test.fr')).split('#')[1];
-  await call('POST', '/auth/reset-password', { body: { token, password: 'motdepasse1' } });
-  people.admin = (await login('admin@test.fr', 'motdepasse1')).cookie;
+  await call('POST', '/auth/reset-password', { body: { token, password: 'Motdepasse1!' } });
+  people.admin = (await login('admin@test.fr', 'Motdepasse1!')).cookie;
   assert.equal((await review('club@test.fr', 'approved')).status, 200);
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
@@ -122,7 +122,7 @@ test('inscription : compte créé, mot de passe jamais en clair, cookie protég�
   assert.equal(me.body.profile.first_name, 'Léa');
   assert.equal(JSON.stringify(me.body).includes('password'), false);
   const { rows } = await db.query("SELECT password_hash FROM users WHERE email = 'lea@test.fr'");
-  assert.equal(rows[0].password_hash.includes('motdepasse1'), false);
+  assert.equal(rows[0].password_hash.includes('Motdepasse1!'), false);
   const login = await call('POST', '/auth/login', { body: player });
   assert.match(login.fullCookie, /HttpOnly/);
   assert.match(login.fullCookie, /SameSite=Strict/);
@@ -277,7 +277,9 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   assert.equal((await call('GET', '/ads/' + created.body.id)).body.foot, null);
   assert.equal((await call('POST', `/ads/${created.body.id}/applications`, { who: 'player', body: { message } })).status, 409);
   // Le nouveau CV de volley n'efface ni le poste ni les saisons au football.
-  const before = (await call('GET', '/onboarding?sport=football', { who: 'player' })).body.profile;
+  const original = (await call('GET', '/onboarding?sport=football', { who: 'player' })).body.profile;
+  const { body: { profile: before } } = await saveProfile('player', { ...original, additional_positions: ['AG', 'AD', 'MOC'] });
+  assert.deepEqual(before.additional_positions, ['AG', 'AD', 'MOC']);
   const volley = { ...playerProfile, sport_code: 'volley', position_code: 'LI', hand: 'Droite', foot: undefined,
     bio: 'Présentation de volley', seasons: [{ year: 2025, club: 'Volley du Rhin', division: 'R1', stats: { matches: 4 } }] };
   assert.equal((await saveProfile('player', { ...volley, sport_code: undefined })).status, 400);
@@ -295,6 +297,7 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   assert.equal((await call('POST', url, { who: 'player', body: { message } })).status, 201);
   const [application] = (await call('GET', url, { who: 'club' })).body;
   assert.equal(application.sport_code, 'football');
+  assert.deepEqual(application.cv.additional_positions, ['Ailier gauche', 'Ailier droit', 'Milieu offensif']);
   assert.deepEqual(application.cv.seasons, playerProfile.seasons);
   assert.doesNotMatch(JSON.stringify(application), /Volley du Rhin|Présentation de volley/);
 });
@@ -370,8 +373,11 @@ test('inscription : seul le dernier lien non expiré permet de choisir le mot de
   assert.equal((await requestLink(email)).status, 202);
   const token = lastToken(email);
   assert.equal((await finish(token, 'admin')).status, 400);
-  for (const password of ['court', ' '.repeat(10), 'a'.repeat(201)]) {
-    assert.equal((await finish(token, 'player', password)).status, 400);
+  for (const password of [null, 'A1!bcdefg', ' '.repeat(10), 'A1!' + 'a'.repeat(198),
+    'uniquement1!', 'UNIQUEMENT1!', 'SansChiffre!', 'SansSymbole1', 'Sans Symbole1', 'MotDePasse1\t']) {
+    const invalid = await finish(token, 'player', password);
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.field, 'password');
   }
   assert.equal(await accountCount(email), 0);
   const done = await finish(token);
@@ -383,6 +389,19 @@ test('inscription : seul le dernier lien non expiré permet de choisir le mot de
   assert.equal(replay.status, 400);
   assert.equal(replay.cookie, undefined);
   assert.equal(await accountCount(email), 1);
+});
+
+test('mot de passe : accents, symboles et longueur sans troncature à la connexion', async () => {
+  const email = 'longueur@test.fr';
+  const secret = 'Été1!' + '🏀'.repeat(195);
+  await createAccount('longueur', { email, password: secret });
+  assert.equal((await login(email, secret)).status, 200);
+  assert.equal((await login(email, secret + 'a')).status, 401);
+  const result = await call('PATCH', '/auth/password', { who: 'longueur',
+    body: { current_password: secret, password: 'Équipe2026!' } });
+  assert.equal(result.status, 200);
+  // Les comptes antérieurs continuent de fonctionner.
+  assert.equal((await login('thomas@mercasport.example', 'mercasport')).status, 200);
 });
 
 test('inscription : si la session échoue, aucun compte créé et le lien reste utilisable', async t => {
@@ -453,16 +472,17 @@ test('mot de passe oublié : même réponse, lien d’1 h, une seule fois, sessi
 
   const reset = password => call('POST', '/auth/reset-password', { body: { token, password } });
   assert.equal((await reset('court')).status, 400);     // refusé, mais le lien reste valable
-  assert.equal((await reset('nouveau-secret')).status, 200);
-  assert.equal((await reset('encore-un-autre')).status, 400);                 // déjà utilisé
+  assert.equal((await reset('SansSymbole1')).status, 400);
+  assert.equal((await reset('Nouveau-secret1')).status, 200);
+  assert.equal((await reset('Encore-un-autre2')).status, 400);                 // déjà utilisé
   assert.equal((await call('GET', '/auth/me', { who: 'forgot' })).body, null); // sessions fermées
   assert.equal((await login('oubli@test.fr', player.password)).status, 401);
-  assert.equal((await login('oubli@test.fr', 'nouveau-secret')).status, 200);
+  assert.equal((await login('oubli@test.fr', 'Nouveau-secret1')).status, 200);
 
   // Un lien expiré est refusé.
   await call('POST', '/auth/forgot-password', { body: { email: 'oubli@test.fr' } });
   await expire('oubli@test.fr');
-  const late = await call('POST', '/auth/reset-password', { body: { token: lastToken('oubli@test.fr'), password: 'trop-tard-1234' } });
+  const late = await call('POST', '/auth/reset-password', { body: { token: lastToken('oubli@test.fr'), password: 'Trop-tard-1234' } });
   assert.equal(late.status, 400);
   assert.equal((await call('POST', '/auth/forgot-password', { body: { email: 'pasunmail' } })).status, 400);
 });
@@ -474,18 +494,19 @@ test('changer de mot de passe : l’ancien est demandé, les autres sessions son
   const pendingReset = lastToken('change@test.fr');
 
   const change = (who, body) => call('PATCH', '/auth/password', { who, body });
-  assert.equal((await change(undefined, { current_password: player.password, password: 'nouveau-secret' })).status, 401);
-  const wrong = await change('here', { current_password: 'pas-le-bon-mot', password: 'nouveau-secret' });
+  assert.equal((await change(undefined, { current_password: player.password, password: 'Nouveau-secret1' })).status, 401);
+  const wrong = await change('here', { current_password: 'pas-le-bon-mot', password: 'Nouveau-secret1' });
   assert.equal(wrong.status, 400);
   assert.equal(wrong.body.field, 'current_password');
   assert.equal((await change('here', { current_password: player.password, password: 'court' })).status, 400);
-  assert.equal((await change('here', { current_password: player.password, password: 'nouveau-secret' })).status, 200);
+  assert.equal((await change('here', { current_password: player.password, password: 'sansmajuscule1!' })).status, 400);
+  assert.equal((await change('here', { current_password: player.password, password: 'Nouveau-secret1' })).status, 200);
 
   assert.notEqual((await call('GET', '/auth/me', { who: 'here' })).body, null);     // celle-ci reste ouverte
   assert.equal((await call('GET', '/auth/me', { who: 'elsewhere' })).body, null);   // les autres sont fermées
-  assert.equal((await login('change@test.fr', 'nouveau-secret')).status, 200);
+  assert.equal((await login('change@test.fr', 'Nouveau-secret1')).status, 200);
   // Un lien « mot de passe oublié » demandé avant ne sert plus.
-  const old = await call('POST', '/auth/reset-password', { body: { token: pendingReset, password: 'autre-secret-1' } });
+  const old = await call('POST', '/auth/reset-password', { body: { token: pendingReset, password: 'Autre-secret-1' } });
   assert.equal(old.status, 400);
 });
 
@@ -538,6 +559,35 @@ test('e-mails : lien dans le terminal en local, échec explicite et réessai pos
   assert.equal(await userIdOf('panne@test.fr'), undefined);
   assert.equal((await requestLink('panne@test.fr')).status, 202);
   assert.equal((await checkLink(lastToken('panne@test.fr'))).status, 200);
+});
+
+test('Brevo reçoit le bon destinataire et le lien de 30 minutes sans exposer la clé', async t => {
+  const saved = { ...process.env };
+  const capture = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  try {
+    process.env.APP_URL = 'https://test.example/';
+    process.env.MAIL_FROM = 'contact@test.example';
+    process.env.BREVO_API_KEY = 'cle-fictive-du-test';
+    const token = 'a'.repeat(64);
+    const send = createMailer();
+    assert.equal(await send('registration', 'joueur@example.org', token, 'fr'), true);
+    assert.equal(capture.mock.callCount(), 1);
+    const [url, options] = capture.mock.calls[0].arguments;
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.headers['api-key'], process.env.BREVO_API_KEY);
+    const message = JSON.parse(options.body);
+    assert.equal(message.sender.email, 'contact@test.example');
+    assert.deepEqual(message.to, [{ email: 'joueur@example.org' }]);
+    assert.match(message.textContent, /30 minutes/);
+    assert.ok(message.textContent.includes('https://test.example/verifier-email.html?inscription=1#' + token));
+    assert.ok(!options.body.includes(process.env.BREVO_API_KEY));
+  } finally {
+    for (const key of ['APP_URL', 'MAIL_FROM', 'BREVO_API_KEY']) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
 });
 
 test('e-mails : envoyés dans la langue de la page', async () => {
@@ -820,10 +870,10 @@ test('supprimer son compte club : fiche, contact, annonces et candidatures reçu
 
 test('le dernier compte admin ne peut pas être supprimé', async () => {
   const token = (await createAdmin(db, 'admin2@test.fr')).split('#')[1];
-  await call('POST', '/auth/reset-password', { body: { token, password: 'motdepasse1' } });
-  people.admin2 = (await login('admin2@test.fr', 'motdepasse1')).cookie;
-  assert.equal((await call('DELETE', '/account', { who: 'admin2', body: { password: 'motdepasse1' } })).status, 200);
-  const last = await call('DELETE', '/account', { who: 'admin', body: { password: 'motdepasse1' } });
+  await call('POST', '/auth/reset-password', { body: { token, password: 'Motdepasse1!' } });
+  people.admin2 = (await login('admin2@test.fr', 'Motdepasse1!')).cookie;
+  assert.equal((await call('DELETE', '/account', { who: 'admin2', body: { password: 'Motdepasse1!' } })).status, 200);
+  const last = await call('DELETE', '/account', { who: 'admin', body: { password: 'Motdepasse1!' } });
   assert.equal(last.status, 409);
   assert.notEqual((await call('GET', '/auth/me', { who: 'admin' })).body, null);
 });

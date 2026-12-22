@@ -48,13 +48,14 @@ module.exports = (pool, sendLink) => {
   // Redemande le mot de passe avant une action sensible. « field » : le champ à signaler en cas d'erreur.
   async function confirmPassword(userId, value, field) {
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
-    const valid = typeof value === 'string' && value.length <= 200 && await checkPassword(value, rows[0].password_hash);
+    const valid = typeof value === 'string' && Array.from(value).length <= 200 && await checkPassword(value, rows[0].password_hash);
     if (!valid) throw new HttpError(400, 'Mot de passe actuel incorrect.', field);
   }
 
   router.post('/auth/login', async (req, res) => {
     const mail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const secret = typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '';
+    // Garder les mots de passe existants utilisables et ne jamais tronquer une saisie.
+    const secret = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!mail || !secret) throw new HttpError(400, 'Remplis ton e-mail et ton mot de passe.');
 
     const key = `${req.ip} ${mail}`;
@@ -131,7 +132,7 @@ module.exports = (pool, sendLink) => {
   // La page nouveau-mot-de-passe.html envoie ici le jeton et le nouveau mot de passe.
   router.post('/auth/reset-password', async (req, res) => {
     const hash = linkToken(req.body);
-    const secret = password(req.body);   // vérifié avant d'utiliser le lien : une faute de frappe ne le gâche pas
+    const secret = await password(req.body);   // vérifié avant d'utiliser le lien : une faute de frappe ne le gâche pas
     // Ouvrir le lien prouve qu'on lit cette boîte e-mail : l'adresse devient confirmée.
     const { rows } = await pool.query(`
       WITH used AS (
@@ -149,7 +150,7 @@ module.exports = (pool, sendLink) => {
 
   // Changer de mot de passe : l'ancien est demandé. Les autres navigateurs sont déconnectés.
   router.patch('/auth/password', requireLogin, async (req, res) => {
-    const secret = password(req.body);
+    const secret = await password(req.body);
     await confirmPassword(req.user.id, req.body?.current_password, 'current_password');
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(secret), req.user.id]);
     await closeSessions(pool, req.user.id, req);   // sauf celui qui fait la demande

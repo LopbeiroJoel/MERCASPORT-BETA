@@ -96,7 +96,7 @@
       <section id="settings" class="settings" hidden>
         <h2>Adresse e-mail</h2>
         <p id="email-status" role="status"></p>
-        <form id="email-form" novalidate>
+        <form id="email-form" method="post" novalidate>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="new_email">Nouvelle adresse e-mail</label>
@@ -112,7 +112,7 @@
         </form>
 
         <h2>Mot de passe</h2>
-        <form id="password-form" novalidate>
+        <form id="password-form" method="post" novalidate>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="current_password">Mot de passe actuel</label>
@@ -120,8 +120,8 @@
       </div>
       <div class="field">
         <label for="new_password">Nouveau mot de passe</label>
-        <input id="new_password" name="password" aria-describedby="new-password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
-        <small id="new-password-hint">10 caractères minimum.</small>
+        <input id="new_password" name="password" aria-describedby="new-password-hint" type="password" autocomplete="new-password" required>
+        <small id="new-password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
       </div>
           <button class="button" type="submit">Changer de mot de passe</button>
           <p class="form-success" role="status" hidden>Mot de passe changé. Tes autres appareils ont été déconnectés.</p>
@@ -143,7 +143,7 @@
         <p><a href="confidentialite.html">Ce que nous faisons de tes données</a></p>
 
         <h2>Supprimer mon compte</h2>
-        <form id="delete-form" novalidate>
+        <form id="delete-form" method="post" novalidate>
           <p>Ton compte et tes données sont effacés tout de suite : ta fiche, tes annonces, tes candidatures. On ne peut pas revenir en arrière.</p>
           <p class="form-error" role="alert" hidden></p>
       <div class="field">

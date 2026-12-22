@@ -9,7 +9,7 @@ const validate = require('../onboarding-validation');
 async function playerCV(db, userId, sportCode) {
   const { rows } = await db.query(`
     SELECT p.first_name, p.last_name, p.city, cv.adult, cv.sport_code, cv.position_code,
-           cv.secondary_position, cv.foot, cv.hand, cv.height_cm, cv.bio, cv.division,
+           cv.secondary_position, cv.additional_positions, cv.foot, cv.hand, cv.height_cm, cv.bio, cv.division,
            cv.availability, cv.radius_km, cv.seasons
     FROM public.players p
     JOIN public.sports_cv cv ON cv.account_id = p.user_id
@@ -38,6 +38,29 @@ async function readProfile(db, user, sport) {
   return { role: user.role, profile, sports: rows.map(row => row.catalog_sport) };
 }
 
+async function savePositions(db, userId, sport, player) {
+  const { rows } = await db.query(`
+    DELETE FROM mercasport_v2.player_additional_positions
+    WHERE account_id = $1 AND sport_code = $2 RETURNING sequence, position_code
+  `, [userId, sport]);
+  const codes = [...player.additionalCodes];
+  if (player.legacyPositions) {
+    // L'ancien formulaire ne connaît que le premier choix supplémentaire.
+    // Ne pas effacer les suivants lorsqu'il envoie une modification.
+    for (const previous of rows.sort((a, b) => a.sequence - b.sequence)) {
+      const code = previous.position_code;
+      if (previous.sequence > 1 && code !== player.primaryCode && !codes.includes(code)) codes.push(code);
+    }
+  }
+  if (codes.length) {
+    await db.query(`
+      INSERT INTO mercasport_v2.player_additional_positions (account_id, sport_code, sequence, position_code)
+      SELECT $1, $2, item.sequence, item.code
+      FROM unnest($3::text[]) WITH ORDINALITY AS item(code, sequence)
+    `, [userId, sport, codes]);
+  }
+}
+
 async function savePlayer(db, userId, player) {
   // La fiche utilisée par le site correspond au dernier sport modifié.
   // L'upsert sérialise aussi deux sauvegardes concurrentes du même joueur.
@@ -52,18 +75,18 @@ async function savePlayer(db, userId, player) {
   const sport = player.sport.toUpperCase();
   await db.query(`
     INSERT INTO mercasport_v2.player_profiles AS cv
-      (account_id, sport_code, preferred_position_code, secondary_position_code, foot, hand,
+      (account_id, sport_code, preferred_position_code, foot, hand,
        height_cm, bio, target_division, availability, radius_km, adult_confirmed_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
     ON CONFLICT (account_id, sport_code) DO UPDATE SET
       adult_confirmed_at = COALESCE(cv.adult_confirmed_at, EXCLUDED.adult_confirmed_at),
       preferred_position_code = EXCLUDED.preferred_position_code,
-      secondary_position_code = EXCLUDED.secondary_position_code,
       foot = EXCLUDED.foot, hand = EXCLUDED.hand, height_cm = EXCLUDED.height_cm, bio = EXCLUDED.bio,
       target_division = EXCLUDED.target_division, availability = EXCLUDED.availability,
       radius_km = EXCLUDED.radius_km
-  `, [userId, sport, player.primaryCode, player.secondaryCode, player.foot, player.hand,
+  `, [userId, sport, player.primaryCode, player.foot, player.hand,
     player.height, player.bio, player.division, player.availability, player.radius]);
+  await savePositions(db, userId, sport, player);
   await db.query('DELETE FROM mercasport_v2.player_seasons WHERE account_id = $1 AND sport_code = $2', [userId, sport]);
   if (player.seasons.length) {
     await db.query(`

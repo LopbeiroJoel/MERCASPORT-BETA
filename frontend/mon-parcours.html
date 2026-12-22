@@ -50,16 +50,16 @@
               <label><input id="adult" type="checkbox" name="adult" required aria-describedby="adult-hint"><span>J’ai 18 ans ou plus</span></label>
               <small id="adult-hint">Pour le moment, toutes les équipes du site sont des équipes seniors.</small>
             </div>
-            <div class="field-row">
-              <div class="field">
-                <label for="position_code">Poste principal</label>
-                <select id="position_code" name="position_code" required><option value="">Choisir</option></select>
-              </div>
-              <div class="field">
-                <label for="secondary_position">Poste secondaire</label>
-                <select id="secondary_position" name="secondary_position"><option value="">Non précisé</option></select>
-              </div>
+            <div class="field">
+              <label for="position_code">Poste principal</label>
+              <select id="position_code" name="position_code" required aria-describedby="position-hint"><option value="">Choisir</option></select>
+              <small id="position-hint">Ce poste détermine les statistiques de tes saisons.</small>
             </div>
+            <details id="other-positions" class="field">
+              <summary id="positions-label">Autres postes (facultatif)</summary>
+              <fieldset class="plain check" id="additional_positions" aria-labelledby="positions-label"></fieldset>
+            </details>
+            <a class="pitch-link" href="#preview">Voir mes postes sur le terrain</a>
             <div class="field-row">
               <div class="field">
                 <label for="foot">Pied fort</label>
@@ -159,9 +159,11 @@
         </form>
 
         <aside id="preview" aria-labelledby="preview-title">
-          <h2 id="preview-title"></h2>
+          <div class="preview-head">
+            <h2 id="preview-title"></h2>
+            <span id="sport-label"></span>
+          </div>
           <div class="sport-hero" id="sport-hero">
-            <h3 id="sport-label"></h3>
             <div class="preview-court" id="pitch" aria-hidden="true"></div>
           </div>
           <div id="summary"></div>

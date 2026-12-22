@@ -41,7 +41,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `007_sport_cv.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `008_player_positions.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
@@ -85,7 +85,12 @@ dans `public`. Il ne recopie pas les annonces de test du schéma V2.
 1. L'adresse et l'empreinte du jeton restent en attente **30 minutes**. Chaque nouvel envoi remplace le précédent.
 2. Ouvrir le lien valide l'adresse sans consommer le jeton. L'enregistrement du mot de passe et du rôle
    crée le compte et sa session dans une transaction. En cas d'échec, le lien reste utilisable jusqu'à l'échéance.
-3. La personne peut reprendre son profil à la connexion. Le joueur choisit un sport et un poste.
+   Les nouveaux mots de passe comptent de 10 à 200 caractères, dont au moins une majuscule, une minuscule,
+   un chiffre et un signe de ponctuation ou un symbole. Les espaces sont autorisés. Les anciens mots de passe
+   restent utilisables. Le site et l’API partagent la règle de `frontend/js/password-rules.mjs`.
+3. La personne peut reprendre son profil à la connexion. Le joueur choisit un poste principal par sport.
+   Ce poste détermine les statistiques proposées. Il peut aussi cocher tous les autres postes du sport.
+   Le CV, l’export et les candidatures conservent les postes supplémentaires dans l’ordre choisi.
    Son identité est commune à ses CV. Sa présentation, ses disponibilités et ses saisons sont propres à chaque sport.
    Il peut ajouter jusqu'à quinze passages en club par sport. Une statistique inconnue reste distincte d'un zéro.
 4. Le club qui reçoit une candidature consulte le CV à jour du sport de l'offre. Aucun fichier PDF n'est nécessaire.
@@ -224,7 +229,9 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site puis 007, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007 puis 008, en une transaction.
+   Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
+   La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
    Les comptes préexistants sans identifiants de connexion ne reçoivent aucun mot de passe automatique.
 3. `npm start`.
 
@@ -241,6 +248,11 @@ Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la
 | `BREVO_API_KEY` | la clé du compte Brevo, le service qui envoie les e-mails |
 | `MAIL_FROM` | l'adresse d'expédition, validée dans Brevo |
 | `APP_URL` | l'adresse du site, pour fabriquer les liens (ex. `https://mercasport.fr`) |
+
+Pour un essai d'envoi réel, [authentifie le domaine d'expédition dans Brevo](https://help.brevo.com/hc/fr/articles/12163873383186),
+puis valide l’expéditeur. Configure les trois variables côté serveur, redémarre avec `npm start` et utilise une boîte
+de test que tu contrôles. Vérifie que le lien ouvre bien le site depuis le téléphone du destinataire.
+`npm run demo` intercepte les messages localement, même si une clé existe.
 
 Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
 Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.

@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import "./layout.js";
 import { t } from "./i18n.js";
 import { el, onSubmit } from "./ui.js";
+import { checkNewPassword } from "./password.js";
 
 // Le jeton est après « # » dans l'adresse. On l'enlève de la barre d'adresse
 // pour qu'il ne reste pas dans l'historique du navigateur.
@@ -27,7 +28,9 @@ if (!/^[a-f0-9]{64}$/.test(token)) {
 } else {
   form.hidden = help.hidden = false;
   onSubmit(form, async data => {
+    checkNewPassword(data.password);
     await api("POST", "/auth/reset-password", { token, password: data.password });
+    form.reset();
     showStatus(t("Mot de passe changé. "), el("a", { href: "connexion.html" }, t("Connecte-toi")), t(" avec le nouveau."));
   });
 }

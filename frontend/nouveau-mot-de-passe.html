@@ -20,12 +20,13 @@
     <div class="wrap section narrow">
       <h1>Nouveau mot de passe</h1>
       <p id="status" role="status" hidden></p>
-      <form id="form" novalidate hidden>
+      <form id="form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
       <div class="field">
         <label for="password">Nouveau mot de passe</label>
-        <input id="password" name="password" aria-describedby="password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
-        <small id="password-hint">10 caractères minimum. Tous les appareils connectés à ton compte seront déconnectés.</small>
+        <input id="password" name="password" aria-describedby="password-hint sessions-hint" type="password" autocomplete="new-password" required>
+        <small id="password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
+        <small id="sessions-hint">Tous les appareils connectés à ton compte seront déconnectés.</small>
       </div>
         <button class="button" type="submit">Enregistrer</button>
       </form>

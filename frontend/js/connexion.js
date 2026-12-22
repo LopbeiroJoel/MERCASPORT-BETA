@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { account } from "./layout.js";
 import { onSubmit, nextPage } from "./ui.js";
+import "./password.js";
 
 function destination(user) {
   return user.incomplete ? "mon-parcours.html" + location.search : nextPage(user.role);

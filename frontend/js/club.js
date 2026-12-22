@@ -18,6 +18,7 @@ async function run(action) {
 function sportCV({ cv, sport_code }) {
   if (!cv) return null;
   const availability = { now: t("Dès maintenant"), next_season: t("Saison prochaine"), discuss: t("À discuter") };
+  const extras = cv.additional_positions ?? (cv.secondary_position ? [cv.secondary_position] : []);
   const details = el("details", { class: "prose" }, el("summary", {}, t("CV sportif")));
   function addFacts(pairs) {
     const list = el("dl", { class: "facts" });
@@ -27,7 +28,7 @@ function sportCV({ cv, sport_code }) {
     if (list.childElementCount) details.append(list);
   }
   addFacts([
-    [t("Poste secondaire"), cv.secondary_position && tPosition(sport_code, cv.secondary_position)],
+    [t("Autres postes"), extras.map(position => tPosition(sport_code, position)).join(", ")],
     [t("Main dominante"), cv.hand && t(cv.hand)],
     [t("Taille (cm)"), cv.height_cm],
     [t("Niveau recherché"), cv.division],

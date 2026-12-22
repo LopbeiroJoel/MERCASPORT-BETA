@@ -4,6 +4,21 @@
 //
 // Vocabulaire : offre et annonce = opening, candidature = application, chasuble = bib.
 export const EN = {
+  "Voir mes postes sur le terrain": "See my positions on the pitch",
+  "Choisis uniquement des postes de ce sport, sans doublon.": "Select only positions for this sport, without duplicates.",
+  "Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.": "Use 10 to 200 characters, including an uppercase letter, a lowercase letter, a number and a special character. Spaces do not count as special characters.",
+  "Ce poste détermine les statistiques de tes saisons.": "Your main position determines which stats you can enter for each season.",
+  "Autres postes (facultatif)": "Other positions (optional)",
+  "Autres postes ({n})": "Other positions ({n})",
+  "Autres postes": "Other positions",
+  "Masquer": "Hide",
+  "Afficher la confirmation du mot de passe": "Show password confirmation",
+  "Masquer la confirmation du mot de passe": "Hide password confirmation",
+  "Afficher le nouveau mot de passe": "Show new password",
+  "Masquer le nouveau mot de passe": "Hide new password",
+  "Afficher le mot de passe actuel": "Show current password",
+  "Masquer le mot de passe actuel": "Hide current password",
+  "Tous les appareils connectés à ton compte seront déconnectés.": "You’ll be signed out on every device.",
   "Complète ton CV dans ce sport pour postuler.": "Complete your CV for this sport to apply.",
   "Choisis le sport de l’équipe inscrite.": "Choose the registered team’s sport.",
   "Vérification non autorisée.": "You cannot review this application.",

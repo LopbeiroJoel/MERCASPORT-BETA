@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { t } from "./i18n.js";
 import { el, onSubmit } from "./ui.js";
+import { checkNewPassword } from "./password.js";
 
 // Retirer le secret de l'historique avant de charger le compte et le menu.
 const token = location.hash.slice(1);
@@ -33,6 +34,7 @@ async function choosePassword() {
   form.hidden = false;
 
   onSubmit(form, async ({ password, confirm_password, role }) => {
+    checkNewPassword(password);
     if (password !== confirm_password) {
       const error = new Error(t("Les deux mots de passe doivent être identiques."));
       error.field = "confirm_password";

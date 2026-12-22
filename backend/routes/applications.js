@@ -68,7 +68,8 @@ module.exports = (pool, sendLink) => {
              COALESCE(cv.bio, CASE WHEN players.sport_code=ads.sport_code THEN players.bio END) AS bio,
              ads.sport_code, sports.label AS sport, positions.label AS position,
              CASE WHEN cv.account_id IS NOT NULL THEN jsonb_build_object(
-               'secondary_position', secondary.label, 'hand', cv.hand, 'height_cm', cv.height_cm,
+               'secondary_position', cv.additional_position_labels[1],
+               'additional_positions', cv.additional_position_labels, 'hand', cv.hand, 'height_cm', cv.height_cm,
                'division', cv.division, 'availability', cv.availability,
                'radius_km', cv.radius_km, 'seasons', cv.seasons) END AS cv
       FROM visible_applications AS applications
@@ -79,7 +80,6 @@ module.exports = (pool, sendLink) => {
       LEFT JOIN sports_cv cv ON cv.account_id = users.id AND cv.sport_code = ads.sport_code
       LEFT JOIN positions ON positions.sport_code = ads.sport_code AND positions.code =
         COALESCE(cv.position_code, CASE WHEN players.sport_code=ads.sport_code THEN players.position_code END)
-      LEFT JOIN positions secondary ON secondary.sport_code = ads.sport_code AND secondary.code = cv.secondary_position
       WHERE applications.ad_id = $1
       ORDER BY applications.created_at, applications.id`, [adId]);
     res.json(rows);

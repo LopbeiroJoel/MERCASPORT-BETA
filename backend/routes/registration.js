@@ -55,8 +55,7 @@ module.exports = (pool, sendLink) => {
   router.post('/auth/registration/finish', async (req, res) => {
     const { hash } = await pending(pool, req.body);
     const role = choice(req.body, 'role', 'Type de compte', ['player', 'club']);
-    const secret = password(req.body);
-    if (!secret.trim()) throw new HttpError(400, 'Choisis un mot de passe avec des caractères visibles.', 'password');
+    const secret = await password(req.body);
     await limit(pool, 'finish:' + hash.toString('hex'), 5);
     const passwordHash = await hashPassword(secret);
     const lang = req.acceptsLanguages('fr', 'en') || 'fr';

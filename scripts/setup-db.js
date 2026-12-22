@@ -8,9 +8,14 @@ const { installSite } = require('./site-database');
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
+  const existingV2 = process.argv.includes('--existing-v2');
+  const after007 = process.argv.includes('--after-007');
+  if (after007 && (existingV2 || process.argv.includes('--demo'))) {
+    throw new Error('Utilise --after-007 seul pour mettre à jour une inscription déjà installée.');
+  }
   const client = await pool.connect();
   try {
-    await installSite(client, { existingV2: process.argv.includes('--existing-v2') });
+    await installSite(client, { existingV2, after007 });
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
