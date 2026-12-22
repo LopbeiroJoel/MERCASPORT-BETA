@@ -1,7 +1,6 @@
 // Vérifie ce que le navigateur envoie, avant de toucher à la base.
 // Le HTML vérifie déjà les champs, mais n'importe qui peut appeler l'API sans passer par nos pages.
 
-const DIVISIONS = ['N1', 'N2', 'N3', 'R1', 'R2', 'R3', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'];
 const FEET = ['Droit', 'Gauche', 'Deux pieds'];
 
 // Une erreur prévue, avec son code HTTP (400, 404...) et le champ concerné.
@@ -60,4 +59,19 @@ function id(value) {
   return number;
 }
 
-module.exports = { DIVISIONS, FEET, HttpError, text, choice, email, password, id };
+// Lit le sport et ce qui en dépend : le poste, la division, et le pied fort au football.
+// Les choix permis viennent de la base : ajouter un sport ne demande rien ici.
+async function sportFields(pool, body, { optional = false } = {}) {
+  const codes = async (sql, values) => (await pool.query(sql, values)).rows.map(row => row.code);
+  const sport = choice(body, 'sport_code', 'Sport', await codes('SELECT code FROM sports'), { optional });
+  return {
+    sport,
+    position: choice(body, 'position_code', 'Poste',
+      await codes('SELECT code FROM positions WHERE sport_code = $1', [sport]), { optional }),
+    division: optional ? null : choice(body, 'division', 'Division',
+      await codes('SELECT code FROM divisions WHERE sport_code = $1', [sport])),
+    foot: sport === 'football' ? choice(body, 'foot', 'Pied fort', FEET, { optional: true }) : null,
+  };
+}
+
+module.exports = { HttpError, text, choice, email, password, id, sportFields };

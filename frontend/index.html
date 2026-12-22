@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MercaSport, le mercato du football amateur</title>
-  <meta name="description" content="Trouve un club amateur en Alsace à ton poste.">
+  <title>MercaSport, le mercato du sport amateur</title>
+  <meta name="description" content="Football, basket, volley, handball : trouve un club amateur à ton poste.">
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
@@ -14,24 +14,13 @@
   <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
-    <section class="pitch-hero" aria-labelledby="hero-title">
-      <div class="wrap pitch-intro">
-        <h1 id="hero-title">Tu joues à quel poste ?</h1>
-        <p>Choisis ton maillot sur le terrain : on te montre les clubs amateurs qui le cherchent.</p>
+    <section aria-labelledby="hero-title">
+      <div class="wrap home-intro">
+        <h1 id="hero-title">Trouve ton prochain club</h1>
+        <p>Choisis ton sport, puis ton poste : on te montre les clubs amateurs qui recrutent.</p>
       </div>
-      <div class="pitch" id="pitch">
-        <!-- Les lignes du terrain : à l'horizontale sur ordinateur, à la verticale sur téléphone. -->
-        <svg class="pitch-lines pitch-wide" viewBox="0 0 1200 560" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="2" y="2" width="1196" height="556"/><path d="M600 2V558"/><ellipse cx="600" cy="280" rx="92" ry="92"/>
-          <path d="M2 120H180V440H2M2 205H64V355H2M180 215A92 92 0 0 1 180 345"/><path d="M1198 120H1020V440H1198M1198 205H1136V355H1198M1020 215A92 92 0 0 0 1020 345"/>
-        </svg>
-        <svg class="pitch-lines pitch-tall" viewBox="0 0 400 640" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="2" y="2" width="396" height="636"/><path d="M2 320H398"/><ellipse cx="200" cy="320" rx="56" ry="56"/>
-          <path d="M85 2V102H315V2M145 2V38H255V2M160 102A56 56 0 0 0 240 102"/><path d="M85 638V538H315V638M145 638V602H255V638M160 538A56 56 0 0 1 240 538"/>
-        </svg>
-        <ul id="pitch-players" aria-label="Les postes"></ul>
-      </div>
-      <p class="wrap pitch-status" id="pitch-status" role="status"></p>
+      <p id="sports-status" class="wrap">Impossible de charger les sports. Recharge la page.</p>
+      <ul id="sports" class="sports"></ul> <!-- un terrain par sport, rempli par js/accueil.js -->
     </section>
 
     <section class="wrap section" aria-labelledby="latest-title">

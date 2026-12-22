@@ -56,7 +56,9 @@ try {
   document.getElementById("ad-title").textContent = ad.title;
   document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
   document.getElementById("ad-description").textContent = ad.description;
-  const facts = { Poste: ad.position, Division: ad.division, "Pied fort": ad.foot || "Peu importe", Publiée: since(ad.created_at) };
+  const facts = { Sport: ad.sport, Poste: ad.position, Division: `${ad.division} (${ad.division_label})` };
+  if (ad.sport_code === "football") facts["Pied fort"] = ad.foot || "Peu importe";
+  facts.Publiée = since(ad.created_at);
   document.getElementById("ad-facts").append(
     ...Object.entries(facts).flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
   showApply(ad);

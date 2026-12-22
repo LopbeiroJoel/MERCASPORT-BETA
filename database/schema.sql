@@ -1,4 +1,4 @@
--- MercaSport V2 : les 7 tables du site.
+-- MercaSport V2 : les 9 tables du site.
 -- À lancer sur une base NEUVE. Si une table du même nom existe déjà,
 -- PostgreSQL s'arrête avec une erreur et ne modifie rien (BEGIN ... COMMIT).
 BEGIN;
@@ -19,14 +19,33 @@ CREATE TABLE sessions (
   expires_at TIMESTAMPTZ NOT NULL
 );
 
--- 3. Les postes (catégories du sujet).
-CREATE TABLE positions (
-  code       VARCHAR(3) PRIMARY KEY,               -- ex. BU
-  label      VARCHAR(50) NOT NULL UNIQUE,          -- ex. Buteur
-  sort_order SMALLINT NOT NULL UNIQUE              -- du gardien au buteur
+-- 3. Les sports du site.
+CREATE TABLE sports (
+  code       VARCHAR(20) PRIMARY KEY,              -- ex. basket
+  label      VARCHAR(50) NOT NULL UNIQUE,          -- ex. Basket
+  sort_order SMALLINT NOT NULL UNIQUE              -- l'ordre des onglets
 );
 
--- 4. Les joueurs : une fiche par compte joueur.
+-- 4. Les postes (catégories du sujet). Chaque poste appartient à un sport.
+-- La clé a deux colonnes, car « PV » (pivot) existe au basket ET au handball.
+CREATE TABLE positions (
+  sport_code VARCHAR(20) NOT NULL REFERENCES sports(code),
+  code       VARCHAR(3) NOT NULL,                  -- ex. BU
+  label      VARCHAR(50) NOT NULL,                 -- ex. Buteur
+  sort_order SMALLINT NOT NULL,
+  PRIMARY KEY (sport_code, code)
+);
+
+-- 5. Les divisions, elles aussi propres à chaque sport.
+CREATE TABLE divisions (
+  sport_code VARCHAR(20) NOT NULL REFERENCES sports(code),
+  code       VARCHAR(3) NOT NULL,                  -- ex. PN
+  label      VARCHAR(50) NOT NULL,                 -- ex. Pré-nationale
+  sort_order SMALLINT NOT NULL,                    -- de la plus haute à la plus basse
+  PRIMARY KEY (sport_code, code)
+);
+
+-- 6. Les joueurs : une fiche par compte joueur.
 CREATE TABLE players (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id       INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -34,12 +53,16 @@ CREATE TABLE players (
   last_name     VARCHAR(100) NOT NULL,
   city          VARCHAR(100) NOT NULL,
   phone         VARCHAR(30),
-  position_code VARCHAR(3) REFERENCES positions(code),
-  foot          VARCHAR(20) CHECK (foot IN ('Droit', 'Gauche', 'Deux pieds')),
-  bio           VARCHAR(1000) NOT NULL DEFAULT ''
+  sport_code    VARCHAR(20) REFERENCES sports(code),
+  position_code VARCHAR(3),
+  foot          VARCHAR(20) CHECK (foot IN ('Droit', 'Gauche', 'Deux pieds')),  -- football seulement
+  bio           VARCHAR(1000) NOT NULL DEFAULT '',
+  FOREIGN KEY (sport_code, position_code) REFERENCES positions(sport_code, code),
+  CHECK (position_code IS NULL OR sport_code IS NOT NULL),   -- pas de poste sans sport
+  CHECK (foot IS NULL OR sport_code = 'football')
 );
 
--- 5. Les clubs : une fiche par compte club.
+-- 7. Les clubs : une fiche par compte club.
 CREATE TABLE clubs (
   id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id     INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -48,21 +71,25 @@ CREATE TABLE clubs (
   description VARCHAR(1000) NOT NULL DEFAULT ''
 );
 
--- 6. Les annonces publiées par les clubs.
+-- 8. Les annonces publiées par les clubs.
 CREATE TABLE ads (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   club_id       INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
-  position_code VARCHAR(3) NOT NULL REFERENCES positions(code),
-  division      VARCHAR(2) NOT NULL CHECK (division IN
-    ('N1','N2','N3','R1','R2','R3','D1','D2','D3','D4','D5','D6','D7','D8')),
+  sport_code    VARCHAR(20) NOT NULL REFERENCES sports(code),
+  position_code VARCHAR(3) NOT NULL,
+  division      VARCHAR(3) NOT NULL,
   foot          VARCHAR(20) CHECK (foot IN ('Droit', 'Gauche', 'Deux pieds')),  -- NULL = peu importe
   title         VARCHAR(120) NOT NULL,
   description   VARCHAR(3000) NOT NULL,
   is_open       BOOLEAN NOT NULL DEFAULT true,     -- false = le club a clôturé l'annonce
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Ces deux liens empêchent de publier un pivot de football ou une division d'un autre sport.
+  FOREIGN KEY (sport_code, position_code) REFERENCES positions(sport_code, code),
+  FOREIGN KEY (sport_code, division)      REFERENCES divisions(sport_code, code),
+  CHECK (foot IS NULL OR sport_code = 'football')
 );
 
--- 7. Les candidatures : le lien entre un joueur et une annonce.
+-- 9. Les candidatures : le lien entre un joueur et une annonce.
 CREATE TABLE applications (
   id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   ad_id      INTEGER NOT NULL REFERENCES ads(id) ON DELETE CASCADE,
@@ -76,24 +103,90 @@ CREATE TABLE applications (
 
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.
 CREATE INDEX ads_club_idx ON ads(club_id);
-CREATE INDEX ads_position_idx ON ads(position_code);
+CREATE INDEX ads_position_idx ON ads(sport_code, position_code);
 CREATE INDEX applications_player_idx ON applications(player_id);
 CREATE INDEX sessions_user_idx ON sessions(user_id);
 
-INSERT INTO positions (code, label, sort_order) VALUES
-  ('GB',  'Gardien', 1),
-  ('DC',  'Défenseur central', 2),
-  ('DD',  'Latéral droit', 3),
-  ('DG',  'Latéral gauche', 4),
-  ('PD',  'Piston droit', 5),
-  ('PG',  'Piston gauche', 6),
-  ('MDC', 'Milieu défensif', 7),
-  ('MC',  'Milieu central', 8),
-  ('MD',  'Milieu droit', 9),
-  ('MG',  'Milieu gauche', 10),
-  ('MOC', 'Milieu offensif', 11),
-  ('AD',  'Ailier droit', 12),
-  ('AG',  'Ailier gauche', 13),
-  ('BU',  'Buteur', 14);
+-- Le catalogue. Pour ajouter un sport : une ligne dans sports, ses postes, ses divisions,
+-- puis le dessin de son terrain dans frontend/js/courts.js et ses couleurs dans base.css.
+INSERT INTO sports (code, label, sort_order) VALUES
+  ('football', 'Football', 1),
+  ('basket',   'Basket',   2),
+  ('volley',   'Volley',   3),
+  ('handball', 'Handball', 4);
+
+INSERT INTO positions (sport_code, code, label, sort_order) VALUES
+  ('football', 'GB', 'Gardien', 1),
+  ('football', 'DC', 'Défenseur central', 2),
+  ('football', 'DD', 'Latéral droit', 3),
+  ('football', 'DG', 'Latéral gauche', 4),
+  ('football', 'PD', 'Piston droit', 5),
+  ('football', 'PG', 'Piston gauche', 6),
+  ('football', 'MDC', 'Milieu défensif', 7),
+  ('football', 'MC', 'Milieu central', 8),
+  ('football', 'MD', 'Milieu droit', 9),
+  ('football', 'MG', 'Milieu gauche', 10),
+  ('football', 'MOC', 'Milieu offensif', 11),
+  ('football', 'AD', 'Ailier droit', 12),
+  ('football', 'AG', 'Ailier gauche', 13),
+  ('football', 'BU', 'Buteur', 14),
+  ('basket', 'MJ', 'Meneur', 1),
+  ('basket', 'AR', 'Arrière', 2),
+  ('basket', 'AI', 'Ailier', 3),
+  ('basket', 'AF', 'Ailier fort', 4),
+  ('basket', 'PV', 'Pivot', 5),
+  ('volley', 'PA', 'Passeur', 1),
+  ('volley', 'PO', 'Pointu', 2),
+  ('volley', 'RA', 'Réceptionneur-attaquant', 3),
+  ('volley', 'CE', 'Central', 4),
+  ('volley', 'LI', 'Libéro', 5),
+  ('handball', 'GB', 'Gardien', 1),
+  ('handball', 'AG', 'Ailier gauche', 2),
+  ('handball', 'ARG', 'Arrière gauche', 3),
+  ('handball', 'DC', 'Demi-centre', 4),
+  ('handball', 'ARD', 'Arrière droit', 5),
+  ('handball', 'AD', 'Ailier droit', 6),
+  ('handball', 'PV', 'Pivot', 7);
+
+-- Les noms varient selon les ligues et les départements : à ajuster si besoin.
+INSERT INTO divisions (sport_code, code, label, sort_order) VALUES
+  ('football', 'N1', 'National 1', 1),
+  ('football', 'N2', 'National 2', 2),
+  ('football', 'N3', 'National 3', 3),
+  ('football', 'R1', 'Régional 1', 4),
+  ('football', 'R2', 'Régional 2', 5),
+  ('football', 'R3', 'Régional 3', 6),
+  ('football', 'D1', 'Départemental 1', 7),
+  ('football', 'D2', 'Départemental 2', 8),
+  ('football', 'D3', 'Départemental 3', 9),
+  ('football', 'D4', 'Départemental 4', 10),
+  ('football', 'D5', 'Départemental 5', 11),
+  ('football', 'D6', 'Départemental 6', 12),
+  ('football', 'D7', 'Départemental 7', 13),
+  ('football', 'D8', 'Départemental 8', 14),
+  ('basket', 'N2', 'Nationale 2', 1),
+  ('basket', 'N3', 'Nationale 3', 2),
+  ('basket', 'PN', 'Pré-nationale', 3),
+  ('basket', 'R2', 'Régionale 2', 4),
+  ('basket', 'R3', 'Régionale 3', 5),
+  ('basket', 'D1', 'Départementale 1', 6),
+  ('basket', 'D2', 'Départementale 2', 7),
+  ('basket', 'D3', 'Départementale 3', 8),
+  ('basket', 'D4', 'Départementale 4', 9),
+  ('volley', 'N2', 'Nationale 2', 1),
+  ('volley', 'N3', 'Nationale 3', 2),
+  ('volley', 'PN', 'Pré-nationale', 3),
+  ('volley', 'R1', 'Régionale 1', 4),
+  ('volley', 'R2', 'Régionale 2', 5),
+  ('volley', 'D1', 'Départementale 1', 6),
+  ('handball', 'N1', 'Nationale 1', 1),
+  ('handball', 'N2', 'Nationale 2', 2),
+  ('handball', 'N3', 'Nationale 3', 3),
+  ('handball', 'PN', 'Pré-nationale', 4),
+  ('handball', 'EXC', 'Excellence', 5),
+  ('handball', 'HON', 'Honneur', 6),
+  ('handball', 'D1', 'Départementale 1', 7),
+  ('handball', 'D2', 'Départementale 2', 8),
+  ('handball', 'D3', 'Départementale 3', 9);
 
 COMMIT;

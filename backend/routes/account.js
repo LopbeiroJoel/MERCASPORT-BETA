@@ -1,7 +1,7 @@
 // Compte : inscription, connexion, déconnexion, profil.
 const express = require('express');
 const { hashPassword, checkPassword, openSession, closeSession, requireRole } = require('../auth');
-const { FEET, HttpError, text, choice, email, password } = require('../validate');
+const { HttpError, text, choice, email, password, sportFields } = require('../validate');
 
 // Limite les essais de mot de passe : 10 échecs en 15 minutes, puis pause.
 // La liste vit dans la mémoire du serveur : elle repart de zéro s'il redémarre.
@@ -17,7 +17,7 @@ module.exports = pool => {
   async function findAccount(user) {
     const table = user.role === 'club'
       ? 'SELECT id, name, city, description FROM clubs WHERE user_id = $1'
-      : 'SELECT id, first_name, last_name, city, phone, position_code, foot, bio FROM players WHERE user_id = $1';
+      : 'SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio FROM players WHERE user_id = $1';
     const { rows } = await pool.query(table, [user.id]);
     return { role: user.role, email: user.email, profile: rows[0] };
   }
@@ -96,16 +96,15 @@ module.exports = pool => {
       await pool.query('UPDATE clubs SET name = $1, city = $2, description = $3 WHERE id = $4',
         [name, city, description, req.user.club_id]);
     } else {
-      const { rows } = await pool.query('SELECT code FROM positions');
+      const { sport, position, foot } = await sportFields(pool, req.body, { optional: true });
       await pool.query(`
         UPDATE players SET first_name = $1, last_name = $2, city = $3, phone = $4,
-          position_code = $5, foot = $6, bio = $7 WHERE id = $8`, [
+          sport_code = $5, position_code = $6, foot = $7, bio = $8 WHERE id = $9`, [
         text(req.body, 'first_name', 'Prénom', { max: 100 }),
         text(req.body, 'last_name', 'Nom', { max: 100 }),
         city,
         text(req.body, 'phone', 'Téléphone', { max: 30, optional: true }) || null,
-        choice(req.body, 'position_code', 'Poste', rows.map(row => row.code), { optional: true }),
-        choice(req.body, 'foot', 'Pied fort', FEET, { optional: true }),
+        sport, position, foot,
         text(req.body, 'bio', 'Présentation', { max: 1000, optional: true }),
         req.user.player_id,
       ]);

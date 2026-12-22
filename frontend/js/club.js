@@ -18,7 +18,7 @@ function applicantItem(person) {
     type: "button", class: style,
     onclick: () => run(() => api("PATCH", `/applications/${person.id}`, { status: value })),
   }, text);
-  const details = [person.position, person.foot && `pied fort : ${person.foot.toLowerCase()}`, person.city].filter(Boolean).join(", ");
+  const details = [person.sport, person.position, person.foot && `pied fort : ${person.foot.toLowerCase()}`, person.city].filter(Boolean).join(", ") || "Profil à compléter";
 
   return el("li", {},
     el("h3", {}, `${person.first_name} ${person.last_name}`),
@@ -37,9 +37,9 @@ async function adItem(ad) {
   const people = isOpened ? await api("GET", `/ads/${ad.id}/applications`) : [];
   return el("li", { class: ad.is_open ? null : "closed" },
     el("div", { class: "ad-row" },
-      el("span", { class: "division" }, ad.division), bib(ad.position_code),
+      el("span", { class: "division" }, ad.division), bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, el("a", { href: `offre.html?id=${ad.id}` }, ad.title)),
-        el("p", {}, ad.is_open ? `Publiée ${since(ad.created_at)}` : "Annonce clôturée")),
+        el("p", {}, ad.is_open ? `${ad.sport}, publiée ${since(ad.created_at)}` : `${ad.sport}, annonce clôturée`)),
       el("span", { class: "side" }, ad.pending ? `${ad.pending} à traiter` : null)),
     el("div", { class: "ad-tools" },
       ad.total

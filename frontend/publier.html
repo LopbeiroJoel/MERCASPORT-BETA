@@ -19,6 +19,10 @@
       <p id="status" role="status">Chargement…</p>
       <form id="form" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
+        <div class="field">
+          <label for="sport_code">Sport</label>
+          <select id="sport_code" name="sport_code" required><option value="">Choisir</option></select>
+        </div>
         <div class="field-row">
       <div class="field">
         <label for="position_code">Poste recherché</label>
@@ -26,7 +30,7 @@
       </div>
       <div class="field">
         <label for="division">Division de l’équipe</label>
-        <select id="division" name="division" required><option value="">Choisir</option><option>N1</option><option>N2</option><option>N3</option><option>R1</option><option>R2</option><option>R3</option><option>D1</option><option>D2</option><option>D3</option><option>D4</option><option>D5</option><option>D6</option><option>D7</option><option>D8</option></select>
+        <select id="division" name="division" required><option value="">Choisir</option></select>
       </div>
       <div class="field">
         <label for="foot">Pied fort</label>
@@ -36,7 +40,7 @@
       <div class="field">
         <label for="title">Titre</label>
         <input id="title" name="title" aria-describedby="title-hint" type="text" minlength="5" maxlength="120" required>
-        <small id="title-hint">Par exemple : Buteur pour l’équipe R2.</small>
+        <small id="title-hint">Par exemple : Pivot pour l’équipe R2.</small>
       </div>
       <div class="field">
         <label for="description">Description</label>

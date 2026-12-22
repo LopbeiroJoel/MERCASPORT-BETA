@@ -5,6 +5,7 @@ const path = require('node:path');
 const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
 const accountRoutes = require('./routes/account');
+const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
 
@@ -23,6 +24,7 @@ function createApp(pool) {
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
   app.use(accountRoutes(pool));
+  app.use(sportRoutes(pool));
   app.use(adRoutes(pool));
   app.use(applicationRoutes(pool));
 

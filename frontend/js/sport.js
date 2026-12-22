@@ -1,0 +1,38 @@
+// La page d'un sport : son terrain, ses postes et ses dernières annonces.
+import { account, sports } from "./layout.js";
+import { courtDrawing, placeStyle, COURTS } from "./courts.js";
+import { el, bib, plural, showLatest } from "./ui.js";
+
+const wanted = new URLSearchParams(location.search).get("sport");
+const sport = sports.find(item => item.code === wanted);
+
+if (sport) showSport();
+else if (sports.length) location.replace("index.html");     // sport inconnu : retour à l'accueil
+else document.getElementById("court-status").textContent = "Impossible de charger ce sport. Recharge la page.";
+
+function showSport() {
+  document.title = `${sport.label}, MercaSport`;
+  const hero = document.getElementById("sport-hero");
+  hero.dataset.sport = sport.code;                          // choisit les couleurs dans base.css
+  hero.classList.toggle("half", Boolean(COURTS[sport.code].half));
+
+  // Deux dessins : le CSS montre l'horizontal sur ordinateur, le vertical sur téléphone.
+  const [width, height] = COURTS[sport.code].size;
+  const court = document.getElementById("court");
+  court.style.setProperty("--ratio", `${width} / ${height}`);
+  court.prepend(courtDrawing(sport.code), courtDrawing(sport.code, { turned: true }));
+
+  document.getElementById("court-players").append(...sport.positions.map(({ code, label, open_ads }) =>
+    el("li", { style: placeStyle(sport.code, code), class: open_ads ? null : "empty" },
+      el("a", { href: `offres.html?sport=${sport.code}&position=${code}` },
+        bib(code),
+        el("span", { class: "label" }, label),
+        el("span", {}, open_ads ? plural(open_ads, "offre") : "aucune offre")))));
+
+  const name = sport.label.toLowerCase();
+  document.getElementById("latest-title").textContent = `Les dernières annonces de ${name}`;
+  document.getElementById("all-ads").href = "offres.html?sport=" + sport.code;
+  document.getElementById("publish-link").href = "publier.html?sport=" + sport.code;
+  if (account?.role === "player") document.getElementById("club-call").hidden = true;
+  showLatest("/ads?sport=" + sport.code);
+}

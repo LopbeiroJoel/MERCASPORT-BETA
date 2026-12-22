@@ -15,8 +15,9 @@ async function main() {
   const port = Number(process.env.PORT || 3000);
   createApp(db).listen(port, () => {
     console.log(`\n  MercaSport (démo) : http://localhost:${port}\n`);
-    console.log('  Joueur : thomas@mercasport.example    Mot de passe : mercasport');
-    console.log('  Club   : ittenheim@mercasport.example Mot de passe : mercasport\n');
+    console.log('  Joueur                : thomas@mercasport.example       Mot de passe : mercasport');
+    console.log('  Club de football      : ittenheim@mercasport.example    Mot de passe : mercasport');
+    console.log('  Club multisport       : ill@mercasport.example          Mot de passe : mercasport\n');
   });
 }
 main();

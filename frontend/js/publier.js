@@ -1,20 +1,19 @@
 // Publication d'une annonce (réservé aux clubs).
 import { api } from "./api.js";
-import { account, requireAccount } from "./layout.js";
-import { onSubmit, fillPositions } from "./ui.js";
+import { account, sports, requireAccount } from "./layout.js";
+import { onSubmit, linkSport } from "./ui.js";
 
 const status = document.getElementById("status");
 if (account?.role === "player") {
   status.textContent = "Seuls les clubs peuvent publier une annonce.";
 } else if (requireAccount("club")) {
   const form = document.getElementById("form");
-  try {
-    fillPositions(form.elements.position_code, await api("GET", "/positions"));
-    status.hidden = true;
-    form.hidden = false;
-  } catch (error) {
-    status.textContent = error.message;
-  }
+  const { sport_code, position_code, division, foot } = form.elements;
+  const updateSport = linkSport(sports, { sport: sport_code, position: position_code, division, foot });
+  sport_code.value = new URLSearchParams(location.search).get("sport") || "";   // déjà choisi si on vient de la page d'un sport
+  updateSport();
+  status.hidden = true;
+  form.hidden = false;
   onSubmit(form, async data => {
     const { id } = await api("POST", "/ads", data);
     location.href = `offre.html?id=${id}`;

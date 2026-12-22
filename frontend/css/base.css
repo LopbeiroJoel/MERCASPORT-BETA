@@ -10,8 +10,7 @@
 
 /* Les variables : on change une couleur ici, elle change partout. */
 :root {
-  --gazon: #1c734a;
-  --gazon-tonte: #196843;    /* la bande tondue dans l'autre sens */
+  --gazon: #1c734a;          /* liens et réponses positives */
   --chasuble: #ff7a1a;       /* l'orange des chasubles d'entraînement */
   --chasuble-clair: #ff9547;
   --encre: #123226;
@@ -21,6 +20,26 @@
   --fond-doux: #eff4f1;
   --rouge: #b3202a;
   --rayon: 6px;
+}
+
+/* Les couleurs de chaque sport. Un élément avec data-sport="basket" reçoit celles du basket.
+   --sol : autour du terrain. --terrain : le terrain. --zone : la zone peinte.
+   --texte-sol et --lignes : ce qui est écrit ou tracé dessus. --bib : la chasuble. */
+:root, [data-sport="football"] {
+  --sol: #1c734a; --terrain: transparent; --zone: none; --texte-sol: #ffffff; --lignes: rgb(255 255 255 / 0.32);
+  --bib: #ff7a1a; --bib-texte: #123226;
+}
+[data-sport="basket"] {
+  --sol: #cf9a5b; --terrain: #e6bf86; --zone: #d79f62; --texte-sol: #123226; --lignes: rgb(255 255 255 / 0.75);
+  --bib: #1f3f94; --bib-texte: #ffffff;
+}
+[data-sport="volley"] {
+  --sol: #174f5c; --terrain: #226c7b; --zone: #1b5b68; --texte-sol: #ffffff; --lignes: rgb(255 255 255 / 0.45);
+  --bib: #ffd23f; --bib-texte: #123226;
+}
+[data-sport="handball"] {
+  --sol: #86302b; --terrain: #a3403a; --zone: #8f3631; --texte-sol: #ffffff; --lignes: rgb(255 255 255 / 0.4);
+  --bib: #9be8c4; --bib-texte: #123226;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -111,7 +130,7 @@ form + p { margin-top: 1.5rem; }
 .form-success { margin-top: 1rem; color: var(--gazon); font-weight: 620; }
 
 /* ----- Menu ----- */
-#site-header { min-height: 4.25rem; border-bottom: 1px solid var(--ligne); }
+#site-header { min-height: 6.95rem; border-bottom: 1px solid var(--ligne); }
 .header-inner { display: flex; align-items: center; gap: 0.5rem 2rem; min-height: 4.25rem; }
 .wordmark { font-size: 1.35rem; color: var(--encre); text-decoration: none; }
 .menu { flex: 1; display: flex; align-items: center; gap: 1.6rem; }
@@ -122,13 +141,26 @@ form + p { margin-top: 1.5rem; }
 .menu .button { padding: 0.5rem 1rem; }
 .menu-toggle { display: none; margin-left: auto; padding: 0.45rem 0.9rem; }
 
-@media (max-width: 56rem) {
+@media (max-width: 62rem) {
   .header-inner { flex-wrap: wrap; }
   .menu-toggle { display: block; }
   .menu { display: none; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: 0.6rem; padding-bottom: 1.25rem; }
   .menu.open { display: flex; }
   .menu .push { margin-left: 0; }
 }
+
+/* ----- Onglets des sports ----- */
+/* Les marges négatives alignent le premier mot sur le logo et recouvrent le trait du menu. */
+.tabs ul { display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -1.1rem -1px; }
+.tabs a {
+  display: block; padding: 0.55rem 1.1rem; border-radius: var(--rayon) var(--rayon) 0 0;
+  color: var(--encre); font-weight: 620; text-decoration: none; white-space: nowrap;
+}
+.tabs a:hover { background: var(--fond-doux); }
+.tabs a:focus-visible { outline-offset: -3px; }
+/* L'onglet ouvert prend la couleur du sol : il se prolonge dans le terrain juste en dessous. */
+.tabs a[aria-current="page"] { background: var(--sol); color: var(--texte-sol); }
+@media (max-width: 40rem) { .tabs a { padding-inline: 0.7rem; } .tabs ul { gap: 0; margin-inline: -0.7rem; } }
 
 /* ----- Pied de page ----- */
 #site-footer { background: var(--encre); color: #dbe7e0; }

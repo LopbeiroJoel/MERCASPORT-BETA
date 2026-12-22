@@ -5,7 +5,8 @@ Validé par Thomas le 22 décembre 2026.
 **But.** Repartir sur un site plus petit, que chaque membre de l'équipe sait expliquer ligne par ligne.
 
 **Ce que fait le site**
-- Visiteur : accueil, recherche d'offres avec filtres, détail d'une offre.
+- Accueil général avec un terrain par sport, puis une page par sport (football, basket, volley, handball).
+- Visiteur : recherche d'offres avec filtres, détail d'une offre.
 - Joueur : inscription, profil, candidature, suivi de ses candidatures.
 - Club : publication d'une annonce, lecture des candidatures, accepter ou refuser, clôturer une annonce.
 
@@ -17,11 +18,12 @@ Validé par Thomas le 22 décembre 2026.
 3. Repartir avec un framework comme React : plus d'outils à apprendre, sans besoin réel ici.
 
 **Règles**
-- 7 tables SQL, sans doublon.
+- 9 tables SQL, sans doublon.
 - Les routes du sujet sont respectées : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
 - Le menu et le pied de page sont écrits une seule fois (`frontend/js/layout.js`).
 - La V2 utilise une base neuve : elle ne modifie jamais la base de la V1.
 
 **Direction visuelle.** Le terrain vu d'en haut et les chasubles orange de l'entraînement.
-Le terrain de l'accueil n'est pas décoratif : on clique sur son poste pour voir les offres.
+Chaque sport a son terrain, ses couleurs et sa chasuble. Le terrain n'est pas décoratif :
+on clique sur son poste pour voir les offres.
 Tout le reste est sobre : fond clair, listes lisibles comme une feuille de match.

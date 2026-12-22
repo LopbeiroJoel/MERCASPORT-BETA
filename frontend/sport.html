@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MercaSport</title>
+  <meta name="description" content="Choisis ton poste et trouve un club amateur.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <section class="sport-hero" id="sport-hero" aria-labelledby="hero-title">
+      <div class="wrap sport-intro">
+        <h1 id="hero-title">Tu joues à quel poste ?</h1>
+        <p>Choisis ton maillot sur le terrain : on te montre les clubs amateurs qui le cherchent.</p>
+        <p id="court-status" role="status"></p>
+      </div>
+      <div class="court" id="court"> <!-- le terrain et les postes sont ajoutés par js/sport.js -->
+        <ul id="court-players" aria-label="Les postes"></ul>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="latest-title">
+      <div class="section-head">
+        <h2 id="latest-title">Les dernières annonces</h2>
+        <a id="all-ads" href="offres.html">Voir toutes les offres</a>
+      </div>
+      <p id="latest-status" role="status">Chargement des annonces…</p>
+      <ul id="latest" class="ad-list"></ul>
+    </section>
+
+    <section class="club-call" id="club-call">
+      <div class="wrap">
+        <h2>Il te manque un joueur dimanche ?</h2>
+        <p>Publie ton annonce, reçois les candidatures et réponds aux joueurs depuis ton espace club.</p>
+        <a class="button" id="publish-link" href="publier.html">Publier une annonce</a>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/sport.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 # MercaSport V2
 
-Le mercato du football amateur : les joueurs cherchent un club, les clubs publient leurs annonces.
+Le mercato du sport amateur : les joueurs cherchent un club, les clubs publient leurs annonces.
+Quatre sports au lancement : football, basket, volley et handball.
 
 ## Lancer le site
 
@@ -17,7 +18,8 @@ Ouvre http://localhost:3000. Pas besoin d'installer PostgreSQL.
 | Compte de démo | E-mail | Mot de passe |
 |---|---|---|
 | Joueur | `thomas@mercasport.example` | `mercasport` |
-| Club | `ittenheim@mercasport.example` | `mercasport` |
+| Club de football | `ittenheim@mercasport.example` | `mercasport` |
+| Club multisport | `ill@mercasport.example` | `mercasport` |
 
 ## Le trajet d'une demande
 
@@ -32,36 +34,51 @@ Ouvre http://localhost:3000. Pas besoin d'installer PostgreSQL.
 
 | Je cherche | Fichier |
 |---|---|
-| Les 7 tables | `database/schema.sql` |
+| Les 9 tables, la liste des sports, postes et divisions | `database/schema.sql` |
 | Les données fictives, les 3 requêtes du sujet | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe et la connexion | `backend/auth.js` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
-| Les couleurs, la police, les boutons | `frontend/css/base.css` |
-| Le terrain, les listes | `frontend/css/pages.css` |
+| Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
+| Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
+| La mise en page des terrains et des listes | `frontend/css/pages.css` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
 
 ## Les tables
 
 ```
-users ──┬── players ── applications ── ads ── clubs ──┐
-        ├── sessions                    │              │
-        └──────────────────────── positions    (users)─┘
+users ─── sessions
+  ├────── players ─── applications ─── ads
+  └────── clubs ────────────────────────┘
+
+sports ──┬── positions   (utilisés par players et ads)
+         └── divisions   (utilisées par ads)
 ```
 
 Un compte (`users`) a une fiche joueur **ou** une fiche club. Un club publie des annonces (`ads`),
-chacune pour un poste (`positions`). Une candidature (`applications`) relie un joueur à une annonce.
+chacune pour un sport, un poste et une division. Une candidature (`applications`) relie un joueur à une annonce.
+
+Un club n'a pas de sport attitré : il le choisit à chaque annonce, car certains clubs en ont plusieurs.
+La base refuse un poste ou une division qui n'appartient pas au sport de l'annonce.
+
+## Ajouter un sport
+
+1. `database/schema.sql` : une ligne dans `sports`, puis ses postes et ses divisions.
+2. `frontend/js/courts.js` : le dessin de son terrain et la place de chaque poste.
+3. `frontend/css/base.css` : ses couleurs, dans un bloc `[data-sport="..."]`.
+
+L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
 
 ## L'API
 
 | Méthode et adresse | Pour qui | Rôle |
 |---|---|---|
-| `GET /ads?position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
+| `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
+| `GET /ads?sport=&position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
 | `GET /ads/:id` | tous | lire une annonce |
 | `GET /clubs/:id/ads` | tous | les annonces ouvertes d'un club |
-| `GET /positions` | tous | les postes et leur nombre d'offres |
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | tous | compte |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon) |
 | `PATCH /profile` | connecté | modifier sa fiche |
@@ -95,4 +112,5 @@ Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la
 
 - Le compteur d'essais de connexion vit dans la mémoire du serveur : il repart de zéro à chaque redémarrage.
 - Pas de « mot de passe oublié », ni de suppression de compte depuis le site.
+- Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
 - Pas encore de messagerie, de modération ni d'administration.

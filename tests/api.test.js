@@ -23,7 +23,7 @@ async function call(method, url, { who, body, raw } = {}) {
 
 const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
 const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat' };
-const ad = { position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
+const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
 const message = 'Bonjour, je suis disponible dès jeudi.';
 
 before(async () => {
@@ -81,10 +81,12 @@ test('déconnexion : l’ancien cookie ne marche plus', async () => {
 test('recherche : chaque filtre fonctionne', async () => {
   const all = (await call('GET', '/ads')).body;
   assert.ok(all.length >= 30);
-  const strikers = (await call('GET', '/ads?position=BU')).body;
+  const strikers = (await call('GET', '/ads?sport=football&position=BU')).body;
   assert.ok(strikers.length > 0 && strikers.length < all.length);
   assert.ok(strikers.every(item => item.position_code === 'BU'));
   assert.ok((await call('GET', '/ads?division=R1&city=colm')).body.every(item => item.division === 'R1' && item.city === 'Colmar'));
+  const pivots = (await call('GET', '/ads?sport=basket&position=PV')).body; // « PV » existe aussi au handball
+  assert.ok(pivots.length > 0 && pivots.every(item => item.sport === 'Basket' && item.position === 'Pivot'));
   assert.ok((await call('GET', '/ads?q=ittenheim')).body.length > 0);
   assert.deepEqual((await call('GET', '/ads?q=%25')).body, []); // « % » est cherché tel quel
   assert.deepEqual((await call('GET', "/ads?q=' OR 1=1 --")).body, []);
@@ -103,7 +105,7 @@ test('détail et annonces d’un club : 200, 400, 404', async () => {
 test('publier : réservé aux clubs, champs vérifiés', async () => {
   assert.equal((await call('POST', '/ads', { body: ad })).status, 401);
   assert.equal((await call('POST', '/ads', { who: 'player', body: ad })).status, 403);
-  for (const change of [{ position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }]) {
+  for (const change of [{ sport_code: 'curling' }, { sport_code: '' }, { position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }]) {
     assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, ...change } })).status, 400, JSON.stringify(change));
   }
   assert.equal((await call('POST', '/ads', { who: 'club', raw: '{cassé' })).status, 400);
@@ -146,12 +148,40 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
 });
 
 test('profil : modification et vérification', async () => {
-  const good = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar', position_code: 'MC', foot: 'Gauche', phone: '', bio: 'Milieu.' };
+  const good = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar', sport_code: 'football', position_code: 'MC', foot: 'Gauche', phone: '', bio: 'Milieu.' };
   const saved = await call('PATCH', '/profile', { who: 'player', body: good });
   assert.equal(saved.body.profile.position_code, 'MC');
   assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...good, position_code: 'XX' } })).status, 400);
   assert.equal((await call('PATCH', '/profile', { body: good })).status, 401);
   assert.equal((await call('PATCH', '/profile', { who: 'club', body: { name: 'FC Test 2', city: 'Sélestat' } })).body.profile.name, 'FC Test 2');
+});
+
+test('sports : les postes et les divisions restent dans leur sport', async () => {
+  const sports = (await call('GET', '/sports')).body;
+  assert.deepEqual(sports.map(sport => sport.code), ['football', 'basket', 'volley', 'handball']);
+  for (const sport of sports) {
+    const ads = (await call('GET', '/ads?sport=' + sport.code)).body;
+    assert.equal(ads.length, sport.open_ads);
+    assert.ok(sport.positions.length >= 5 && sport.divisions.length >= 5);
+  }
+  // Un pivot au football, une division de handball au basket : refusés.
+  const basket = { ...ad, sport_code: 'basket', position_code: 'PV', division: 'PN' };
+  assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, position_code: 'PV' } })).status, 400);
+  assert.equal((await call('POST', '/ads', { who: 'club', body: { ...basket, division: 'EXC' } })).status, 400);
+  // Même en écrivant directement dans la base.
+  await assert.rejects(db.query(`INSERT INTO ads (club_id, sport_code, position_code, division, title, description)
+    VALUES (1, 'football', 'PV', 'R1', 'Titre', 'Texte')`));
+  // Au basket, le pied fort n'a pas de sens : il est ignoré.
+  const created = await call('POST', '/ads', { who: 'club', body: { ...basket, foot: 'Gauche' } });
+  assert.equal(created.status, 201);
+  assert.equal((await call('GET', '/ads/' + created.body.id)).body.foot, null);
+  // Un joueur peut changer de sport, mais pas garder un poste sans sport.
+  const lea = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
+  const saved = await call('PATCH', '/profile', { who: 'player', body: { ...lea, sport_code: 'volley', position_code: 'LI', foot: 'Droit' } });
+  assert.equal(saved.body.profile.sport_code, 'volley');
+  assert.equal(saved.body.profile.foot, null);
+  assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...lea, position_code: 'LI' } })).status, 400);
+  assert.equal((await call('PATCH', '/profile', { who: 'player', body: lea })).body.profile.sport_code, null);
 });
 
 test('adresse inconnue : 404', async () => {

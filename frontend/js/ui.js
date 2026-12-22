@@ -1,4 +1,5 @@
 // Petites fonctions partagées par plusieurs pages.
+import { api } from "./api.js";
 
 // Crée un élément HTML : el("p", { class: "note" }, "Bonjour").
 // Le texte est ajouté comme du texte, jamais comme du HTML : un visiteur
@@ -27,21 +28,58 @@ export function since(isoDate) {
 
 export const STATUS = { pending: "En attente", accepted: "Acceptée", rejected: "Refusée" };
 
-export const bib = code => el("span", { class: "bib", "aria-hidden": "true" }, code);
+// La chasuble d'un poste. Le sport donne sa couleur.
+export const bib = (code, sport) => el("span", { class: "bib", "data-sport": sport, "aria-hidden": "true" }, code);
 
-// Une ligne de la liste d'annonces.
-export function adRow(ad) {
+// Une ligne de la liste d'annonces. showSport ajoute le nom du sport, quand la liste les mélange.
+export function adRow(ad, showSport) {
   return el("li", {},
     el("a", { class: "ad-row", href: `offre.html?id=${ad.id}` },
       el("span", { class: "division" }, ad.division),
-      bib(ad.position_code),
+      bib(ad.position_code, ad.sport_code),
       el("div", {}, el("h3", {}, ad.title), el("p", {}, `${ad.club}, ${ad.city}`)),
-      el("span", { class: "side" }, since(ad.created_at))));
+      el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, ad.sport) : null, el("p", {}, since(ad.created_at)))));
 }
 
-// Remplit un <select> avec les postes de la base.
-export function fillPositions(select, positions) {
-  select.append(...positions.map(position => el("option", { value: position.code }, position.label)));
+// Les 6 dernières annonces, sur l'accueil et sur la page d'un sport.
+export async function showLatest(url, { showSport = false } = {}) {
+  const status = document.getElementById("latest-status");
+  try {
+    const ads = await api("GET", url);
+    document.getElementById("latest").append(...ads.slice(0, 6).map(ad => adRow(ad, showSport)));
+    status.textContent = "Aucune annonce pour le moment. Reviens bientôt.";
+    status.hidden = ads.length > 0;
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+// Relie le choix du sport aux listes « poste » et « division », et au champ « pied fort ».
+// Renvoie la fonction de mise à jour, à appeler si on change le sport depuis le code.
+export function linkSport(sports, { sport, position, division, foot }) {
+  const lists = [
+    { select: position, key: "positions", text: item => item.label },
+    { select: division, key: "divisions", text: item => `${item.code} (${item.label})` },
+  ].filter(list => list.select);
+  lists.forEach(list => { list.first = list.select.options[0].text; });   // « Tous les postes », « Choisir »...
+  sport.append(...sports.map(item => el("option", { value: item.code }, item.label)));
+
+  function update() {
+    const chosen = sports.find(item => item.code === sport.value);
+    for (const { select, key, text, first } of lists) {
+      select.replaceChildren(
+        el("option", { value: "" }, chosen ? first : "Choisis un sport"),
+        ...(chosen ? chosen[key].map(item => el("option", { value: item.code }, text(item))) : []));
+      select.disabled = !chosen;
+    }
+    if (foot) {                                        // le pied fort ne concerne que le football
+      foot.disabled = sport.value !== "football";
+      foot.closest(".field").hidden = foot.disabled;
+    }
+  }
+  sport.addEventListener("change", update);
+  update();
+  return update;
 }
 
 // Le message quand une règle du HTML n'est pas respectée.

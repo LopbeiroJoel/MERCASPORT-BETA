@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { el } from "./ui.js";
 
 const page = location.pathname.split("/").pop() || "index.html";
+const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
 
 function link(href, text, className) {
   return el("a", { href, class: className, "aria-current": href === page ? "page" : null }, text);
@@ -14,7 +15,7 @@ async function logout() {
 }
 
 function drawHeader(account) {
-  const links = [link("offres.html", "Offres")];
+  const links = [link("offres.html", "Toutes les offres")];
   if (!account) {
     links.push(link("connexion.html", "Se connecter", "push"), link("inscription.html", "Créer un compte", "button"));
   } else {
@@ -32,16 +33,32 @@ function drawHeader(account) {
   }, "Menu");
 
   document.getElementById("site-header").replaceChildren(
-    el("div", { class: "wrap header-inner" }, el("a", { href: "index.html", class: "wordmark" }, "MercaSport"), toggle, menu));
+    el("div", { class: "wrap header-inner" }, el("a", { href: "index.html", class: "wordmark" }, "MercaSport"), toggle, menu),
+    drawTabs());
+}
+
+// Les onglets. Un nouveau sport dans la base apparaît ici tout seul.
+function drawTabs() {
+  return el("nav", { class: "wrap tabs", "aria-label": "Sports" },
+    el("ul", {}, ...sports.map(sport => el("li", {},
+      el("a", {
+        href: "sport.html?sport=" + sport.code,
+        "data-sport": sport.code,
+        "aria-current": sport.code === currentSport ? "page" : null,
+      }, sport.label)))));
 }
 
 document.getElementById("site-footer").append(
   el("div", { class: "wrap footer-inner" },
-    el("p", {}, "MercaSport, le mercato du football amateur."),
+    el("p", {}, "MercaSport, le mercato du sport amateur."),
     el("p", {}, "Projet étudiant EPITECH Strasbourg. Les annonces sont fictives.")));
 
-// Les pages attendent « account » pour savoir qui est connecté (null = visiteur).
-export const account = await api("GET", "/auth/me").catch(() => null);
+// Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
+// Promise.all lance les deux demandes en même temps, au lieu de l'une après l'autre.
+export const [account, sports] = await Promise.all([
+  api("GET", "/auth/me").catch(() => null),
+  api("GET", "/sports").catch(() => []),
+]);
 drawHeader(account);
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.

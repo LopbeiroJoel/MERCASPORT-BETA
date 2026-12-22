@@ -1,32 +1,24 @@
 // Annonces : chercher, lire, publier, clôturer.
 const express = require('express');
 const { requireRole } = require('../auth');
-const { DIVISIONS, FEET, HttpError, text, choice, id } = require('../validate');
+const { HttpError, text, id, sportFields } = require('../validate');
 
 // Le même début de requête sert à la liste et au détail.
 const SELECT_AD = `
   SELECT ads.id, ads.title, ads.description, ads.division, ads.foot, ads.is_open, ads.created_at,
-         ads.position_code, positions.label AS position,
+         ads.sport_code, sports.label AS sport,
+         ads.position_code, positions.label AS position, divisions.label AS division_label,
          clubs.id AS club_id, clubs.name AS club, clubs.city
   FROM ads
   JOIN clubs     ON clubs.id = ads.club_id
-  JOIN positions ON positions.code = ads.position_code`;
+  JOIN sports    ON sports.code = ads.sport_code
+  JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
+  JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division`;
 
 module.exports = pool => {
   const router = express.Router();
 
-  // Les 14 postes, avec le nombre d'annonces ouvertes : alimente le terrain de l'accueil.
-  router.get('/positions', async (req, res) => {
-    const { rows } = await pool.query(`
-      SELECT positions.code, positions.label, count(ads.id)::int AS open_ads
-      FROM positions
-      LEFT JOIN ads ON ads.position_code = positions.code AND ads.is_open
-      GROUP BY positions.code
-      ORDER BY positions.sort_order`);
-    res.json(rows);
-  });
-
-  // GET /ads?position=BU&division=R1&city=colmar&q=technique : chaque filtre est facultatif.
+  // GET /ads?sport=football&position=BU&division=R1&city=colmar&q=technique : chaque filtre est facultatif.
   router.get('/ads', async (req, res) => {
     const conditions = ['ads.is_open'];
     const values = [];
@@ -37,6 +29,7 @@ module.exports = pool => {
     // % et _ ont un sens spécial dans LIKE : on les neutralise.
     const contains = value => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 
+    if (read('sport')) add('ads.sport_code = ?', read('sport'));
     if (read('position')) add('ads.position_code = ?', read('position'));
     if (read('division')) add('ads.division = ?', read('division'));
     if (read('city')) add('clubs.city ILIKE ?', contains(read('city')));
@@ -70,28 +63,26 @@ module.exports = pool => {
   // Les annonces du club connecté, ouvertes ou clôturées.
   router.get('/my/ads', requireRole('club'), async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT ads.id, ads.title, ads.division, ads.is_open, ads.created_at, ads.position_code,
-             positions.label AS position,
+      SELECT ads.id, ads.title, ads.division, ads.is_open, ads.created_at,
+             ads.sport_code, sports.label AS sport, ads.position_code,
              count(applications.id)::int AS total,
              count(applications.id) FILTER (WHERE applications.status = 'pending')::int AS pending
       FROM ads
-      JOIN positions ON positions.code = ads.position_code
+      JOIN sports ON sports.code = ads.sport_code
       LEFT JOIN applications ON applications.ad_id = ads.id
       WHERE ads.club_id = $1
-      GROUP BY ads.id, positions.label
+      GROUP BY ads.id, sports.label
       ORDER BY ads.is_open DESC, ads.created_at DESC, ads.id DESC`, [req.user.club_id]);
     res.json(rows);
   });
 
   router.post('/ads', requireRole('club'), async (req, res) => {
-    const positions = await pool.query('SELECT code FROM positions');
+    const { sport, position, division, foot } = await sportFields(pool, req.body);
     const { rows } = await pool.query(`
-      INSERT INTO ads (club_id, position_code, division, foot, title, description)
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [
+      INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description)
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [
       req.user.club_id, // vient de la session : un club ne peut pas publier au nom d'un autre
-      choice(req.body, 'position_code', 'Poste', positions.rows.map(row => row.code)),
-      choice(req.body, 'division', 'Division', DIVISIONS),
-      choice(req.body, 'foot', 'Pied fort', FEET, { optional: true }),
+      sport, position, division, foot,
       text(req.body, 'title', 'Titre', { min: 5, max: 120 }),
       text(req.body, 'description', 'Description', { min: 30, max: 3000 }),
     ]);

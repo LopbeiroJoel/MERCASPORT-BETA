@@ -28,12 +28,14 @@ module.exports = pool => {
   router.get('/my/applications', requireRole('player'), async (req, res) => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
-             ads.id AS ad_id, ads.title, ads.division, ads.is_open, clubs.name AS club, clubs.city,
+             ads.id AS ad_id, ads.title, ads.division, ads.is_open, ads.sport_code, ads.position_code,
+             sports.label AS sport, clubs.name AS club, clubs.city,
              CASE WHEN applications.status = 'accepted' THEN users.email END AS club_email
       FROM applications
-      JOIN ads   ON ads.id = applications.ad_id
-      JOIN clubs ON clubs.id = ads.club_id
-      JOIN users ON users.id = clubs.user_id
+      JOIN ads    ON ads.id = applications.ad_id
+      JOIN sports ON sports.code = ads.sport_code
+      JOIN clubs  ON clubs.id = ads.club_id
+      JOIN users  ON users.id = clubs.user_id
       WHERE applications.player_id = $1
       ORDER BY applications.created_at DESC, applications.id DESC`, [req.user.player_id]);
     res.json(rows);
@@ -47,11 +49,12 @@ module.exports = pool => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
              players.first_name, players.last_name, players.city, players.phone, players.foot, players.bio,
-             positions.label AS position, users.email
+             sports.label AS sport, positions.label AS position, users.email
       FROM applications
       JOIN players        ON players.id = applications.player_id
       JOIN users          ON users.id = players.user_id
-      LEFT JOIN positions ON positions.code = players.position_code
+      LEFT JOIN sports    ON sports.code = players.sport_code
+      LEFT JOIN positions ON positions.sport_code = players.sport_code AND positions.code = players.position_code
       WHERE applications.ad_id = $1
       ORDER BY applications.created_at, applications.id`, [adId]);
     res.json(rows);

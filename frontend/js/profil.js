@@ -1,20 +1,21 @@
 // Profil du joueur ou du club.
 import { api } from "./api.js";
-import { account, requireAccount } from "./layout.js";
-import { onSubmit, fillPositions } from "./ui.js";
+import { account, sports, requireAccount } from "./layout.js";
+import { onSubmit, linkSport } from "./ui.js";
 
 if (requireAccount()) {
-  const status = document.getElementById("status");
   const form = document.getElementById(account.role + "-form");
   const success = form.querySelector(".form-success");
-  try {
-    if (account.role === "player") fillPositions(form.elements.position_code, await api("GET", "/positions"));
-    for (const field of form.elements) if (field.name) field.value = account.profile[field.name] ?? "";
-    status.hidden = true;
-    form.hidden = false;
-  } catch (error) {
-    status.textContent = error.message;
+
+  if (account.role === "player") {
+    const { sport_code, position_code, foot } = form.elements;
+    const updateSport = linkSport(sports, { sport: sport_code, position: position_code, foot });
+    sport_code.value = account.profile.sport_code ?? "";
+    updateSport();                                     // affiche les postes de ce sport avant de choisir le sien
   }
+  for (const field of form.elements) if (field.name) field.value = account.profile[field.name] ?? "";
+  document.getElementById("status").hidden = true;
+  form.hidden = false;
 
   form.addEventListener("input", () => { success.hidden = true; });
   onSubmit(form, async data => {
