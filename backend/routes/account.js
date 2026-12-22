@@ -1,6 +1,9 @@
-// Compte : inscription, connexion, déconnexion, profil.
+// Compte : inscription, connexion, déconnexion, profil, e-mail et mot de passe.
 const express = require('express');
-const { hashPassword, checkPassword, openSession, closeSession, requireRole } = require('../auth');
+const {
+  hashPassword, checkPassword, openSession, closeSession, closeSessions, requireRole,
+  createToken, linkToken, LINK_EXPIRED,
+} = require('../auth');
 const { HttpError, text, choice, email, password, sportFields } = require('../validate');
 
 // Limite les essais de mot de passe : 10 échecs en 15 minutes, puis pause.
@@ -8,7 +11,8 @@ const { HttpError, text, choice, email, password, sportFields } = require('../va
 const MAX_FAILURES = 10;
 const WINDOW = 15 * 60 * 1000;
 
-module.exports = pool => {
+// sendLink envoie un e-mail avec un lien : voir backend/mail.js.
+module.exports = (pool, sendLink) => {
   const router = express.Router();
   const failures = new Map();
   let fakeHash; // sert à répondre aussi lentement quand l'e-mail n'existe pas
@@ -19,7 +23,14 @@ module.exports = pool => {
       ? 'SELECT id, name, city, description FROM clubs WHERE user_id = $1'
       : 'SELECT id, first_name, last_name, city, phone, sport_code, position_code, foot, bio FROM players WHERE user_id = $1';
     const { rows } = await pool.query(table, [user.id]);
-    return { role: user.role, email: user.email, profile: rows[0] };
+    return { role: user.role, email: user.email, verified: user.verified, profile: rows[0] };
+  }
+
+  // Redemande le mot de passe avant une action sensible. « field » : le champ à signaler en cas d'erreur.
+  async function confirmPassword(userId, value, field) {
+    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+    const valid = typeof value === 'string' && value.length <= 200 && await checkPassword(value, rows[0].password_hash);
+    if (!valid) throw new HttpError(400, 'Mot de passe actuel incorrect.', field);
   }
 
   router.post('/auth/register', async (req, res) => {
@@ -36,17 +47,20 @@ module.exports = pool => {
     const profileSql = role === 'club'
       ? 'INSERT INTO clubs (user_id, city, name) SELECT id, $4, $5 FROM new_user RETURNING user_id'
       : 'INSERT INTO players (user_id, city, first_name, last_name) SELECT id, $4, $5, $6 FROM new_user RETURNING user_id';
+    let userId;
     try {
       const { rows } = await pool.query(`
         WITH new_user AS (
           INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id
         ) ${profileSql}`, [mail, await hashPassword(secret), role, city, ...names]);
-      await openSession(pool, res, rows[0].user_id);
+      userId = rows[0].user_id;
     } catch (error) {
       // 23505 est le code PostgreSQL de « cette valeur existe déjà ».
       if (error.code === '23505') throw new HttpError(409, 'Un compte existe déjà avec cet e-mail. Connecte-toi.', 'email');
       throw error;
     }
+    await openSession(pool, res, userId);
+    await sendLink('verify', mail, await createToken(pool, userId, 'verify', mail));
     res.status(201).json({ role });
   });
 
@@ -85,6 +99,90 @@ module.exports = pool => {
   // Qui est connecté ? null pour un visiteur : ce n'est pas une erreur.
   router.get('/auth/me', async (req, res) => {
     res.json(req.user ? await findAccount(req.user) : null);
+  });
+
+  // ----- Confirmer son adresse e-mail -----
+
+  // Renvoyer le lien de confirmation. L'ancien lien ne marche plus.
+  router.post('/auth/send-verification', requireRole('player', 'club'), async (req, res) => {
+    if (req.user.verified) throw new HttpError(409, 'Ton adresse e-mail est déjà confirmée.');
+    await sendLink('verify', req.user.email, await createToken(pool, req.user.id, 'verify', req.user.email));
+    res.json({ message: `Un nouveau lien vient d’être envoyé à ${req.user.email}.` });
+  });
+
+  // La page verifier-email.html envoie ici le jeton du lien.
+  // Le compte prend l'adresse à qui le lien a été envoyé : c'est aussi ce qui sert à changer d'e-mail.
+  router.post('/auth/verify-email', async (req, res) => {
+    const hash = linkToken(req.body);
+    try {
+      // Une seule requête : le lien est effacé (DELETE) et le compte mis à jour (UPDATE).
+      // Un lien expiré est effacé lui aussi, mais ne met rien à jour.
+      const { rows } = await pool.query(`
+        WITH used AS (
+          DELETE FROM tokens WHERE token_hash = $1 AND purpose = 'verify' RETURNING user_id, email, expires_at
+        )
+        UPDATE users SET email = used.email, email_verified_at = now()
+        FROM used WHERE users.id = used.user_id AND used.expires_at > now()
+        RETURNING users.email`, [hash]);
+      if (!rows[0]) throw new HttpError(400, LINK_EXPIRED);
+      res.json({ email: rows[0].email });
+    } catch (error) {
+      // Quelqu'un s'est inscrit avec cette adresse entre-temps : rien n'est modifié.
+      if (error.code === '23505') throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.');
+      throw error;
+    }
+  });
+
+  // ----- Mot de passe oublié -----
+
+  router.post('/auth/forgot-password', async (req, res) => {
+    const mail = email(req.body);
+    const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [mail]);
+    if (rows[0]) await sendLink('reset', mail, await createToken(pool, rows[0].id, 'reset'));
+    // Même réponse dans les deux cas : on ne révèle pas quels e-mails sont inscrits.
+    res.json({ message: 'Si un compte existe avec cette adresse, un lien vient de lui être envoyé. Il est valable 1 heure.' });
+  });
+
+  // La page nouveau-mot-de-passe.html envoie ici le jeton et le nouveau mot de passe.
+  router.post('/auth/reset-password', async (req, res) => {
+    const hash = linkToken(req.body);
+    const secret = password(req.body);   // vérifié avant d'utiliser le lien : une faute de frappe ne le gâche pas
+    // Ouvrir le lien prouve qu'on lit cette boîte e-mail : l'adresse devient confirmée.
+    const { rows } = await pool.query(`
+      WITH used AS (
+        DELETE FROM tokens WHERE token_hash = $1 AND purpose = 'reset' RETURNING user_id, expires_at
+      )
+      UPDATE users SET password_hash = $2, email_verified_at = COALESCE(email_verified_at, now())
+      FROM used WHERE users.id = used.user_id AND used.expires_at > now()
+      RETURNING users.id`, [hash, await hashPassword(secret)]);
+    if (!rows[0]) throw new HttpError(400, LINK_EXPIRED);
+    await closeSessions(pool, rows[0].id);   // tous les navigateurs connectés à ce compte sont déconnectés
+    res.json({ ok: true });
+  });
+
+  // ----- Depuis le profil -----
+
+  // Changer de mot de passe : l'ancien est demandé. Les autres navigateurs sont déconnectés.
+  router.patch('/auth/password', requireRole('player', 'club'), async (req, res) => {
+    const secret = password(req.body);
+    await confirmPassword(req.user.id, req.body?.current_password, 'current_password');
+    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(secret), req.user.id]);
+    await closeSessions(pool, req.user.id, req);   // sauf celui qui fait la demande
+    await pool.query("DELETE FROM tokens WHERE user_id = $1 AND purpose = 'reset'", [req.user.id]);
+    res.json({ ok: true });
+  });
+
+  // Changer d'e-mail : un lien part à la nouvelle adresse, qui ne remplace l'ancienne qu'une fois ouvert.
+  // Le mot de passe est demandé : sinon, quelqu'un qui trouve une session ouverte pourrait
+  // mettre son adresse, puis faire « mot de passe oublié » et prendre le compte.
+  router.patch('/auth/email', requireRole('player', 'club'), async (req, res) => {
+    const mail = email(req.body);
+    await confirmPassword(req.user.id, req.body?.password, 'password');
+    if (mail === req.user.email) throw new HttpError(400, 'C’est déjà ton adresse e-mail.', 'email');
+    const taken = await pool.query('SELECT 1 FROM users WHERE email = $1', [mail]);
+    if (taken.rows[0]) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email');
+    await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail));
+    res.json({ message: `Un lien vient d’être envoyé à ${mail}. Ton adresse changera quand tu l’auras ouvert.` });
   });
 
   // PATCH = modifier une donnée qui existe déjà.

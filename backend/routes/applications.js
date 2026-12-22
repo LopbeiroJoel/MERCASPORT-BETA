@@ -1,13 +1,13 @@
 // Candidatures : postuler, suivre, répondre.
 const express = require('express');
-const { requireRole } = require('../auth');
+const { requireRole, requireVerified } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
 
 module.exports = pool => {
   const router = express.Router();
 
   // Un joueur postule.
-  router.post('/ads/:id/applications', requireRole('player'), async (req, res) => {
+  router.post('/ads/:id/applications', requireRole('player'), requireVerified, async (req, res) => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
     const ad = await pool.query('SELECT is_open FROM ads WHERE id = $1', [adId]);

@@ -1,6 +1,6 @@
 // Annonces : chercher, lire, publier, clôturer.
 const express = require('express');
-const { requireRole } = require('../auth');
+const { requireRole, requireVerified } = require('../auth');
 const { HttpError, text, id, sportFields } = require('../validate');
 
 // Le même début de requête sert à la liste et au détail.
@@ -76,7 +76,7 @@ module.exports = pool => {
     res.json(rows);
   });
 
-  router.post('/ads', requireRole('club'), async (req, res) => {
+  router.post('/ads', requireRole('club'), requireVerified, async (req, res) => {
     const { sport, position, division, foot } = await sportFields(pool, req.body);
     const { rows } = await pool.query(`
       INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description)

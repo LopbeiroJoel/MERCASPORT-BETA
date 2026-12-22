@@ -59,6 +59,13 @@ async function closeSession(pool, req, res) {
   res.clearCookie(COOKIE, cookieOptions);
 }
 
+// Ferme toutes les sessions d'un compte, sauf celle de la demande « keep » si on la donne.
+async function closeSessions(pool, userId, keep = null) {
+  const token = keep && readToken(keep);
+  await pool.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash IS DISTINCT FROM $2',
+    [userId, token ? fingerprint(token) : null]);
+}
+
 // Remplit req.user avec le compte connecté, ou null pour un visiteur.
 function readSession(pool) {
   return async (req, res, next) => {
@@ -66,7 +73,8 @@ function readSession(pool) {
     const token = readToken(req);
     if (token) {
       const { rows } = await pool.query(`
-        SELECT users.id, users.email, users.role, players.id AS player_id, clubs.id AS club_id
+        SELECT users.id, users.email, users.role, users.email_verified_at IS NOT NULL AS verified,
+               players.id AS player_id, clubs.id AS club_id
         FROM sessions
         JOIN users        ON users.id = sessions.user_id
         LEFT JOIN players ON players.user_id = users.id
@@ -90,4 +98,39 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { hashPassword, checkPassword, openSession, closeSession, readSession, requireRole };
+// À placer après requireRole : bloque tant que l'adresse e-mail n'est pas confirmée.
+function requireVerified(req, res, next) {
+  if (!req.user.verified) {
+    throw new HttpError(403, 'Confirme d’abord ton adresse e-mail : ouvre le lien reçu, ou demande-en un nouveau dans ton profil.');
+  }
+  next();
+}
+
+// ----- Liens envoyés par e-mail -----
+// Même principe que les sessions : le jeton part dans l'e-mail, la base n'en garde que l'empreinte.
+// verify : confirmer une adresse (24 h). reset : choisir un nouveau mot de passe (1 h).
+const TOKEN_HOURS = { verify: 24, reset: 1 };
+const LINK_EXPIRED = 'Ce lien a expiré ou a déjà servi. Demande-en un nouveau.';
+
+// Crée un lien et renvoie son jeton. Il remplace le lien précédent du même type : seul le dernier marche.
+async function createToken(pool, userId, purpose, email = null) {
+  const token = randomBytes(32).toString('hex');
+  await pool.query('DELETE FROM tokens WHERE expires_at < now() OR (user_id = $1 AND purpose = $2)', [userId, purpose]);
+  await pool.query(`
+    INSERT INTO tokens (token_hash, user_id, purpose, email, expires_at)
+    VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5::int))`,
+  [fingerprint(token), userId, purpose, email, TOKEN_HOURS[purpose]]);
+  return token;
+}
+
+// Lit le jeton envoyé par la page (64 caractères de 0 à 9 et de a à f) et renvoie son empreinte.
+function linkToken(body) {
+  const token = body?.token;
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new HttpError(400, LINK_EXPIRED);
+  return fingerprint(token);
+}
+
+module.exports = {
+  hashPassword, checkPassword, openSession, closeSession, closeSessions, readSession, requireRole, requireVerified,
+  createToken, linkToken, LINK_EXPIRED,
+};

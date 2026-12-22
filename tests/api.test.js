@@ -10,6 +10,15 @@ const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 
 let db, server, base;
 const people = {}; // le cookie de chaque compte de test
 
+// Aucun e-mail ne doit partir pendant les tests, même si une clé traîne dans le terminal.
+delete process.env.BREVO_API_KEY;
+const sent = []; // les e-mails que le site aurait envoyés
+
+// Le jeton du dernier e-mail reçu par cette adresse : il est placé après le « # » du lien.
+function lastToken(to) {
+  return sent.findLast(message => message.to === to)?.text.match(/#([a-f0-9]{64})/)?.[1];
+}
+
 // Appelle l'API et renvoie { status, body }. « who » est le compte utilisé.
 async function call(method, url, { who, body, raw } = {}) {
   const response = await fetch(base + url, {
@@ -21,6 +30,23 @@ async function call(method, url, { who, body, raw } = {}) {
   return { status: response.status, body: await response.json(), cookie: cookie?.split(';')[0], fullCookie: cookie };
 }
 
+// Crée un compte joueur (ou club avec role: 'club') et garde son cookie sous ce nom.
+async function signUp(name, changes) {
+  const result = await call('POST', '/auth/register', { body: { ...player, ...changes } });
+  assert.equal(result.status, 201);
+  people[name] = result.cookie;
+}
+const verify = token => call('POST', '/auth/verify-email', { body: { token } });
+const login = (email, password) => call('POST', '/auth/login', { body: { email, password } });
+// Combien d'heures il reste à ce lien, d'après la base.
+async function hoursLeft(email) {
+  const { rows } = await db.query(`SELECT extract(epoch FROM tokens.expires_at - now())::float / 3600 AS hours
+    FROM tokens JOIN users ON users.id = tokens.user_id WHERE users.email = $1`, [email]);
+  return rows.map(row => row.hours);
+}
+const expire = email => db.query(`UPDATE tokens SET expires_at = now() - INTERVAL '1 minute'
+  WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+
 const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
 const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat' };
 const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
@@ -30,10 +56,14 @@ before(async () => {
   db = new PGlite();
   await db.exec(read('schema.sql'));
   await db.exec(read('seed.sql'));
-  server = await new Promise(resolve => { const s = createApp(db).listen(0, () => resolve(s)); });
+  const sendMail = async message => { sent.push(message); };
+  server = await new Promise(resolve => { const s = createApp(db, { sendMail }).listen(0, () => resolve(s)); });
   base = `http://localhost:${server.address().port}`;
   people.player = (await call('POST', '/auth/register', { body: player })).cookie;
   people.club = (await call('POST', '/auth/register', { body: club })).cookie;
+  // Les deux comptes principaux confirment leur e-mail, sinon ils ne pourraient ni postuler ni publier.
+  await verify(lastToken('lea@test.fr'));
+  await verify(lastToken('club@test.fr'));
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
 after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
@@ -198,6 +228,155 @@ test('données de démo : aucun ancien nom de club de football', async () => {
   const old = ['Hégenheim', 'Strasbourg SUC', 'Colmar', 'Saint-Louis', 'Robertsau', 'Ittenheim', 'Mulhouse',
     'Truchtersheim', 'Belfort', 'Hirsingue', 'Huningue', 'AS Thomas', 'Coteaux'];
   for (const { name } of rows) assert.ok(old.every(word => !name.includes(word)), name);
+});
+
+test('inscription : un lien de vérification part, valable 24 h, jeton jamais en clair', async () => {
+  await signUp('fresh', { email: 'nouveau@test.fr' });
+  assert.equal((await call('GET', '/auth/me', { who: 'fresh' })).body.verified, false);
+  const message = sent.findLast(item => item.to === 'nouveau@test.fr');
+  assert.match(message.subject, /confirme/i);
+  assert.match(message.text, /\/verifier-email\.html#[a-f0-9]{64}/);
+  const { rows } = await db.query(`SELECT token_hash FROM tokens
+    JOIN users ON users.id = tokens.user_id WHERE users.email = 'nouveau@test.fr'`);
+  assert.equal(rows.length, 1);
+  assert.notEqual(rows[0].token_hash, lastToken('nouveau@test.fr'));   // seulement l'empreinte
+  const [hours] = await hoursLeft('nouveau@test.fr');
+  assert.ok(hours > 23.9 && hours <= 24, String(hours));
+});
+
+test('e-mail non vérifié : on navigue, mais on ne postule pas et on ne publie pas', async () => {
+  await signUp('unverifiedPlayer', { email: 'joueur-nv@test.fr' });
+  await signUp('unverifiedClub', { ...club, email: 'club-nv@test.fr' });
+  assert.equal((await call('GET', '/ads/1', { who: 'unverifiedPlayer' })).status, 200);
+  const refused = await call('POST', '/ads/1/applications', { who: 'unverifiedPlayer', body: { message } });
+  assert.equal(refused.status, 403);
+  assert.match(refused.body.error, /e-mail/);
+  assert.equal((await call('POST', '/ads', { who: 'unverifiedClub', body: ad })).status, 403);
+
+  assert.equal((await verify(lastToken('joueur-nv@test.fr'))).status, 200);
+  assert.equal((await verify(lastToken('club-nv@test.fr'))).status, 200);
+  assert.equal((await call('GET', '/auth/me', { who: 'unverifiedPlayer' })).body.verified, true);
+  assert.equal((await call('POST', '/ads/1/applications', { who: 'unverifiedPlayer', body: { message } })).status, 201);
+  assert.equal((await call('POST', '/ads', { who: 'unverifiedClub', body: ad })).status, 201);
+});
+
+test('lien de vérification : une seule fois, refusé s’il a expiré, renvoyé sur demande', async () => {
+  await signUp('v', { email: 'verif@test.fr' });
+  const first = lastToken('verif@test.fr');
+
+  // Renvoyer le lien : réservé à la personne connectée ; l'ancien lien ne marche plus.
+  assert.equal((await call('POST', '/auth/send-verification')).status, 401);
+  assert.equal((await call('POST', '/auth/send-verification', { who: 'v' })).status, 200);
+  const second = lastToken('verif@test.fr');
+  assert.notEqual(second, first);
+  assert.equal((await verify(first)).status, 400);
+
+  // Un lien expiré est refusé.
+  await expire('verif@test.fr');
+  assert.equal((await verify(second)).status, 400);
+  assert.equal((await call('GET', '/auth/me', { who: 'v' })).body.verified, false);
+
+  // Un lien valable marche une seule fois.
+  await call('POST', '/auth/send-verification', { who: 'v' });
+  const third = lastToken('verif@test.fr');
+  assert.equal((await verify(third)).status, 200);
+  assert.equal((await verify(third)).status, 400);
+  assert.equal((await call('GET', '/auth/me', { who: 'v' })).body.verified, true);
+  assert.equal((await call('POST', '/auth/send-verification', { who: 'v' })).status, 409);
+  assert.equal((await verify('abc')).status, 400);
+  assert.equal((await call('POST', '/auth/verify-email', { body: {} })).status, 400);
+});
+
+test('mot de passe oublié : même réponse, lien d’1 h, une seule fois, sessions fermées', async () => {
+  await signUp('forgot', { email: 'oubli@test.fr' });
+  const count = sent.length;
+  const unknown = await call('POST', '/auth/forgot-password', { body: { email: 'personne@test.fr' } });
+  const known = await call('POST', '/auth/forgot-password', { body: { email: ' Oubli@test.fr ' } });
+  assert.equal(unknown.status, 200);
+  assert.deepEqual(unknown.body, known.body);           // rien ne dit si le compte existe
+  assert.equal(sent.length, count + 1);                 // seul le vrai compte reçoit un e-mail
+  assert.match(sent.at(-1).text, /\/nouveau-mot-de-passe\.html#[a-f0-9]{64}/);
+  const token = lastToken('oubli@test.fr');
+  const hours = await hoursLeft('oubli@test.fr');
+  assert.ok(hours.some(value => value > 0.9 && value <= 1), String(hours));
+
+  const reset = password => call('POST', '/auth/reset-password', { body: { token, password } });
+  assert.equal((await reset('court')).status, 400);     // refusé, mais le lien reste valable
+  assert.equal((await reset('nouveau-secret')).status, 200);
+  assert.equal((await reset('encore-un-autre')).status, 400);                 // déjà utilisé
+  assert.equal((await call('GET', '/auth/me', { who: 'forgot' })).body, null); // sessions fermées
+  assert.equal((await login('oubli@test.fr', player.password)).status, 401);
+  assert.equal((await login('oubli@test.fr', 'nouveau-secret')).status, 200);
+
+  // Un lien expiré est refusé.
+  await call('POST', '/auth/forgot-password', { body: { email: 'oubli@test.fr' } });
+  await expire('oubli@test.fr');
+  const late = await call('POST', '/auth/reset-password', { body: { token: lastToken('oubli@test.fr'), password: 'trop-tard-1234' } });
+  assert.equal(late.status, 400);
+  assert.equal((await call('POST', '/auth/forgot-password', { body: { email: 'pasunmail' } })).status, 400);
+});
+
+test('changer de mot de passe : l’ancien est demandé, les autres sessions sont fermées', async () => {
+  await signUp('here', { email: 'change@test.fr' });
+  people.elsewhere = (await login('change@test.fr', player.password)).cookie;
+  await call('POST', '/auth/forgot-password', { body: { email: 'change@test.fr' } });
+  const pendingReset = lastToken('change@test.fr');
+
+  const change = (who, body) => call('PATCH', '/auth/password', { who, body });
+  assert.equal((await change(undefined, { current_password: player.password, password: 'nouveau-secret' })).status, 401);
+  const wrong = await change('here', { current_password: 'pas-le-bon-mot', password: 'nouveau-secret' });
+  assert.equal(wrong.status, 400);
+  assert.equal(wrong.body.field, 'current_password');
+  assert.equal((await change('here', { current_password: player.password, password: 'court' })).status, 400);
+  assert.equal((await change('here', { current_password: player.password, password: 'nouveau-secret' })).status, 200);
+
+  assert.notEqual((await call('GET', '/auth/me', { who: 'here' })).body, null);     // celle-ci reste ouverte
+  assert.equal((await call('GET', '/auth/me', { who: 'elsewhere' })).body, null);   // les autres sont fermées
+  assert.equal((await login('change@test.fr', 'nouveau-secret')).status, 200);
+  // Un lien « mot de passe oublié » demandé avant ne sert plus.
+  const old = await call('POST', '/auth/reset-password', { body: { token: pendingReset, password: 'autre-secret-1' } });
+  assert.equal(old.status, 400);
+});
+
+test('changer d’e-mail : la nouvelle adresse est vérifiée avant de remplacer l’ancienne', async () => {
+  await signUp('mover', { email: 'ancien@test.fr' });
+  const change = (who, body) => call('PATCH', '/auth/email', { who, body });
+  assert.equal((await change(undefined, { email: 'x@test.fr', password: player.password })).status, 401);
+  assert.equal((await change('mover', { email: 'x@test.fr', password: 'pas-le-bon-mot' })).status, 400);
+  assert.equal((await change('mover', { email: 'club@test.fr', password: player.password })).status, 409);
+  assert.equal((await change('mover', { email: 'ancien@test.fr', password: player.password })).status, 400);
+  assert.equal((await change('mover', { email: 'Nouveau-Mail@test.fr', password: player.password })).status, 200);
+
+  assert.equal(sent.at(-1).to, 'nouveau-mail@test.fr');
+  assert.equal((await call('GET', '/auth/me', { who: 'mover' })).body.email, 'ancien@test.fr');   // pas encore
+  assert.equal((await verify(lastToken('nouveau-mail@test.fr'))).status, 200);
+  const me = (await call('GET', '/auth/me', { who: 'mover' })).body;
+  assert.equal(me.email, 'nouveau-mail@test.fr');
+  assert.equal(me.verified, true);
+  assert.equal((await login('nouveau-mail@test.fr', player.password)).status, 200);
+  assert.equal((await login('ancien@test.fr', player.password)).status, 401);
+});
+
+test('e-mails : affichés dans le terminal sans clé Brevo ; un échec d’envoi ne bloque pas le site', async () => {
+  const start = async options => new Promise(resolve => { const s = createApp(db, options).listen(0, () => resolve(s)); });
+  const register = (s, email) => fetch(`http://localhost:${s.address().port}/auth/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...player, email }) });
+  const printed = [];
+  const { log, error } = console;
+  console.log = (...args) => printed.push(args.join(' '));
+  console.error = (...args) => printed.push(args.join(' '));
+  try {
+    const quiet = await start({});                                     // sans clé : le terminal
+    assert.equal((await register(quiet, 'terminal@test.fr')).status, 201);
+    quiet.closeAllConnections(); quiet.close();
+    const broken = await start({ sendMail: async () => { throw new Error('Brevo injoignable'); } });
+    assert.equal((await register(broken, 'panne@test.fr')).status, 201);
+    broken.closeAllConnections(); broken.close();
+  } finally {
+    Object.assign(console, { log, error });
+  }
+  assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html#/.test(line)), printed.join('\n'));
+  assert.ok(printed.some(line => line.includes('Brevo injoignable')), printed.join('\n'));
 });
 
 test('adresse inconnue : 404', async () => {

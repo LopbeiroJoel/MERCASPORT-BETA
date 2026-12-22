@@ -158,3 +158,6 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 .applicants p { margin: 0.35rem 0 0.6rem; }
 .applicants .prose { font-size: 1rem; line-height: 1.55; }
 @media (max-width: 40rem) { .ad-tools { padding-left: 0; } .applicants { margin-inline: 0; padding-left: 1rem; } }
+
+/* ----- Profil : adresse e-mail et mot de passe ----- */
+.settings h2 { margin: 3rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--ligne); font-size: 1.5rem; }

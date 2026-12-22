@@ -1,5 +1,6 @@
 -- Données fictives pour essayer le site. Aucune de ces annonces n'est réelle.
 -- Tous les comptes ont le mot de passe « mercasport » : ne pas lancer ce fichier sur le site en ligne.
+-- Leurs adresses sont marquées comme confirmées, pour pouvoir postuler et publier tout de suite.
 BEGIN;
 
 -- Les clubs : on crée d'abord les comptes, puis les fiches qui s'y rattachent.
@@ -24,8 +25,8 @@ INSERT INTO demo_clubs VALUES
   ('Handball de la Bruche', 'Molsheim', 'bruche@mercasport.example'),
   ('Omnisports de l''Ill', 'Strasbourg', 'ill@mercasport.example');   -- un club, plusieurs sports
 
-INSERT INTO users (email, password_hash, role)
-SELECT email, 'a5b895bc61d7d40e9643503dc9cf28ae:63f307c8e318032b2d95c4c2c08c3cbead3374c7e74415d1de48ff3fe23ab5c3', 'club' FROM demo_clubs;
+INSERT INTO users (email, password_hash, role, email_verified_at)
+SELECT email, 'a5b895bc61d7d40e9643503dc9cf28ae:63f307c8e318032b2d95c4c2c08c3cbead3374c7e74415d1de48ff3fe23ab5c3', 'club', now() FROM demo_clubs;
 
 INSERT INTO clubs (user_id, name, city, description)
 SELECT users.id, demo_clubs.name, demo_clubs.city, 'Club amateur de ' || demo_clubs.city || '.'
@@ -39,8 +40,8 @@ INSERT INTO demo_players VALUES
   ('Matteo', 'GrosBras', 'Strasbourg', 'matteo@mercasport.example', 'football', 'MC', 'Gauche', 'Milieu qui court beaucoup et qui parle beaucoup.'),
   ('Lina', 'Weber', 'Sélestat', 'lina@mercasport.example', 'basket', 'MJ', NULL, 'Meneuse, dix ans de basket. J''aime courir et faire jouer les autres.');
 
-INSERT INTO users (email, password_hash, role)
-SELECT email, 'a5b895bc61d7d40e9643503dc9cf28ae:63f307c8e318032b2d95c4c2c08c3cbead3374c7e74415d1de48ff3fe23ab5c3', 'player' FROM demo_players;
+INSERT INTO users (email, password_hash, role, email_verified_at)
+SELECT email, 'a5b895bc61d7d40e9643503dc9cf28ae:63f307c8e318032b2d95c4c2c08c3cbead3374c7e74415d1de48ff3fe23ab5c3', 'player', now() FROM demo_players;
 
 INSERT INTO players (user_id, first_name, last_name, city, sport_code, position_code, foot, bio)
 SELECT users.id, first_name, last_name, city, sport_code, position_code, foot, bio

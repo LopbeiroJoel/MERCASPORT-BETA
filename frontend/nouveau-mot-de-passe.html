@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nouveau mot de passe, MercaSport</title>
+  <meta name="description" content="Choisis un nouveau mot de passe.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section narrow">
+      <h1>Nouveau mot de passe</h1>
+      <p id="status" role="status" hidden></p>
+      <form id="form" novalidate hidden>
+        <p class="form-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="password">Nouveau mot de passe</label>
+        <input id="password" name="password" aria-describedby="password-hint" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+        <small id="password-hint">10 caractères minimum. Tous les appareils connectés à ton compte seront déconnectés.</small>
+      </div>
+        <button class="button" type="submit">Enregistrer</button>
+      </form>
+      <p id="help" hidden><a href="mot-de-passe-oublie.html">Lien expiré ? En demander un nouveau</a></p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/nouveau-mot-de-passe.js"></script>
+</body>
+</html>

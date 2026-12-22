@@ -62,6 +62,26 @@ export const account = me;
 export const sports = allSports;
 drawHeader(account);
 
+// Tant que l'adresse e-mail n'est pas confirmée, un bandeau le rappelle en haut de chaque page.
+function drawEmailNotice() {
+  const action = account.role === "club" ? "publier une annonce" : "postuler";
+  const text = el("p", {}, `Confirme ton adresse e-mail pour pouvoir ${action} : ouvre le lien envoyé à ${account.email}. `);
+  const resend = el("button", {
+    type: "button", class: "link-button",
+    onclick: async () => {
+      resend.disabled = true;
+      try {
+        text.textContent = (await api("POST", "/auth/send-verification")).message;
+      } catch (error) {
+        text.textContent = error.message;
+      }
+    },
+  }, "Renvoyer le lien");
+  text.append(resend);
+  document.getElementById("main").prepend(el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, text)));
+}
+if (account && !account.verified && page !== "verifier-email.html") drawEmailNotice();
+
 // En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, "Site de démonstration : les clubs et les annonces sont fictifs."));
 

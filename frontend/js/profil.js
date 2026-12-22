@@ -23,4 +23,28 @@ if (requireAccount()) {
     await api("PATCH", "/profile", data);
     success.hidden = false;
   });
+
+  // Adresse e-mail et mot de passe : les mêmes pour les joueurs et les clubs.
+  document.getElementById("email-status").textContent = account.verified
+    ? `Ton adresse : ${account.email} (confirmée).`
+    : `Ton adresse : ${account.email} (pas encore confirmée).`;
+  document.getElementById("settings").hidden = false;
+
+  const emailForm = document.getElementById("email-form");
+  const emailSuccess = emailForm.querySelector(".form-success");
+  onSubmit(emailForm, async data => {
+    emailSuccess.hidden = true;
+    emailSuccess.textContent = (await api("PATCH", "/auth/email", data)).message;
+    emailSuccess.hidden = false;
+    emailForm.reset();                                 // vide les champs, dont le mot de passe
+  });
+
+  const passwordForm = document.getElementById("password-form");
+  const passwordSuccess = passwordForm.querySelector(".form-success");
+  onSubmit(passwordForm, async data => {
+    passwordSuccess.hidden = true;
+    await api("PATCH", "/auth/password", data);
+    passwordSuccess.hidden = false;
+    passwordForm.reset();
+  });
 }

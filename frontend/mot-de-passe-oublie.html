@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mot de passe oublié, MercaSport</title>
+  <meta name="description" content="Reçois un lien pour choisir un nouveau mot de passe.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section narrow">
+      <h1>Mot de passe oublié</h1>
+      <form id="form" novalidate>
+        <p>Indique l’adresse e-mail de ton compte : on t’envoie un lien pour choisir un nouveau mot de passe.</p>
+        <p class="form-error" role="alert" hidden></p>
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="255" required>
+      </div>
+        <button class="button" type="submit">Recevoir le lien</button>
+        <p class="form-success" role="status" hidden></p>
+      </form>
+      <p><a href="connexion.html">Retour à la connexion</a></p>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/mot-de-passe-oublie.js"></script>
+</body>
+</html>

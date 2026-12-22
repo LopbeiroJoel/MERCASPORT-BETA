@@ -16,6 +16,10 @@ Ouvre http://localhost:3000. Pas besoin d'installer PostgreSQL.
 Les clubs et les annonces de la démo sont inventés ; le bas de page le rappelle.
 `Ctrl + C` arrête le site et efface ce que tu as créé.
 
+En démo, aucun e-mail ne part : ils s'affichent dans le terminal. Pour confirmer un nouveau compte
+ou tester « mot de passe oublié », copie le lien du terminal dans le navigateur.
+Les comptes de démo ci-dessous ont déjà une adresse confirmée.
+
 | Compte de démo | E-mail | Mot de passe |
 |---|---|---|
 | Joueur | `thomas@mercasport.example` | `mercasport` |
@@ -35,10 +39,11 @@ Les clubs et les annonces de la démo sont inventés ; le bas de page le rappell
 
 | Je cherche | Fichier |
 |---|---|
-| Les 9 tables, la liste des sports, postes et divisions | `database/schema.sql` |
+| Les 10 tables, la liste des sports, postes et divisions | `database/schema.sql` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
-| Les mots de passe et la connexion | `backend/auth.js` |
+| Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
+| Le texte des e-mails et leur envoi | `backend/mail.js` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
@@ -51,6 +56,7 @@ Les clubs et les annonces de la démo sont inventés ; le bas de page le rappell
 
 ```
 users ─── sessions
+  ├────── tokens   (les liens envoyés par e-mail)
   ├────── players ─── applications ─── ads
   └────── clubs ────────────────────────┘
 
@@ -60,6 +66,9 @@ sports ──┬── positions   (utilisés par players et ads)
 
 Un compte (`users`) a une fiche joueur **ou** une fiche club. Un club publie des annonces (`ads`),
 chacune pour un sport, un poste et une division. Une candidature (`applications`) relie un joueur à une annonce.
+
+Un lien envoyé par e-mail (`tokens`) sert à confirmer une adresse (24 h) ou à choisir un nouveau
+mot de passe (1 h). Comme pour `sessions`, la base n'en garde que l'empreinte, et un lien qui a servi est effacé.
 
 Un club n'a pas de sport attitré : il le choisit à chaque annonce, car certains clubs en ont plusieurs.
 La base refuse un poste ou une division qui n'appartient pas au sport de l'annonce.
@@ -82,37 +91,61 @@ L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seul
 | `GET /ads/:id` | tous | lire une annonce |
 | `GET /clubs/:id/ads` | tous | les annonces ouvertes d'un club |
 | `POST /auth/register`, `/auth/login`, `/auth/logout` | tous | compte |
-| `GET /auth/me` | tous | qui est connecté (`null` sinon) |
+| `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
+| `POST /auth/send-verification` | connecté | renvoyer le lien de confirmation |
+| `POST /auth/verify-email` | tous | confirmer une adresse avec le jeton du lien |
+| `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
+| `POST /auth/reset-password` | tous | choisir un nouveau mot de passe avec le jeton du lien |
+| `PATCH /auth/password` | connecté | changer de mot de passe (l'ancien est demandé) |
+| `PATCH /auth/email` | connecté | changer d'e-mail (mot de passe demandé, nouvelle adresse à confirmer) |
 | `PATCH /profile` | connecté | modifier sa fiche |
-| `POST /ads/:id/applications` | joueur | postuler |
+| `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
 | `GET /my/applications` | joueur | ses candidatures |
-| `POST /ads` | club | publier |
+| `POST /ads` | club, e-mail confirmé | publier |
 | `PATCH /ads/:id` | club | clôturer ou rouvrir |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
 
 Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas connecté,
-`403` mauvais type de compte, `404` introuvable, `409` déjà fait, `429` trop d'essais.
+`403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait, `429` trop d'essais.
 
 ## Tests
 
 `npm test` crée une base temporaire et vérifie l'API, y compris qu'un club ne peut pas lire
-les candidatures d'un autre.
+les candidatures d'un autre. Aucun e-mail ne part : les tests lisent les liens dans une liste.
 
 ## Avec une vraie base PostgreSQL
 
 La V2 a besoin d'une base **neuve**. Sa variable s'appelle `DATABASE_URL_V2`, exprès :
 elle ne peut pas se brancher par erreur sur la base de la V1.
 
-1. Copie `.env.example` sous le nom `.env` (ou ajoute la ligne à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
+1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. `npm run db:setup` crée les tables. Ajoute `-- --demo` pour les données fictives, **jamais sur le site en ligne** : leur mot de passe est public.
 3. `npm start`.
 
+Si tu as déjà créé une base V2 avant l'arrivée des e-mails, elle n'a pas la table `tokens` : recrée-la.
+
 Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la V2 ne démarre pas.
+
+## Les e-mails
+
+`backend/mail.js` est le seul fichier qui envoie des e-mails. Il utilise trois variables :
+
+| Variable | Rôle |
+|---|---|
+| `BREVO_API_KEY` | la clé du compte Brevo, le service qui envoie les e-mails |
+| `MAIL_FROM` | l'adresse d'expédition, validée dans Brevo |
+| `APP_URL` | l'adresse du site, pour fabriquer les liens (ex. `https://mercasport.fr`) |
+
+Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
+Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
+Si un envoi échoue, l'action du site réussit quand même (l'inscription par exemple) et l'erreur est notée côté serveur.
 
 ## Limites connues
 
 - Le compteur d'essais de connexion vit dans la mémoire du serveur : il repart de zéro à chaque redémarrage.
-- Pas de « mot de passe oublié », ni de suppression de compte depuis le site.
+- Pas de suppression de compte depuis le site.
+- Seule la connexion limite les essais. Mot de passe oublié, renvoi du lien et « mot de passe actuel » n'ont pas encore de limite (étape 6).
+- « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
 - Pas encore de messagerie, de modération ni d'administration.

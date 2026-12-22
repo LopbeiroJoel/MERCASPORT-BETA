@@ -4,14 +4,17 @@ const express = require('express');
 const path = require('node:path');
 const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
+const { createMailer } = require('./mail');
 const accountRoutes = require('./routes/account');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
 
 // « demo » vaut true seulement avec « npm run demo » (base temporaire et données fictives).
-function createApp(pool, { demo = false } = {}) {
+// « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
+function createApp(pool, { demo = false, sendMail } = {}) {
   const app = express();
+  const sendLink = createMailer(sendMail);
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // derrière Vercel, donne la vraie adresse IP du visiteur
 
@@ -25,7 +28,7 @@ function createApp(pool, { demo = false } = {}) {
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
   app.get('/site', (req, res) => res.json({ demo })); // le bas de page s'en sert
-  app.use(accountRoutes(pool));
+  app.use(accountRoutes(pool, sendLink));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));
   app.use(applicationRoutes(pool));

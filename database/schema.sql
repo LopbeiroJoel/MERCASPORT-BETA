@@ -1,4 +1,4 @@
--- MercaSport V2 : les 9 tables du site.
+-- MercaSport V2 : les 10 tables du site.
 -- À lancer sur une base NEUVE. Si une table du même nom existe déjà,
 -- PostgreSQL s'arrête avec une erreur et ne modifie rien (BEGIN ... COMMIT).
 BEGIN;
@@ -9,6 +9,7 @@ CREATE TABLE users (
   email         VARCHAR(255) NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,                     -- jamais le mot de passe en clair
   role          VARCHAR(10) NOT NULL CHECK (role IN ('player', 'club')),
+  email_verified_at TIMESTAMPTZ,                   -- vide tant que l'adresse n'est pas confirmée
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -101,11 +102,22 @@ CREATE TABLE applications (
   UNIQUE (ad_id, player_id)                        -- on ne postule qu'une fois par annonce
 );
 
+-- 10. Les liens envoyés par e-mail : confirmer une adresse, choisir un nouveau mot de passe.
+-- Comme pour sessions, la base ne garde que l'empreinte du jeton. Un lien qui a servi est effacé.
+CREATE TABLE tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose    VARCHAR(10) NOT NULL CHECK (purpose IN ('verify', 'reset')),  -- verify : confirmer ; reset : mot de passe
+  email      VARCHAR(255),                         -- verify : l'adresse à qui le lien a été envoyé
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
 -- Un index accélère les recherches sur une colonne, comme l'index d'un livre.
 CREATE INDEX ads_club_idx ON ads(club_id);
 CREATE INDEX ads_position_idx ON ads(sport_code, position_code);
 CREATE INDEX applications_player_idx ON applications(player_id);
 CREATE INDEX sessions_user_idx ON sessions(user_id);
+CREATE INDEX tokens_user_idx ON tokens(user_id);
 
 -- Le catalogue. Pour ajouter un sport : une ligne dans sports, ses postes, ses divisions,
 -- puis le dessin de son terrain dans frontend/js/courts.js et ses couleurs dans base.css.

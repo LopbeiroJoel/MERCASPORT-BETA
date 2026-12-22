@@ -162,6 +162,11 @@ form + p { margin-top: 1.5rem; }
 .tabs a[aria-current="page"] { background: var(--sol); color: var(--texte-sol); }
 @media (max-width: 40rem) { .tabs a { padding-inline: 0.7rem; } .tabs ul { gap: 0; margin-inline: -0.7rem; } }
 
+/* ----- Bandeau : adresse e-mail à confirmer ----- */
+.notice { background: var(--fond-doux); border-bottom: 3px solid var(--chasuble); }
+.notice p { margin: 0; padding-block: 0.8rem; }
+.notice .link-button { padding: 0; }
+
 /* ----- Pied de page ----- */
 #site-footer { background: var(--encre); color: #dbe7e0; }
 .footer-inner { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; justify-content: space-between; padding-block: 1.75rem; }
