@@ -45,7 +45,7 @@ function readToken(req) {
 }
 
 // « lang » : la langue de la page, gardée pour les e-mails envoyés plus tard (voir backend/privacy.js).
-async function openSession(pool, res, userId, lang) {
+async function createSession(pool, userId, lang) {
   const token = randomBytes(32).toString('hex');
   // Chaque connexion repousse la suppression pour inactivité et annule l'avertissement déjà envoyé.
   await pool.query('UPDATE users SET last_seen_at = now(), inactivity_warned_at = NULL, lang = $2 WHERE id = $1', [userId, lang]);
@@ -53,7 +53,15 @@ async function openSession(pool, res, userId, lang) {
   await pool.query('DELETE FROM sessions WHERE expires_at < now()'); // ménage
   await pool.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
     [fingerprint(token), userId, expiresAt]);
-  res.cookie(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  return { token, expiresAt };
+}
+
+function setSessionCookie(res, session) {
+  res.cookie(COOKIE, session.token, { ...cookieOptions, expires: session.expiresAt });
+}
+
+async function openSession(pool, res, userId, lang) {
+  setSessionCookie(res, await createSession(pool, userId, lang));
 }
 
 async function closeSession(pool, req, res) {
@@ -110,6 +118,9 @@ const requireLogin = requireRole('player', 'club', 'admin');
 
 // À placer après requireRole : bloque tant que l'adresse e-mail n'est pas confirmée.
 function requireVerified(req, res, next) {
+  if ((req.user.role === 'player' && !req.user.player_id) || (req.user.role === 'club' && !req.user.club_id)) {
+    throw new HttpError(403, 'Termine ton profil pour continuer.');
+  }
   if (!req.user.verified) {
     throw new HttpError(403, 'Confirme d’abord ton adresse e-mail : ouvre le lien reçu, ou demande-en un nouveau dans ton profil.');
   }
@@ -141,6 +152,6 @@ function linkToken(body) {
 }
 
 module.exports = {
-  hashPassword, checkPassword, openSession, closeSession, closeSessions, readSession, requireRole, requireLogin, requireVerified,
+  hashPassword, checkPassword, openSession, createSession, setSessionCookie, closeSession, closeSessions, readSession, requireRole, requireLogin, requireVerified,
   createToken, linkToken, LINK_EXPIRED,
 };

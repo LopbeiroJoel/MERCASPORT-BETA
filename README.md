@@ -41,7 +41,9 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les 11 tables, la liste des sports, postes et divisions | `database/schema.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `007_sport_cv.sql` |
+| Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
+| L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
@@ -73,14 +75,24 @@ sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
 ```
 
-Un compte (`users`) a une fiche joueur **ou** une fiche club. Un club publie des annonces (`ads`),
-chacune pour un sport, un poste et une division. Une candidature (`applications`) relie un joueur à une annonce.
+Les vues modifiables `public.users` et `public.clubs` utilisent les identifiants de
+`mercasport_v2.accounts` et `mercasport_v2.clubs`. Les fiches, sessions, annonces et candidatures
+du site utilisent ces mêmes identifiants. Le site conserve ses tables d'annonces et de candidatures
+dans `public`. Il ne recopie pas les annonces de test du schéma V2.
 
-Un lien envoyé par e-mail (`tokens`) sert à confirmer une adresse (24 h) ou à choisir un nouveau
-mot de passe (1 h). Comme pour `sessions`, la base n'en garde que l'empreinte, et un lien qui a servi est effacé.
+### De l'adresse e-mail au CV
 
-Un club n'a pas de sport attitré : il le choisit à chaque annonce, car certains clubs en ont plusieurs.
-La base refuse un poste ou une division qui n'appartient pas au sport de l'annonce.
+1. L'adresse et l'empreinte du jeton restent en attente **30 minutes**. Chaque nouvel envoi remplace le précédent.
+2. Ouvrir le lien valide l'adresse sans consommer le jeton. L'enregistrement du mot de passe et du rôle
+   crée le compte et sa session dans une transaction. En cas d'échec, le lien reste utilisable jusqu'à l'échéance.
+3. La personne peut reprendre son profil à la connexion. Le joueur choisit un sport et un poste.
+   Son identité est commune à ses CV. Sa présentation, ses disponibilités et ses saisons sont propres à chaque sport.
+   Il peut ajouter jusqu'à quinze passages en club par sport. Une statistique inconnue reste distincte d'un zéro.
+4. Le club qui reçoit une candidature consulte le CV à jour du sport de l'offre. Aucun fichier PDF n'est nécessaire.
+
+Le changement d'adresse (24 h) et la récupération du mot de passe (1 h) gardent leurs propres liens dans `tokens`.
+Les sessions sont communes à tous les parcours. La commande `npm run accounts:cleanup` purge aussi les demandes
+expirées et les compteurs d'envoi.
 
 Deux « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
 `visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
@@ -88,8 +100,10 @@ de joueurs non bloqués. **Une page publique doit toujours lire `visible_clubs`,
 
 ## Vérifier les clubs
 
-1. Un club s'inscrit : il est « en attente ». Il peut préparer ses annonces, mais personne d'autre ne les voit.
-2. Un admin ouvre `admin.html`, vérifie le contact et le site du club, puis valide ou refuse en donnant la raison.
+1. L'inscription rattache un responsable à une première équipe et dépose une demande de vérification V2.
+   Le club peut préparer des annonces dans ce sport. Elles restent invisibles en attente de validation.
+2. Dans `admin.html`, un administrateur habilité vérifie le contact, le site et le justificatif fédéral.
+   Sa décision et son motif sont enregistrés dans l'historique V2. Une approbation valide également le mandat.
 3. Un club refusé corrige sa fiche dans son profil : cela renvoie une demande.
 
 Un club validé qui change de nom ou de site repasse en attente. Sans cette règle, il pourrait se faire valider
@@ -167,10 +181,13 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /ads?sport=&position=&division=&city=&q=` | tous | chercher des annonces ouvertes |
 | `GET /ads/:id` | tous | lire une annonce |
 | `GET /clubs/:id/ads` | tous | les annonces ouvertes d'un club |
-| `POST /auth/register`, `/auth/login`, `/auth/logout` | tous | compte |
+| `POST /auth/register` | tous | demander ou renvoyer le lien avec `email` et éventuellement `retour` |
+| `POST /auth/registration/check` | détenteur du lien | vérifier le jeton sans le consommer |
+| `POST /auth/registration/finish` | détenteur du lien | transmettre `token`, `password` et `role` (`player` ou `club`) |
+| `POST /auth/login`, `/auth/logout` | tous | ouvrir ou fermer la session |
+| `GET /onboarding?sport=football`, `PUT /onboarding` | joueur ou club | lire ou enregistrer un CV, inscrire le club et sa première équipe |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
-| `POST /auth/send-verification` | connecté | renvoyer le lien de confirmation |
-| `POST /auth/verify-email` | tous | confirmer une adresse avec le jeton du lien |
+| `POST /auth/verify-email` | détenteur du lien | confirmer un changement d'adresse |
 | `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
 | `POST /auth/reset-password` | tous | choisir un nouveau mot de passe avec le jeton du lien |
 | `PATCH /auth/password` | connecté | changer de mot de passe (l'ancien est demandé) |
@@ -202,14 +219,16 @@ Il vérifie aussi que chaque texte existe en anglais.
 
 ## Avec une vraie base PostgreSQL
 
-La V2 a besoin d'une base **neuve**. Sa variable s'appelle `DATABASE_URL_V2`, exprès :
-elle ne peut pas se brancher par erreur sur la base de la V1.
+La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute base existante avant migration.
 
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
-2. `npm run db:setup` crée les tables. Ajoute `-- --demo` pour les données fictives, **jamais sur le site en ligne** : leur mot de passe est public.
+2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
+   et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
+   L'installation applique dans l'ordre 006, le schéma du site puis 007, en une transaction.
+   Les comptes préexistants sans identifiants de connexion ne reçoivent aucun mot de passe automatique.
 3. `npm start`.
 
-Si tu as déjà créé une base V2, elle n'a pas les dernières tables et colonnes (e-mails, vérification des clubs) : recrée-la.
+Pour tester avec des données fictives, utilise `npm run demo` sur ton ordinateur. Aucun accès à ta base distante n'est nécessaire.
 
 Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la V2 ne démarre pas.
 
@@ -226,7 +245,8 @@ Sur Vercel, ajoute `DATABASE_URL_V2` dans les variables du projet. Sans elle, la
 Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
 Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
 Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
-Si un envoi échoue, l'action du site réussit quand même (l'inscription par exemple) et l'erreur est notée côté serveur.
+Si le lien d'inscription ne peut pas être envoyé, le site propose un nouvel essai. Une alerte facultative
+qui échoue ne bloque pas la candidature.
 
 ### Les alertes
 

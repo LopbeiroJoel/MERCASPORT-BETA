@@ -13,10 +13,14 @@ module.exports = (pool, sendLink) => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
     const ad = await pool.query(`
-      SELECT ads.is_open, ads.title, visible_clubs.user_id AS club_user_id
-      FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
+      SELECT ads.is_open, ads.title, visible_clubs.user_id AS club_user_id,
+             EXISTS (SELECT 1 FROM mercasport_v2.player_profiles cv WHERE cv.account_id=$2)
+             AND NOT EXISTS (SELECT 1 FROM mercasport_v2.player_profiles cv
+                              WHERE cv.account_id=$2 AND cv.catalog_sport=ads.sport_code) AS missing_cv
+      FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId, req.user.id]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     if (!ad.rows[0].is_open) throw new HttpError(409, 'Le club a clôturé cette annonce.');
+    if (ad.rows[0].missing_cv) throw new HttpError(409, 'Complète ton CV dans ce sport pour postuler.');
     try {
       const { rows } = await pool.query(
         'INSERT INTO applications (ad_id, player_id, message) VALUES ($1, $2, $3) RETURNING id, status',
@@ -59,13 +63,23 @@ module.exports = (pool, sendLink) => {
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
-             players.first_name, players.last_name, players.city, players.phone, players.foot, players.bio,
-             players.sport_code, sports.label AS sport, positions.label AS position, users.email
+             players.first_name, players.last_name, players.city, players.phone, users.email,
+             COALESCE(cv.foot, CASE WHEN players.sport_code=ads.sport_code THEN players.foot END) AS foot,
+             COALESCE(cv.bio, CASE WHEN players.sport_code=ads.sport_code THEN players.bio END) AS bio,
+             ads.sport_code, sports.label AS sport, positions.label AS position,
+             CASE WHEN cv.account_id IS NOT NULL THEN jsonb_build_object(
+               'secondary_position', secondary.label, 'hand', cv.hand, 'height_cm', cv.height_cm,
+               'division', cv.division, 'availability', cv.availability,
+               'radius_km', cv.radius_km, 'seasons', cv.seasons) END AS cv
       FROM visible_applications AS applications
+      JOIN ads            ON ads.id = applications.ad_id
       JOIN players        ON players.id = applications.player_id
       JOIN users          ON users.id = players.user_id
-      LEFT JOIN sports    ON sports.code = players.sport_code
-      LEFT JOIN positions ON positions.sport_code = players.sport_code AND positions.code = players.position_code
+      JOIN sports         ON sports.code = ads.sport_code
+      LEFT JOIN sports_cv cv ON cv.account_id = users.id AND cv.sport_code = ads.sport_code
+      LEFT JOIN positions ON positions.sport_code = ads.sport_code AND positions.code =
+        COALESCE(cv.position_code, CASE WHEN players.sport_code=ads.sport_code THEN players.position_code END)
+      LEFT JOIN positions secondary ON secondary.sport_code = ads.sport_code AND secondary.code = cv.secondary_position
       WHERE applications.ad_id = $1
       ORDER BY applications.created_at, applications.id`, [adId]);
     res.json(rows);

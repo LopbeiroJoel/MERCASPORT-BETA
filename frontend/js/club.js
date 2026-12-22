@@ -1,6 +1,7 @@
 // Espace club : ses annonces et les candidatures reçues.
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
+import { stats } from "./cv.js";
 import { t, tPosition } from "./i18n.js";
 import { el, bib, plural, since, STATUS, positionForReaders, showFailure } from "./ui.js";
 
@@ -12,6 +13,33 @@ const opened = new Set();                              // les annonces dont les 
 async function run(action) {
   try { await action(); await showAds(); }
   catch (error) { status.textContent = error.message; status.scrollIntoView({ block: "center" }); }
+}
+
+function sportCV({ cv, sport_code }) {
+  if (!cv) return null;
+  const availability = { now: t("Dès maintenant"), next_season: t("Saison prochaine"), discuss: t("À discuter") };
+  const details = el("details", { class: "prose" }, el("summary", {}, t("CV sportif")));
+  function addFacts(pairs) {
+    const list = el("dl", { class: "facts" });
+    for (const [label, value] of pairs) {
+      if (value || value === 0) list.append(el("dt", {}, label), el("dd", {}, value));
+    }
+    if (list.childElementCount) details.append(list);
+  }
+  addFacts([
+    [t("Poste secondaire"), cv.secondary_position && tPosition(sport_code, cv.secondary_position)],
+    [t("Main dominante"), cv.hand && t(cv.hand)],
+    [t("Taille (cm)"), cv.height_cm],
+    [t("Niveau recherché"), cv.division],
+    [t("Disponibilité"), availability[cv.availability]],
+    [t("Rayon de recherche (km)"), cv.radius_km],
+  ]);
+  for (const season of cv.seasons) {
+    const period = season.year + "–" + (season.year + 1);
+    details.append(el("h4", {}, [period, season.club, season.division].filter(Boolean).join(", ")));
+    addFacts(Object.entries(stats).map(([key, label]) => [label, season.stats[key]]));
+  }
+  return details.childElementCount > 1 ? details : null;
 }
 
 function applicantItem(person) {
@@ -31,6 +59,7 @@ function applicantItem(person) {
     el("p", {}, t("{details}. Candidature reçue {date}.", { details, date: since(person.created_at) })),
     el("p", { class: "prose" }, person.message),
     person.bio ? el("p", { class: "prose" }, t("Son profil : {bio}", { bio: person.bio })) : null,
+    sportCV(person),
     el("p", {}, el("a", { href: "mailto:" + person.email }, person.email), person.phone ? `, ${person.phone}` : null),
     person.status === "pending"
       ? el("div", { class: "actions" }, answer("accepted", t("Accepter"), "button"), answer("rejected", t("Refuser"), "button quiet"))

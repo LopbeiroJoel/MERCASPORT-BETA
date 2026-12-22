@@ -3,11 +3,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const pool = require('../backend/db');
+const { installSite } = require('./site-database');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
-  await pool.query(read('schema.sql'));
+  const client = await pool.connect();
+  try {
+    await installSite(client, { existingV2: process.argv.includes('--existing-v2') });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
   console.log('Tables créées.');
   if (process.argv.includes('--demo')) {
     await pool.query(read('seed.sql'));

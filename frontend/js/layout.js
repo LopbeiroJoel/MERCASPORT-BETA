@@ -1,7 +1,7 @@
 // Le menu et le pied de page, écrits une seule fois pour tout le site.
 import { api } from "./api.js";
 import { el } from "./ui.js";
-import { t, tMessage, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
+import { t, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
 import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
@@ -60,16 +60,20 @@ const keepReturn = href => ["connexion.html", "inscription.html"].includes(page)
 // Les liens du compte. Ceux de gauche se placent après la recherche ; ceux de droite avant le
 // bouton de langue, qui reste au bout du menu.
 function drawAccountLinks(account) {
+  while (accountStart.nextElementSibling && accountStart.nextElementSibling !== languageButton) {
+    accountStart.nextElementSibling.remove();
+  }
   const left = [], right = [];
   if (!account) {
     right.push(link(keepReturn("connexion.html"), t("Se connecter")), link(keepReturn("inscription.html"), t("Créer un compte"), "button"));
   } else {
-    if (account.role === "player") left.push(link("candidatures.html", t("Mes candidatures")));
-    if (account.role === "club") left.push(link("club.html", t("Mes annonces")));
+    if (account.incomplete) left.push(link("mon-parcours.html", t("Terminer mon profil")));
+    else if (account.role === "player") left.push(link("candidatures.html", t("Mes candidatures")));
+    else if (account.role === "club") left.push(link("club.html", t("Mes annonces")));
     if (account.role === "admin") left.push(link("admin.html", t("Administration")));
     left.push(link("profil.html", t("Mon profil")));
     right.push(el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
-    if (account.role === "club" && page !== "club.html") right.push(link("publier.html", t("Publier une annonce"), "button"));
+    if (account.role === "club" && !account.incomplete && page !== "club.html") right.push(link("publier.html", t("Publier une annonce"), "button"));
   }
   accountStart.after(...left);
   languageButton.before(...right);
@@ -133,34 +137,23 @@ const [me, , site] = await Promise.all([
   loadSports(),
   api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);
-export const account = me;
+export let account = me;
 drawAccountLinks(account);
 startMagnets();
+
+// Le profil vient d’être enregistré. Un souci de réseau ne doit pas faire croire
+// que la sauvegarde a échoué. La page suivante relira aussi le compte.
+export async function refreshAccount() {
+  const updated = await api("GET", "/auth/me").catch(() => null);
+  if (!updated) return;
+  account = updated;
+  drawAccountLinks(account);
+}
 
 // Un bandeau en haut de chaque page, quand il reste quelque chose à faire sur le compte.
 function drawNotice(...content) {
   document.getElementById("main").prepend(
     el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, el("p", {}, ...content))));
-}
-
-// Tant que l'adresse e-mail n'est pas confirmée.
-function drawEmailNotice() {
-  const text = el("span", {}, account.role === "club"
-    ? t("Confirme ton adresse e-mail pour pouvoir publier une annonce : ouvre le lien envoyé à {email}. ", { email: account.email })
-    : t("Confirme ton adresse e-mail pour pouvoir postuler : ouvre le lien envoyé à {email}. ", { email: account.email }));
-  const resend = el("button", {
-    type: "button", class: "link-button",
-    onclick: async () => {
-      resend.disabled = true;
-      try {
-        text.textContent = tMessage((await api("POST", "/auth/send-verification")).message);
-      } catch (error) {
-        text.textContent = error.message;
-      }
-      resend.remove();
-    },
-  }, t("Renvoyer le lien"));
-  drawNotice(text, resend);
 }
 
 // Tant que le club n'est pas validé par un admin : ses annonces sont invisibles, il doit le savoir.
@@ -173,8 +166,7 @@ function drawClubNotice({ status, review_note }) {
   }
 }
 
-if (account && !account.verified && page !== "verifier-email.html") drawEmailNotice();
-else if (account?.role === "club" && account.profile.status !== "approved") drawClubNotice(account.profile);
+if (account?.role === "club" && account.profile && account.profile.status !== "approved") drawClubNotice(account.profile);
 
 // L'adresse de contact vient du serveur (backend/app.js) : elle n'est écrite qu'à un seul endroit.
 document.querySelectorAll("[data-contact]").forEach(link => {
@@ -188,6 +180,7 @@ if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs e
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {
   if (!account) location.replace(`connexion.html?retour=${encodeURIComponent(page)}`);
+  else if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) location.replace("mon-parcours.html");
   else if (role && account.role !== role) location.replace("index.html");
   else return true;
   return false;

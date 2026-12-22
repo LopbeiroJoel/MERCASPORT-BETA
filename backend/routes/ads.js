@@ -89,6 +89,10 @@ module.exports = pool => {
 
   router.post('/ads', requireRole('club'), requireVerified, async (req, res) => {
     const { sport, position, division, foot } = await sportFields(pool, req.body);
+    const team = await pool.query('SELECT catalog_sport FROM mercasport_v2.teams WHERE club_id=$1 ORDER BY id LIMIT 1', [req.user.club_id]);
+    if (team.rows.length && team.rows[0].catalog_sport !== sport) {
+      throw new HttpError(403, 'Choisis le sport de l’équipe inscrite.', 'sport_code');
+    }
     const { rows } = await pool.query(`
       INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description)
       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [

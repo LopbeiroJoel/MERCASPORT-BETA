@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon parcours, MercaSport</title>
+  <meta name="description" content="Complète ton CV sportif ou inscris ton club.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="apple-touch-icon" href="img/icone-telephone.png">
+  <script src="js/lang.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/parcours.css">
+  <link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header>
+  <main id="main">
+    <div class="wrap section" id="intro">
+      <h1 id="page-title">Mon parcours</h1>
+      <p id="status" role="status">Chargement du profil…</p>
+      <ul class="sports" id="sports" hidden></ul>
+    </div>
+
+    <div id="editor" class="wrap section" hidden>
+      <div class="section-head">
+        <h1 id="editor-title"></h1>
+        <a id="change-sport" href="mon-parcours.html">Changer de sport</a>
+      </div>
+      <div class="profile-layout">
+        <form id="form" novalidate>
+          <p class="form-error" role="alert" hidden></p>
+          <fieldset id="player-fields" class="plain" hidden disabled>
+            <div class="field-row">
+              <div class="field">
+                <label for="first_name">Prénom</label>
+                <input id="first_name" name="first_name" autocomplete="given-name" maxlength="100" required>
+              </div>
+              <div class="field">
+                <label for="last_name">Nom</label>
+                <input id="last_name" name="last_name" autocomplete="family-name" maxlength="100" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="city">Ville</label>
+              <input id="city" name="city" autocomplete="address-level2" maxlength="100" required>
+            </div>
+            <div class="field check">
+              <label><input id="adult" type="checkbox" name="adult" required aria-describedby="adult-hint"><span>J’ai 18 ans ou plus</span></label>
+              <small id="adult-hint">Pour le moment, toutes les équipes du site sont des équipes seniors.</small>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="position_code">Poste principal</label>
+                <select id="position_code" name="position_code" required><option value="">Choisir</option></select>
+              </div>
+              <div class="field">
+                <label for="secondary_position">Poste secondaire</label>
+                <select id="secondary_position" name="secondary_position"><option value="">Non précisé</option></select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="foot">Pied fort</label>
+                <select id="foot" name="foot"><option value="">Non précisé</option><option>Droit</option><option>Gauche</option><option>Deux pieds</option></select>
+              </div>
+              <div class="field">
+                <label for="hand">Main dominante</label>
+                <select id="hand" name="hand"><option value="">Non précisé</option><option>Droite</option><option>Gauche</option><option>Les deux</option></select>
+              </div>
+              <div class="field">
+                <label for="height_cm">Taille en cm (facultatif)</label>
+                <input id="height_cm" name="height_cm" inputmode="numeric" type="number" min="100" max="250">
+              </div>
+            </div>
+            <h2 class="form-title">Mon projet sportif</h2>
+            <div class="field-row">
+              <div class="field">
+                <label for="goal">Niveau recherché</label>
+                <select id="goal" name="goal"><option value="">Non précisé</option></select>
+              </div>
+              <div class="field">
+                <label for="availability">Disponibilité</label>
+                <select id="availability" name="availability" required>
+                  <option value="now">Dès maintenant</option>
+                  <option value="next_season">Saison prochaine</option>
+                  <option value="discuss">À discuter</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="radius_km">Distance maximale en km (facultatif)</label>
+              <input id="radius_km" name="radius_km" type="number" min="0" max="1000" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="bio">Présentation (facultatif)</label>
+              <textarea id="bio" name="bio" rows="3" maxlength="1000" aria-describedby="bio-hint"></textarea>
+              <small id="bio-hint">Tes points forts, tes objectifs et tes créneaux d’entraînement.</small>
+            </div>
+            <h2 class="form-title">Mes saisons</h2>
+            <p class="form-note">Ajoute une ligne par club et par saison. Si tu débutes, tu peux enregistrer ton CV sans saison.</p>
+            <div id="seasons"></div>
+            <button type="button" class="button quiet" id="add-season">Ajouter une saison</button>
+          </fieldset>
+
+          <fieldset id="club-fields" class="plain" hidden disabled>
+            <div class="field">
+              <label for="name">Nom du club</label>
+              <input id="name" name="name" autocomplete="organization" maxlength="150" required>
+            </div>
+            <div class="field">
+              <label for="club_city">Ville</label>
+              <input id="club_city" name="club_city" autocomplete="address-level2" maxlength="100" required>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="team_name">Nom de l’équipe</label>
+                <input id="team_name" name="team_name" maxlength="150" required>
+              </div>
+              <div class="field">
+                <label for="division">Division de l’équipe</label>
+                <select id="division" name="division" required><option value="">Choisir</option></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="website">Site ou page officielle du club</label>
+              <input id="website" name="website" type="text" inputmode="url" autocomplete="url" maxlength="250" required aria-describedby="website-hint">
+              <small id="website-hint">Le site du club, sa page Facebook ou sa page sur le site de la fédération.</small>
+            </div>
+            <h2 class="form-title">Vérification du club</h2>
+            <p class="form-note">Ces informations sont réservées à l’équipe de vérification de MercaSport.</p>
+            <div class="field-row">
+              <div class="field">
+                <label for="contact_name">Ton nom</label>
+                <input id="contact_name" name="contact_name" autocomplete="name" maxlength="150" required>
+              </div>
+              <div class="field">
+                <label for="contact_role">Ton rôle dans le club</label>
+                <input id="contact_role" name="contact_role" maxlength="100" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="credential_kind">Justificatif</label>
+              <select id="credential_kind" name="credential_kind">
+                <option value="AFFILIATION">Affiliation du club</option>
+                <option value="PERSONAL_LICENSE">Licence du responsable</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="credential_number" id="credential-label">Numéro d’affiliation</label>
+              <input id="credential_number" name="credential_number" type="text" autocomplete="off" maxlength="150" required>
+            </div>
+          </fieldset>
+          <div class="actions">
+            <button type="submit" class="button" id="save">Enregistrer</button>
+            <a href="#preview" id="view-preview">Voir l’aperçu</a>
+          </div>
+        </form>
+
+        <aside id="preview" aria-labelledby="preview-title">
+          <h2 id="preview-title"></h2>
+          <div class="sport-hero" id="sport-hero">
+            <h3 id="sport-label"></h3>
+            <div class="preview-court" id="pitch" aria-hidden="true"></div>
+          </div>
+          <div id="summary"></div>
+          <a class="back-to-form" href="#form">Revenir au formulaire</a>
+        </aside>
+      </div>
+    </div>
+
+    <section class="wrap section narrow" id="done" hidden>
+      <h1 id="done-title" tabindex="-1"></h1>
+      <p id="message" role="status"></p>
+      <div class="actions">
+        <a class="button" id="continue" href="profil.html">Mon profil</a>
+        <a id="more" href="mon-parcours.html">Ajouter un sport</a>
+      </div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+  <script type="module" src="js/mon-parcours.js"></script>
+</body>
+</html>

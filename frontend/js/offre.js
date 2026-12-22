@@ -80,11 +80,22 @@ function showReport(ad) {
 
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
+  if (account?.incomplete) {
+    const href = "mon-parcours.html?retour=" + encodeURIComponent("offre.html?id=" + ad.id);
+    return apply.replaceChildren(el("a", { class: "button", href }, t("Terminer mon profil")));
+  }
   if (account?.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
   if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
   if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
-  if (account?.role === "player") return showForm();
+  if (account?.role === "player") {
+    const saved = account.profile.cv_sports;
+    if (saved?.length && !saved.includes(ad.sport_code)) {
+      const href = "mon-parcours.html?sport=" + ad.sport_code + "&retour=" + encodeURIComponent("offre.html?id=" + ad.id);
+      return apply.replaceChildren(el("a", { class: "button", href }, t("Complète ton CV dans ce sport pour postuler.")));
+    }
+    return showForm();
+  }
   if (account?.role === "club") {
     return apply.replaceChildren(account.profile.id === ad.club_id
       ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))

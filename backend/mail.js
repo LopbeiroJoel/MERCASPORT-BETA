@@ -41,7 +41,7 @@ function refuseToSend() {
 
 function chooseSender() {
   if (process.env.BREVO_API_KEY) return sendWithBrevo;
-  return process.env.VERCEL ? refuseToSend : printMail;
+  return process.env.VERCEL || process.env.NODE_ENV === 'production' ? refuseToSend : printMail;
 }
 
 // ----- Les messages -----
@@ -56,8 +56,8 @@ const ALERT_END = {
 };
 
 const MESSAGES = {
-  verify: {
-    page: 'verifier-email.html',
+  registration: {
+    page: 'verifier-email.html?inscription=1',
     fr: {
       subject: 'Confirme ton adresse e-mail',
       text: link => `Bonjour,
@@ -65,7 +65,7 @@ const MESSAGES = {
 Bienvenue sur MercaSport. Pour confirmer ton adresse e-mail, ouvre ce lien :
 ${link}
 
-Il est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.`,
+Ce lien est valable 30 minutes. Choisis ensuite ton mot de passe et complète ton profil. Si tu n'as pas demandé cette inscription, ignore ce message.`,
     },
     en: {
       subject: 'Confirm your email address',
@@ -74,7 +74,7 @@ Il est valable 24 heures. Si tu n'as pas créé de compte, ignore ce message.`,
 Welcome to MercaSport. To confirm your email address, open this link:
 ${link}
 
-It is valid for 24 hours. If you did not create an account, ignore this message.`,
+This link is valid for 30 minutes. Then choose a password and complete your profile. If you did not request this, ignore this message.`,
     },
   },
   newEmail: {
@@ -285,7 +285,10 @@ function createMailer(send = chooseSender()) {
     const { page, ...versions } = MESSAGES[kind];
     const message = versions[lang] || versions.fr;
     try {
-      const link = `${siteUrl()}/${page}${token ? '#' + token : ''}`;
+      const target = new URL(page, siteUrl() + '/');
+      if (kind === 'registration' && values.retour) target.searchParams.set('retour', values.retour);
+      if (token) target.hash = token;
+      const link = target.href;
       await send({ to, subject: message.subject, text: message.text(link, { ...values, settings: `${siteUrl()}/profil.html` }) });
       return true;
     } catch (error) {

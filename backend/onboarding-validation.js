@@ -1,0 +1,131 @@
+const { HttpError, text, choice, website } = require('./validate');
+
+// Les codes de fédération sont choisis côté serveur. Un numéro reste du texte :
+// les éventuels zéros initiaux identifient le club ou le titulaire de la licence.
+const federations = { football: 'FFF', basket: 'FFBB', volley: 'FFVOLLEY', handball: 'FFHANDBALL' };
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function empty(value) {
+  return value === undefined || value === null || value === '';
+}
+
+function checkFields(value, allowed) {
+  if (!isRecord(value) || Object.keys(value).some(key => !allowed.includes(key)) ||
+      Object.values(value).some(v => typeof v === 'string' && v.includes('\u0000'))) {
+    throw new HttpError(400, 'Vérifie les informations du profil.');
+  }
+}
+
+function integer(value, min, max, message, field) {
+  if (empty(value)) return null;
+  if (!Number.isInteger(value) || value < min || value > max) throw new HttpError(400, message, field);
+  return value;
+}
+
+function statKeys(sport, position) {
+  switch (sport) {
+    case 'football': return position === 'GB'
+      ? ['matches', 'minutes', 'saves', 'goals_against']
+      : ['matches', 'minutes', 'goals', 'assists'];
+    case 'handball': return position === 'GB'
+      ? ['matches', 'saves', 'shots_faced']
+      : ['matches', 'goals', 'shots', 'assists'];
+    case 'volley': return position === 'LI'
+      ? ['matches', 'sets', 'receptions', 'digs']
+      : ['matches', 'sets', 'aces', 'blocks'];
+    case 'basket': return ['matches', 'points', 'rebounds', 'assists', 'steals'];
+  }
+}
+
+function statistics(raw, keys) {
+  if (empty(raw)) return {};
+  const message = 'Vérifie les statistiques de cette saison.';
+  if (!isRecord(raw)) throw new HttpError(400, message);
+  const stats = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!keys.includes(key)) throw new HttpError(400, message);
+    if (!empty(value)) stats[key] = integer(value, 0, 99999, message);
+  }
+  if (stats.goals > stats.shots || stats.saves > stats.shots_faced ||
+      (stats.matches === 0 && Object.values(stats).some(value => value > 0))) {
+    throw new HttpError(400, message);
+  }
+  return stats;
+}
+
+function seasons(input, divisions, keys) {
+  if (empty(input)) return [];
+  const message = 'Vérifie les saisons et les clubs de ton parcours.';
+  if (!Array.isArray(input) || input.length > 15) throw new HttpError(400, message);
+  const maxYear = new Date().getUTCFullYear() + 1;
+  return input.map((item, index) => {
+    checkFields(item, ['year', 'club', 'division', 'stats']);
+    const year = integer(item.year, 1900, maxYear, message);
+    if (year === null) throw new HttpError(400, message);
+    return {
+      sequence: index + 1,
+      year,
+      club: text(item, 'club', 'Nom du club', { max: 150 }),
+      division: choice(item, 'division', 'Division', divisions, { optional: true }),
+      stats: statistics(item.stats, keys),
+    };
+  });
+}
+
+function player(body, sport, divisions, positions) {
+  checkFields(body, ['first_name', 'last_name', 'city', 'adult', 'sport_code', 'position_code',
+    'secondary_position', 'foot', 'hand', 'height_cm', 'bio', 'division', 'availability', 'radius_km', 'seasons']);
+  if (body.adult !== true) {
+    throw new HttpError(400, 'MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.', 'adult');
+  }
+  const codes = Object.keys(positions);
+  const primary = choice(body, 'position_code', 'Poste', codes);
+  const secondary = choice(body, 'secondary_position', 'Poste secondaire', codes, { optional: true });
+  if (primary === secondary) {
+    throw new HttpError(400, 'Choisis un poste secondaire différent du poste principal.', 'secondary_position');
+  }
+  if (!empty(body.bio) && typeof body.bio !== 'string') throw new HttpError(400, 'Vérifie les informations du profil.', 'bio');
+  return {
+    firstName: text(body, 'first_name', 'Prénom', { max: 100 }),
+    lastName: text(body, 'last_name', 'Nom', { max: 100 }),
+    city: text(body, 'city', 'Ville', { max: 100 }),
+    sport, primary, primaryCode: positions[primary], secondaryCode: secondary ? positions[secondary] : null,
+    foot: choice(body, 'foot', 'Pied fort', sport === 'football' ? ['Droit', 'Gauche', 'Deux pieds'] : [], { optional: true }),
+    hand: choice(body, 'hand', 'Main dominante', sport === 'football' ? [] : ['Droite', 'Gauche', 'Les deux'], { optional: true }),
+    height: integer(body.height_cm, 100, 250, 'Indique une taille entre 100 et 250 cm.', 'height_cm'),
+    bio: text(body, 'bio', 'Présentation', { max: 1000, optional: true }),
+    division: choice(body, 'division', 'Division', divisions, { optional: true }),
+    availability: choice(body, 'availability', 'Disponibilité', ['now', 'next_season', 'discuss']),
+    radius: integer(body.radius_km, 0, 1000, 'Indique une distance entre 0 et 1 000 km.', 'radius_km'),
+    seasons: seasons(body.seasons, divisions, statKeys(sport, primary)),
+  };
+}
+
+function club(body, sport, divisions) {
+  checkFields(body, ['name', 'city', 'contact_name', 'contact_role', 'website', 'sport_code',
+    'team_name', 'division', 'credential_kind', 'credential_number']);
+  const number = text(body, 'credential_number', 'Numéro du justificatif', { max: 150 });
+  if (!/^[a-zA-Z0-9]{1,80}$/.test(number.replace(/[ -]/g, ''))) {
+    throw new HttpError(400, 'Vérifie le numéro du justificatif.', 'credential_number');
+  }
+  return {
+    name: text(body, 'name', 'Nom du club', { max: 150 }),
+    city: text(body, 'city', 'Ville', { max: 100 }),
+    contact: text(body, 'contact_name', 'Ton nom', { max: 150 }),
+    role: text(body, 'contact_role', 'Ton rôle dans le club', { max: 100 }),
+    website: website(body),
+    sport, federation: federations[sport], number,
+    team: text(body, 'team_name', 'Nom de l’équipe', { max: 150 }),
+    division: choice(body, 'division', 'Division', divisions),
+    kind: choice(body, 'credential_kind', 'Type de justificatif', ['AFFILIATION', 'PERSONAL_LICENSE']),
+  };
+}
+
+function sportCode(body) {
+  return choice(body, 'sport_code', 'Sport', Object.keys(federations));
+}
+
+module.exports = { player, club, sportCode };

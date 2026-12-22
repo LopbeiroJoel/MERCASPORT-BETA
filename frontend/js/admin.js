@@ -44,6 +44,8 @@ function clubItem(club) {
       el("p", {}, `${club.city}. `, t("Inscrit {date}, {ads}.", { date: since(club.created_at), ads: plural(club.ads, "annonce") })),
       el("dl", { class: "facts" },
         el("dt", {}, t("Contact")), el("dd", {}, `${club.contact_name}, ${club.contact_role}`),
+        club.credential_number ? el("dt", {}, club.kind === "AFFILIATION" ? t("Numéro d’affiliation") : t("Numéro de licence")) : null,
+        club.credential_number ? el("dd", {}, club.federation_code + " · " + club.credential_number) : null,
         el("dt", {}, t("Site")),
         // noopener noreferrer : le site ouvert ne sait pas d'où vient l'admin et ne peut pas agir sur cette page.
         el("dd", {}, el("a", { href: club.website, target: "_blank", rel: "noopener noreferrer" }, club.website)),

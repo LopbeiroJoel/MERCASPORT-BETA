@@ -1,6 +1,7 @@
 // Tests de l'API : « npm test ». Chaque lancement crée une base temporaire neuve.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
@@ -33,11 +34,30 @@ async function call(method, url, { who, body, raw, lang } = {}) {
   return { status: response.status, body: await response.json(), cookie: cookie?.split(';')[0], fullCookie: cookie };
 }
 
-// Crée un compte joueur (ou club avec role: 'club') et garde son cookie sous ce nom.
-async function signUp(name, changes) {
-  const result = await call('POST', '/auth/register', { body: { ...player, ...changes } });
-  assert.equal(result.status, 201);
-  people[name] = result.cookie;
+const requestLink = (email, lang, retour) => call('POST', '/auth/register', { body: { email, retour }, lang });
+const checkLink = token => call('POST', '/auth/registration/check', { body: { token } });
+const finish = (token, role = 'player', password = player.password, lang) =>
+  call('POST', '/auth/registration/finish', { body: { token, role, password }, lang });
+const saveProfile = (who, body) => call('PUT', '/onboarding', { who, body });
+
+// Seul le choix du mot de passe ouvre une session. Le profil peut être rempli plus tard.
+async function createAccount(who, { email, role = 'player', password = player.password }, lang) {
+  const request = await requestLink(email, lang);
+  assert.equal(request.status, 202, JSON.stringify(request.body));
+  const result = await finish(lastToken(email.trim().toLowerCase()), role, password, lang);
+  assert.equal(result.status, 201, JSON.stringify(result.body));
+  assert.deepEqual(result.body, { role });
+  people[who] = result.cookie;
+}
+
+let affiliation = 1000;
+const clubForm = () => ({ ...clubProfile, credential_number: 'FA-' + ++affiliation });
+
+async function signUp(who, changes, lang) {
+  const { role, email, password, ...profile } = { ...(changes.role === 'club' ? clubForm() : playerProfile), ...changes };
+  await createAccount(who, { role, email, password }, lang);
+  const saved = await saveProfile(who, profile);
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
 }
 const verify = token => call('POST', '/auth/verify-email', { body: { token } });
 const login = (email, password) => call('POST', '/auth/login', { body: { email, password } });
@@ -50,9 +70,17 @@ async function hoursLeft(email) {
 const expire = email => db.query(`UPDATE tokens SET expires_at = now() - INTERVAL '1 minute'
   WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
 
-const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1', first_name: 'Léa', last_name: 'Martin', city: 'Colmar', adult: true };
-const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1', name: 'FC Test', city: 'Sélestat',
-  contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr' };
+const player = { role: 'player', email: 'Lea@test.fr', password: 'motdepasse1' };
+const playerProfile = {
+  first_name: 'Léa', last_name: 'Martin', city: 'Colmar', adult: true,
+  sport_code: 'football', position_code: 'BU', foot: 'Droit', division: 'R1', availability: 'now',
+  seasons: [{ year: 2025, club: 'FC Nord', division: 'R2', stats: { matches: 18, goals: 9 } }],
+};
+const club = { role: 'club', email: 'club@test.fr', password: 'motdepasse1' };
+const clubProfile = {
+  name: 'FC Test', city: 'Sélestat', contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr',
+  sport_code: 'football', team_name: 'Seniors A', division: 'R2', credential_kind: 'AFFILIATION',
+};
 const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
 const message = 'Bonjour, je suis disponible dès jeudi.';
 
@@ -66,16 +94,13 @@ async function review(email, status, changes) {
 
 before(async () => {
   db = new PGlite();
-  await db.exec(read('schema.sql'));
+  await require('../scripts/site-database').installSite(db);
   await db.exec(read('seed.sql'));
   const sendMail = async message => { sent.push(message); };
   server = await new Promise(resolve => { const s = createApp(db, { sendMail }).listen(0, () => resolve(s)); });
   base = `http://localhost:${server.address().port}`;
-  people.player = (await call('POST', '/auth/register', { body: player })).cookie;
-  people.club = (await call('POST', '/auth/register', { body: club })).cookie;
-  // Les deux comptes principaux confirment leur e-mail, sinon ils ne pourraient ni postuler ni publier.
-  await verify(lastToken('lea@test.fr'));
-  await verify(lastToken('club@test.fr'));
+  await signUp('player', player);
+  await signUp('club', club);
   // Le compte admin vient de la commande « npm run admin:create » : elle donne un lien pour choisir le mot de passe.
   const token = (await createAdmin(db, 'Admin@test.fr')).split('#')[1];
   await call('POST', '/auth/reset-password', { body: { token, password: 'motdepasse1' } });
@@ -83,7 +108,7 @@ before(async () => {
   assert.equal((await review('club@test.fr', 'approved')).status, 200);
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
-after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
+after(async () => { server?.closeAllConnections(); server?.close(); await db.close(); });
 
 test('les 3 requêtes SQL d’exemple fonctionnent', async () => {
   const results = await db.exec(read('queries.sql'));
@@ -103,12 +128,19 @@ test('inscription : compte créé, mot de passe jamais en clair, cookie protég�
   assert.match(login.fullCookie, /SameSite=Strict/);
 });
 
-test('inscription refusée : champs invalides (400), e-mail déjà pris (409)', async () => {
-  for (const change of [{ email: 'pasunmail' }, { password: 'court' }, { first_name: '  ' }, { role: 'admin' }]) {
-    const result = await call('POST', '/auth/register', { body: { ...player, email: 'x@test.fr', ...change } });
-    assert.equal(result.status, 400, JSON.stringify(change));
+test('inscription : adresse seule, aucune création directe ni divulgation d’un compte existant', async () => {
+  for (const body of [{ email: 'pasunmail' }, { ...player, email: 'x@test.fr' }, { email: 'x@test.fr', role: 'admin' },
+    { email: 'x@test.fr', password: player.password }, { email: 'x@test.fr', first_name: 'Léa' }]) {
+    const result = await call('POST', '/auth/register', { body });
+    assert.equal(result.status, 400, JSON.stringify(body));
   }
-  assert.equal((await call('POST', '/auth/register', { body: player })).status, 409);
+  assert.equal(await userIdOf('x@test.fr'), undefined);
+  const count = sent.length;
+  const duplicate = await requestLink(' LEA@test.fr ');
+  assert.equal(duplicate.status, 202);
+  assert.deepEqual(duplicate.body, { ok: true });
+  assert.equal(duplicate.cookie, undefined);
+  assert.equal(sent.length, count);
 });
 
 test('connexion : mauvais mot de passe (401), puis blocage après 10 essais (429)', async () => {
@@ -145,7 +177,7 @@ test('détail et annonces d’un club : 200, 400, 404', async () => {
   assert.equal((await call('GET', '/ads/999999')).status, 404);
   const ads = await call('GET', '/clubs/1/ads');
   assert.equal(ads.status, 200);
-  assert.ok(ads.body.every(item => item.club_id === 1));
+  assert.ok(ads.body.every(item => String(item.club_id) === '1'));
   assert.equal((await call('GET', '/clubs/999999/ads')).status, 404);
 });
 
@@ -201,13 +233,22 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   assert.equal((await call('POST', `${url}/applications`, { who: 'second', body: { message } })).status, 409);
 });
 
-test('profil : modification et vérification', async () => {
-  const good = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar', sport_code: 'football', position_code: 'MC', foot: 'Gauche', phone: '', bio: 'Milieu.' };
-  const saved = await call('PATCH', '/profile', { who: 'player', body: good });
+test('profil : les coordonnées changent sans remplacer le CV sportif', async () => {
+  const midfield = { ...playerProfile, position_code: 'MC', foot: 'Gauche', bio: 'Milieu.' };
+  const saved = await saveProfile('player', midfield);
+  assert.equal(saved.status, 200);
   assert.equal(saved.body.profile.position_code, 'MC');
-  assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...good, position_code: 'XX' } })).status, 400);
-  assert.equal((await call('PATCH', '/profile', { body: good })).status, 401);
-  const renamed = await call('PATCH', '/profile', { who: 'club', body: { ...club, description: 'Un club sympa.' } });
+  assert.equal((await saveProfile('player', { ...midfield, position_code: 'XX' })).status, 400);
+  const contact = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar', phone: '0612345678' };
+  const changed = await call('PATCH', '/profile', { who: 'player', body: { ...contact, sport_code: 'basket', position_code: 'PV', bio: 'Ancien formulaire' } });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.profile.phone, contact.phone);
+  assert.equal(changed.body.profile.position_code, 'MC');
+  assert.equal(changed.body.profile.bio, 'Milieu.');
+  const cv = await call('GET', '/onboarding?sport=football', { who: 'player' });
+  assert.deepEqual(cv.body.profile, saved.body.profile);
+  assert.equal((await call('PATCH', '/profile', { body: contact })).status, 401);
+  const renamed = await call('PATCH', '/profile', { who: 'club', body: { ...clubProfile, description: 'Un club sympa.' } });
   assert.equal(renamed.body.profile.description, 'Un club sympa.');
   assert.equal(renamed.body.profile.status, 'approved');   // ni le nom ni le site n'ont changé
 });
@@ -222,22 +263,40 @@ test('sports : les postes et les divisions restent dans leur sport', async () =>
   }
   // Un pivot au football, une division de handball au basket : refusés.
   const basket = { ...ad, sport_code: 'basket', position_code: 'PV', division: 'PN' };
+  await signUp('basketClub', { ...club, email: 'basket@test.fr', name: 'AS du Parc Ouest', sport_code: 'basket', division: 'R2' });
+  assert.equal((await review('basket@test.fr', 'approved')).status, 200);
+  assert.equal((await call('POST', '/ads', { who: 'club', body: basket })).status, 403);
   assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, position_code: 'PV' } })).status, 400);
-  assert.equal((await call('POST', '/ads', { who: 'club', body: { ...basket, division: 'EXC' } })).status, 400);
+  assert.equal((await call('POST', '/ads', { who: 'basketClub', body: { ...basket, division: 'EXC' } })).status, 400);
   // Même en écrivant directement dans la base.
   await assert.rejects(db.query(`INSERT INTO ads (club_id, sport_code, position_code, division, title, description)
     VALUES (1, 'football', 'PV', 'R1', 'Titre', 'Texte')`));
   // Au basket, le pied fort n'a pas de sens : il est ignoré.
-  const created = await call('POST', '/ads', { who: 'club', body: { ...basket, foot: 'Gauche' } });
+  const created = await call('POST', '/ads', { who: 'basketClub', body: { ...basket, foot: 'Gauche' } });
   assert.equal(created.status, 201);
   assert.equal((await call('GET', '/ads/' + created.body.id)).body.foot, null);
-  // Un joueur peut changer de sport, mais pas garder un poste sans sport.
-  const lea = { first_name: 'Léa', last_name: 'Martin', city: 'Colmar' };
-  const saved = await call('PATCH', '/profile', { who: 'player', body: { ...lea, sport_code: 'volley', position_code: 'LI', foot: 'Droit' } });
+  assert.equal((await call('POST', `/ads/${created.body.id}/applications`, { who: 'player', body: { message } })).status, 409);
+  // Le nouveau CV de volley n'efface ni le poste ni les saisons au football.
+  const before = (await call('GET', '/onboarding?sport=football', { who: 'player' })).body.profile;
+  const volley = { ...playerProfile, sport_code: 'volley', position_code: 'LI', hand: 'Droite', foot: undefined,
+    bio: 'Présentation de volley', seasons: [{ year: 2025, club: 'Volley du Rhin', division: 'R1', stats: { matches: 4 } }] };
+  assert.equal((await saveProfile('player', { ...volley, sport_code: undefined })).status, 400);
+  assert.equal((await saveProfile('player', { ...volley, foot: 'Droit' })).status, 400);
+  const saved = await saveProfile('player', volley);
+  assert.equal(saved.status, 200);
   assert.equal(saved.body.profile.sport_code, 'volley');
   assert.equal(saved.body.profile.foot, null);
-  assert.equal((await call('PATCH', '/profile', { who: 'player', body: { ...lea, position_code: 'LI' } })).status, 400);
-  assert.equal((await call('PATCH', '/profile', { who: 'player', body: lea })).body.profile.sport_code, null);
+  assert.deepEqual(saved.body.sports, ['football', 'volley']);
+  const football = (await call('GET', '/onboarding?sport=football', { who: 'player' })).body.profile;
+  assert.deepEqual(football, before);
+  // Le club de foot ne reçoit pas le dernier CV saisi si c'était un autre sport.
+  const otherAd = await call('POST', '/ads', { who: 'club', body: ad });
+  const url = `/ads/${otherAd.body.id}/applications`;
+  assert.equal((await call('POST', url, { who: 'player', body: { message } })).status, 201);
+  const [application] = (await call('GET', url, { who: 'club' })).body;
+  assert.equal(application.sport_code, 'football');
+  assert.deepEqual(application.cv.seasons, playerProfile.seasons);
+  assert.doesNotMatch(JSON.stringify(application), /Volley du Rhin|Présentation de volley/);
 });
 
 test('mode démo : le site le dit seulement en démo', async () => {
@@ -256,61 +315,127 @@ test('données de démo : aucun ancien nom de club de football', async () => {
   for (const { name } of rows) assert.ok(old.every(word => !name.includes(word)), name);
 });
 
-test('inscription : un lien de vérification part, valable 24 h, jeton jamais en clair', async () => {
-  await signUp('fresh', { email: 'nouveau@test.fr' });
-  assert.equal((await call('GET', '/auth/me', { who: 'fresh' })).body.verified, false);
-  const message = sent.findLast(item => item.to === 'nouveau@test.fr');
-  assert.match(message.subject, /confirme/i);
-  assert.match(message.text, /\/verifier-email\.html#[a-f0-9]{64}/);
-  const { rows } = await db.query(`SELECT token_hash FROM tokens
-    JOIN users ON users.id = tokens.user_id WHERE users.email = 'nouveau@test.fr'`);
-  assert.equal(rows.length, 1);
-  assert.notEqual(rows[0].token_hash, lastToken('nouveau@test.fr'));   // seulement l'empreinte
-  const [hours] = await hoursLeft('nouveau@test.fr');
-  assert.ok(hours > 23.9 && hours <= 24, String(hours));
+async function accountCount(email) {
+  const { rows } = await db.query('SELECT count(*)::int AS n FROM mercasport_v2.accounts WHERE email = $1', [email]);
+  return rows[0].n;
+}
+
+test('inscription : lien de 30 minutes, adresse seule en attente, ouverture sans consommation', async () => {
+  const email = 'nouveau@test.fr';
+  const request = await requestLink(' Nouveau@test.fr ', 'fr', 'offre.html?id=1');
+  assert.equal(request.status, 202);
+  assert.deepEqual(request.body, { ok: true });
+  assert.equal(request.cookie, undefined);
+  const mail = sent.findLast(item => item.to === email);
+  assert.match(mail.subject, /confirme/i);
+  assert.match(mail.text, /30 minutes/);
+  assert.match(mail.text, /\/verifier-email\.html\?inscription=1&retour=offre\.html%3Fid%3D1#[a-f0-9]{64}/);
+  const token = lastToken(email);
+  const { rows } = await db.query(`SELECT encode(token_digest, 'hex') AS digest,
+    extract(epoch FROM expires_at - requested_at)::int AS seconds
+    FROM mercasport_v2.pending_email_registrations WHERE email = $1`, [email]);
+  assert.deepEqual(rows, [{ digest: createHash('sha256').update(token).digest('hex'), seconds: 1800 }]);
+  assert.equal((await verify(token)).status, 400); // réservé au changement d'adresse
+  for (let i = 0; i < 2; i++) {
+    const checked = await checkLink(token);
+    assert.equal(checked.status, 200);
+    assert.deepEqual(checked.body, { email });
+    assert.equal(checked.cookie, undefined);
+  }
+  assert.equal(await accountCount(email), 0);
+  assert.equal((await login(email, player.password)).status, 401);
 });
 
-test('e-mail non vérifié : on navigue, mais on ne postule pas et on ne publie pas', async () => {
-  await signUp('unverifiedPlayer', { email: 'joueur-nv@test.fr' });
-  await signUp('unverifiedClub', { ...club, email: 'club-nv@test.fr' });
-  assert.equal((await call('GET', '/ads/1', { who: 'unverifiedPlayer' })).status, 200);
-  const refused = await call('POST', '/ads/1/applications', { who: 'unverifiedPlayer', body: { message } });
-  assert.equal(refused.status, 403);
-  assert.match(refused.body.error, /e-mail/);
-  assert.equal((await call('POST', '/ads', { who: 'unverifiedClub', body: ad })).status, 403);
-
-  assert.equal((await verify(lastToken('joueur-nv@test.fr'))).status, 200);
-  assert.equal((await verify(lastToken('club-nv@test.fr'))).status, 200);
-  assert.equal((await call('GET', '/auth/me', { who: 'unverifiedPlayer' })).body.verified, true);
-  assert.equal((await call('POST', '/ads/1/applications', { who: 'unverifiedPlayer', body: { message } })).status, 201);
-  assert.equal((await call('POST', '/ads', { who: 'unverifiedClub', body: ad })).status, 201);
-});
-
-test('lien de vérification : une seule fois, refusé s’il a expiré, renvoyé sur demande', async () => {
-  await signUp('v', { email: 'verif@test.fr' });
-  const first = lastToken('verif@test.fr');
-
-  // Renvoyer le lien : réservé à la personne connectée ; l'ancien lien ne marche plus.
-  assert.equal((await call('POST', '/auth/send-verification')).status, 401);
-  assert.equal((await call('POST', '/auth/send-verification', { who: 'v' })).status, 200);
-  const second = lastToken('verif@test.fr');
+test('inscription : seul le dernier lien non expiré permet de choisir le mot de passe, une seule fois', async () => {
+  const email = 'verif@test.fr';
+  assert.equal((await checkLink('abc')).status, 400);
+  assert.equal((await finish(undefined)).status, 400);
+  assert.equal((await requestLink(email, 'en', 'https://exemple.fr')).status, 202);
+  assert.match(sent.at(-1).subject, /confirm your email/i);
+  assert.match(sent.at(-1).text, /verifier-email\.html\?inscription=1#/);
+  assert.doesNotMatch(sent.at(-1).text, /exemple\.fr/);
+  const first = lastToken(email);
+  assert.equal((await requestLink(email)).status, 202);
+  const second = lastToken(email);
   assert.notEqual(second, first);
-  assert.equal((await verify(first)).status, 400);
+  assert.equal((await checkLink(first)).status, 400);
+  assert.equal((await finish(first)).status, 400);
+  await db.query(`UPDATE mercasport_v2.pending_email_registrations
+    SET requested_at = now() - interval '31 minutes', expires_at = now() - interval '1 minute'
+    WHERE email = $1`, [email]);
+  assert.equal((await checkLink(second)).status, 400);
+  assert.equal((await finish(second)).status, 400);
+  assert.equal(await accountCount(email), 0);
 
-  // Un lien expiré est refusé.
-  await expire('verif@test.fr');
-  assert.equal((await verify(second)).status, 400);
-  assert.equal((await call('GET', '/auth/me', { who: 'v' })).body.verified, false);
+  assert.equal((await requestLink(email)).status, 202);
+  const token = lastToken(email);
+  assert.equal((await finish(token, 'admin')).status, 400);
+  for (const password of ['court', ' '.repeat(10), 'a'.repeat(201)]) {
+    assert.equal((await finish(token, 'player', password)).status, 400);
+  }
+  assert.equal(await accountCount(email), 0);
+  const done = await finish(token);
+  assert.equal(done.status, 201);
+  assert.match(done.fullCookie, /HttpOnly/);
+  assert.match(done.fullCookie, /SameSite=Strict/);
+  assert.equal((await checkLink(token)).status, 400);
+  const replay = await finish(token, 'club');
+  assert.equal(replay.status, 400);
+  assert.equal(replay.cookie, undefined);
+  assert.equal(await accountCount(email), 1);
+});
 
-  // Un lien valable marche une seule fois.
-  await call('POST', '/auth/send-verification', { who: 'v' });
-  const third = lastToken('verif@test.fr');
-  assert.equal((await verify(third)).status, 200);
-  assert.equal((await verify(third)).status, 400);
-  assert.equal((await call('GET', '/auth/me', { who: 'v' })).body.verified, true);
-  assert.equal((await call('POST', '/auth/send-verification', { who: 'v' })).status, 409);
-  assert.equal((await verify('abc')).status, 400);
-  assert.equal((await call('POST', '/auth/verify-email', { body: {} })).status, 400);
+test('inscription : si la session échoue, aucun compte créé et le lien reste utilisable', async t => {
+  const email = 'reprise@test.fr';
+  assert.equal((await requestLink(email)).status, 202);
+  const token = lastToken(email);
+  // Simule une panne après création du compte, avant la validation de la transaction.
+  const log = t.mock.method(console, 'error', () => {});
+  await db.exec('ALTER TABLE sessions ADD CONSTRAINT panne_session CHECK (false) NOT VALID');
+  try {
+    const failed = await finish(token);
+    assert.equal(failed.status, 500);
+    assert.equal(failed.cookie, undefined);
+    assert.ok(log.mock.calls.some(entry => entry.arguments.includes('23514')));
+  } finally {
+    await db.exec('ALTER TABLE sessions DROP CONSTRAINT panne_session');
+  }
+  assert.equal(await accountCount(email), 0);
+  assert.equal((await checkLink(token)).status, 200);
+  assert.equal((await finish(token)).status, 201);
+  assert.equal(await accountCount(email), 1);
+});
+
+test('profil incomplet : connexion possible, candidature et publication après la saisie de la fiche', async () => {
+  assert.equal((await saveProfile(undefined, playerProfile)).status, 401);
+  assert.equal((await saveProfile('admin', playerProfile)).status, 403);
+  for (const role of ['player', 'club']) {
+    const email = role + '-incomplet@test.fr';
+    const who = role + 'Incomplete';
+    await createAccount(who, { email, role });
+    const me = (await call('GET', '/auth/me', { who })).body;
+    assert.equal(me.role, role);
+    assert.equal(me.verified, true);
+    assert.equal(me.incomplete, true);
+    assert.equal(me.profile, null);
+    const back = await login(email, player.password);
+    assert.equal(back.status, 200);
+    people[who] = back.cookie;
+    assert.equal((await call('GET', '/onboarding', { who })).body.profile, null);
+  }
+  const apply = () => call('POST', '/ads/1/applications', { who: 'playerIncomplete', body: { message } });
+  const publish = () => call('POST', '/ads', { who: 'clubIncomplete', body: ad });
+  assert.equal((await call('GET', '/ads/1', { who: 'playerIncomplete' })).status, 200);
+  assert.equal((await apply()).status, 403);
+  assert.equal((await publish()).status, 403);
+  assert.equal((await saveProfile('playerIncomplete', { ...playerProfile, first_name: ' ' })).status, 400);
+  assert.equal((await saveProfile('playerIncomplete', playerProfile)).status, 200);
+  assert.equal((await saveProfile('clubIncomplete', { ...clubForm(), name: 'FC de la Plaine' })).status, 200);
+  const me = (await call('GET', '/auth/me', { who: 'clubIncomplete' })).body;
+  assert.equal(me.incomplete, false);
+  assert.equal(me.profile.status, 'pending');
+  assert.equal((await apply()).status, 201);
+  assert.equal((await publish()).status, 201);
 });
 
 test('mot de passe oublié : même réponse, lien d’1 h, une seule fois, sessions fermées', async () => {
@@ -375,7 +500,12 @@ test('changer d’e-mail : la nouvelle adresse est vérifiée avant de remplacer
 
   assert.equal(sent.at(-1).to, 'nouveau-mail@test.fr');
   assert.equal((await call('GET', '/auth/me', { who: 'mover' })).body.email, 'ancien@test.fr');   // pas encore
-  assert.equal((await verify(lastToken('nouveau-mail@test.fr'))).status, 200);
+  const token = lastToken('nouveau-mail@test.fr');
+  assert.equal((await checkLink(token)).status, 400);
+  assert.equal((await verify(token)).status, 200);
+  assert.equal((await verify(token)).status, 400);
+  assert.equal((await verify('abc')).status, 400);
+  assert.equal((await call('POST', '/auth/verify-email', { body: {} })).status, 400);
   const me = (await call('GET', '/auth/me', { who: 'mover' })).body;
   assert.equal(me.email, 'nouveau-mail@test.fr');
   assert.equal(me.verified, true);
@@ -383,26 +513,31 @@ test('changer d’e-mail : la nouvelle adresse est vérifiée avant de remplacer
   assert.equal((await login('ancien@test.fr', player.password)).status, 401);
 });
 
-test('e-mails : affichés dans le terminal sans clé Brevo ; un échec d’envoi ne bloque pas le site', async () => {
-  const start = async options => new Promise(resolve => { const s = createApp(db, options).listen(0, () => resolve(s)); });
-  const register = (s, email) => fetch(`http://localhost:${s.address().port}/auth/register`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...player, email }) });
+test('e-mails : lien dans le terminal en local, échec explicite et réessai possible en cas de panne', async () => {
+  const register = async (email, options) => {
+    const app = await new Promise(resolve => { const s = createApp(db, options).listen(0, () => resolve(s)); });
+    try {
+      const response = await fetch(`http://localhost:${app.address().port}/auth/register`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+      return response.status;
+    } finally {
+      app.closeAllConnections(); app.close();
+    }
+  };
   const printed = [];
   const { log, error } = console;
-  console.log = (...args) => printed.push(args.join(' '));
-  console.error = (...args) => printed.push(args.join(' '));
+  console.log = console.error = (...args) => printed.push(args.join(' '));
   try {
-    const quiet = await start({});                                     // sans clé : le terminal
-    assert.equal((await register(quiet, 'terminal@test.fr')).status, 201);
-    quiet.closeAllConnections(); quiet.close();
-    const broken = await start({ sendMail: async () => { throw new Error('Brevo injoignable'); } });
-    assert.equal((await register(broken, 'panne@test.fr')).status, 201);
-    broken.closeAllConnections(); broken.close();
+    assert.equal(await register('terminal@test.fr', {}), 202);
+    assert.equal(await register('panne@test.fr', { sendMail: async () => { throw new Error('Brevo injoignable'); } }), 503);
   } finally {
     Object.assign(console, { log, error });
   }
-  assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html#/.test(line)), printed.join('\n'));
+  assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html\?inscription=1#/.test(line)), printed.join('\n'));
   assert.ok(printed.some(line => line.includes('Brevo injoignable')), printed.join('\n'));
+  assert.equal(await userIdOf('panne@test.fr'), undefined);
+  assert.equal((await requestLink('panne@test.fr')).status, 202);
+  assert.equal((await checkLink(lastToken('panne@test.fr'))).status, 200);
 });
 
 test('e-mails : envoyés dans la langue de la page', async () => {
@@ -429,8 +564,7 @@ async function placesOf(adId, clubId) {
 const volleyAd = { sport_code: 'volley', position_code: 'LI', division: 'R1', title: 'Libéro pour la R1', description: ad.description };
 
 test('club en attente : il prépare ses annonces, mais personne ne les voit avant sa validation', async () => {
-  await signUp('newClub', { ...club, email: 'attente@test.fr', name: 'Volley Attente' });
-  await verify(lastToken('attente@test.fr'));
+  await signUp('newClub', { ...club, email: 'attente@test.fr', name: 'Volley Attente', sport_code: 'volley', division: 'R1' });
   const me = (await call('GET', '/auth/me', { who: 'newClub' })).body;
   assert.equal(me.profile.status, 'pending');
   assert.equal(me.profile.website, 'https://www.fc-test.fr/');
@@ -455,7 +589,7 @@ test('club en attente : il prépare ses annonces, mais personne ne les voit avan
   assert.equal((await call('GET', '/ads/' + adId)).status, 404);
 
   // Il corrige sa fiche : nouvelle demande. Validé : l'annonce apparaît partout.
-  const fixed = { ...club, name: 'Volley Attente', website: 'https://volley-attente.fr' };
+  const fixed = { ...clubProfile, name: 'Volley Attente', website: 'https://volley-attente.fr' };
   assert.equal((await call('PATCH', '/profile', { who: 'newClub', body: fixed })).body.profile.status, 'pending');
   assert.equal((await review('attente@test.fr', 'approved')).status, 200);
   assert.deepEqual(await placesOf(adId, me.profile.id), { search: true, club: 200, detail: 200, count: before.count + 1 });
@@ -473,13 +607,17 @@ test('validation : refusée si la fiche a changé depuis que l’admin l’a lue
 });
 
 test('inscription d’un club : contact et site demandés, liens dangereux refusés', async () => {
-  const register = changes => call('POST', '/auth/register', { body: { ...club, email: 'autre-club@test.fr', ...changes } });
+  await createAccount('clubCheck', { role: 'club', email: 'autre-club@test.fr' });
+  const firstProfile = { ...clubForm(), name: 'Autre club' };
+  const register = changes => saveProfile('clubCheck', { ...firstProfile, ...changes });
   for (const changes of [{ contact_name: '' }, { contact_role: '' }, { website: '' }, { website: 'monclub' },
     { website: 'javascript:alert(1)' }, { website: 'ftp://club.fr' }, { website: 'https://moi:secret@club.fr' }]) {
     assert.equal((await register(changes)).status, 400, JSON.stringify(changes));
   }
   // On ne choisit ni son statut ni son rôle.
-  await register({ status: 'approved', is_blocked: false });
+  assert.equal((await register({ status: 'approved', is_blocked: false })).status, 400);
+  assert.equal((await register({ role: 'admin' })).status, 400);
+  assert.equal((await register({})).status, 200);
   const { rows } = await db.query("SELECT clubs.status, users.role FROM clubs JOIN users ON users.id = clubs.user_id WHERE users.email = 'autre-club@test.fr'");
   assert.deepEqual(rows, [{ status: 'pending', role: 'club' }]);
 });
@@ -533,7 +671,6 @@ test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces e
   };
   const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
   await signUp('troll', { email: 'troll@test.fr' });
-  await verify(lastToken('troll@test.fr'));
   await call('POST', `/ads/${adId}/applications`, { who: 'troll', body: { message } });
   const received = async () => (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.length;
   const counted = async () => (await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === adId).total;
@@ -564,34 +701,35 @@ test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces e
 
 // Tout le contenu de la base, en un seul texte : pour vérifier qu'une donnée n'y est plus nulle part.
 async function wholeDatabase() {
-  const { rows } = await db.query(`SELECT table_name FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
+  const { rows } = await db.query(`SELECT table_schema, table_name FROM information_schema.tables
+    WHERE table_schema IN ('public', 'mercasport_v2') AND table_type = 'BASE TABLE'`);
   let dump = '';
-  for (const { table_name } of rows) dump += JSON.stringify((await db.query(`SELECT * FROM "${table_name}"`)).rows);
+  for (const { table_schema, table_name } of rows) {
+    dump += JSON.stringify((await db.query(`SELECT * FROM "${table_schema}"."${table_name}"`)).rows);
+  }
   return dump;
 }
 const userIdOf = async email => (await db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0]?.id;
 
 test('inscription joueur : la case « 18 ans ou plus » est obligatoire, et vérifiée par le serveur', async () => {
-  const register = changes => call('POST', '/auth/register', { body: { ...player, email: 'mineur@test.fr', ...changes } });
+  await createAccount('adultCheck', { email: 'mineur@test.fr' });
+  const register = changes => saveProfile('adultCheck', { ...playerProfile, ...changes });
   for (const adult of [undefined, false, 'true', 'on', 1]) {
     const refused = await register({ adult });
     assert.equal(refused.status, 400, String(adult));
     assert.equal(refused.body.field, 'adult');
   }
-  assert.equal((await register({ adult: true })).status, 201);
+  assert.equal((await register({ adult: true })).status, 200);
   // Un club n'a pas cette case : c'est la personne qui le représente qui s'inscrit.
-  const { adult, ...clubOnly } = { ...club, email: 'club-sans-case@test.fr' };
-  assert.equal((await call('POST', '/auth/register', { body: clubOnly })).status, 201);
+  await signUp('clubNoAge', { ...club, email: 'club-sans-case@test.fr', name: 'Club de la Vallée' });
   // On ne garde aucune date de naissance.
-  const { rows } = await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public'");
+  const { rows } = await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema IN ('public', 'mercasport_v2')");
   assert.deepEqual(rows.filter(row => /birth|naissance|^age$|_age$/.test(row.column_name)), []);
 });
 
 test('télécharger mes données : seulement celles de la personne connectée', async () => {
   assert.equal((await call('GET', '/my/data')).status, 401);
   await signUp('exporter', { email: 'export@test.fr', first_name: 'Exportine' });
-  await verify(lastToken('export@test.fr'));
   const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
   await call('POST', `/ads/${adId}/applications`, { who: 'exporter', body: { message: 'Message de la personne qui exporte.' } });
   await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message: 'Message de Léa, à ne pas montrer.' } });
@@ -602,6 +740,8 @@ test('télécharger mes données : seulement celles de la personne connectée', 
   const data = await response.json();
   assert.equal(data.account.email, 'export@test.fr');
   assert.equal(data.profile.first_name, 'Exportine');
+  assert.deepEqual(data.sport_profiles.map(cv => cv.sport_code), ['football']);
+  assert.deepEqual(data.sport_profiles[0].seasons, playerProfile.seasons);
   assert.deepEqual(data.applications.map(item => item.message), ['Message de la personne qui exporte.']);
   assert.deepEqual(data.reports.map(item => item.details), ['Détail du signalement exporté.']);
   const text = JSON.stringify(data);
@@ -612,6 +752,9 @@ test('télécharger mes données : seulement celles de la personne connectée', 
   // Un club reçoit sa fiche et ses annonces, mais pas les candidatures des joueurs : ce sont leurs données.
   const clubData = await (await fetch(base + '/my/data', { headers: { Cookie: people.club } })).json();
   assert.equal(clubData.profile.contact_name, 'Ana Test');
+  assert.deepEqual(clubData.teams, [{ sport_code: 'football', name: 'Seniors A', division: 'R2' }]);
+  assert.ok(clubData.verifications.length);
+  assert.ok(!JSON.stringify(clubData).includes('credential_number'));
   assert.ok(clubData.ads.some(item => item.id === adId));
   const clubText = JSON.stringify(clubData);
   for (const other of ['export@test.fr', 'lea@test.fr', 'Exportine', 'Message de la personne', 'Détail du signalement']) {
@@ -620,10 +763,11 @@ test('télécharger mes données : seulement celles de la personne connectée', 
 });
 
 test('supprimer son compte joueur : plus aucune donnée personnelle dans la base', async () => {
-  const person = { email: 'efface@test.fr', first_name: 'Prénomunique', last_name: 'Nomunique', city: 'Villeunique' };
+  const person = { email: 'efface@test.fr', first_name: 'Prénomunique', last_name: 'Nomunique', city: 'Villeunique',
+    bio: 'Biographieunique', seasons: [{ year: 2025, club: 'Saisonunique', division: 'R2', stats: { matches: 3 } }] };
   await signUp('leaving', person);
-  await verify(lastToken('efface@test.fr'));
-  await call('PATCH', '/profile', { who: 'leaving', body: { ...person, phone: '0611223344', bio: 'Biographieunique' } });
+  const contact = { first_name: person.first_name, last_name: person.last_name, city: person.city, phone: '0611223344' };
+  assert.equal((await call('PATCH', '/profile', { who: 'leaving', body: contact })).status, 200);
   const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
   await call('POST', `/ads/${adId}/applications`, { who: 'leaving', body: { message: 'Candidatureunique, je suis motivé.' } });
   await call('POST', `/ads/${adId}/reports`, { who: 'leaving', body: { reason: 'scam', details: 'Appelez Signaleurunique au 0699887766.' } });
@@ -641,7 +785,7 @@ test('supprimer son compte joueur : plus aucune donnée personnelle dans la base
   assert.equal((await login('efface@test.fr', player.password)).status, 401);
 
   const dump = await wholeDatabase();
-  for (const value of ['efface@test.fr', 'Prénomunique', 'Nomunique', 'Villeunique', '0611223344', 'Biographieunique', 'Candidatureunique']) {
+  for (const value of ['efface@test.fr', 'Prénomunique', 'Nomunique', 'Villeunique', '0611223344', 'Biographieunique', 'Saisonunique', 'Candidatureunique']) {
     assert.ok(!dump.includes(value), value);
   }
   for (const table of ['sessions', 'tokens', 'players']) {
@@ -657,16 +801,18 @@ test('supprimer son compte joueur : plus aucune donnée personnelle dans la base
 });
 
 test('supprimer son compte club : fiche, contact, annonces et candidatures reçues effacés', async () => {
-  const leavingClub = { ...club, email: 'club-efface@test.fr', name: 'Clubunique', contact_name: 'Contactunique', website: 'www.clubunique.fr' };
+  const leavingClub = { ...club, email: 'club-efface@test.fr', name: 'Clubunique', contact_name: 'Contactunique', website: 'www.clubunique.fr',
+    team_name: 'Equipeunique', credential_kind: 'PERSONAL_LICENSE', credential_number: 'LIC-909YK' };
   await signUp('leavingClub', leavingClub);
-  await verify(lastToken('club-efface@test.fr'));
   await review('club-efface@test.fr', 'approved');
   const adId = (await call('POST', '/ads', { who: 'leavingClub', body: { ...ad, title: 'Annonceunique du club' } })).body.id;
   assert.equal((await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } })).status, 201);
 
   assert.equal((await call('DELETE', '/account', { who: 'leavingClub', body: { password: club.password } })).status, 200);
   const dump = await wholeDatabase();
-  for (const value of ['club-efface@test.fr', 'Clubunique', 'Contactunique', 'clubunique.fr', 'Annonceunique']) assert.ok(!dump.includes(value), value);
+  for (const value of ['club-efface@test.fr', 'Clubunique', 'Contactunique', 'clubunique.fr', 'Annonceunique', 'Equipeunique', 'LIC909YK']) {
+    assert.ok(!dump.includes(value), value);
+  }
   assert.equal((await db.query('SELECT count(*)::int AS n FROM applications WHERE ad_id = $1', [adId])).rows[0].n, 0);
   // Le joueur garde son compte ; sa candidature a disparu avec l'annonce.
   assert.ok((await call('GET', '/my/applications', { who: 'player' })).body.every(item => item.ad_id !== adId));
@@ -689,7 +835,7 @@ test('comptes inactifs : avertis 30 jours avant, supprimés après 2 ans sans co
     inactivity_warned_at = now() - $3::interval WHERE email = $1`, [email, lastSeen, warned]);
   await signUp('sleepy', { email: 'dormeur@test.fr' });
   await signUp('awake', { email: 'reveille@test.fr' });
-  await call('POST', '/auth/register', { body: { ...player, email: 'english@test.fr' }, lang: 'en' });
+  await signUp('english', { email: 'english@test.fr' }, 'en');
   // Une nouvelle inscription compte comme une connexion.
   assert.ok((await db.query("SELECT last_seen_at > now() - INTERVAL '1 minute' AS fresh FROM users WHERE email = 'dormeur@test.fr'")).rows[0].fresh);
 
@@ -718,7 +864,6 @@ test('comptes inactifs : avertis 30 jours avant, supprimés après 2 ans sans co
   await age('bloque-inactif@test.fr', '731 days');
   // Le commentaire d'un signalement disparaît aussi avec un compte supprimé pour inactivité.
   const reportedAd = (await call('GET', '/ads')).body[0].id;
-  await verify(lastToken('dormeur@test.fr'));
   await db.query(`INSERT INTO reports (ad_id, user_id, reason, details) SELECT $1, id, 'fake', 'Je suis Dormeurunique, 0611002200.'
     FROM users WHERE email = 'dormeur@test.fr'`, [reportedAd]);
   const before = mails.length;
@@ -753,7 +898,7 @@ test('adresse de contact : donnée par /site, écrite à un seul endroit du code
     fs.readdirSync(path.join(root, folder), { recursive: true }).map(name => path.join(folder, name)))
     .filter(name => /\.(js|html|css|sql)$/.test(name) && !name.includes('node_modules'));
   const found = files.filter(name => fs.readFileSync(path.join(root, name), 'utf8').includes(contact));
-  assert.deepEqual(found, ['backend/app.js']);
+  assert.deepEqual(found, [path.join('backend', 'app.js')]);
 });
 
 test('aucun traceur : rien n’est chargé depuis un autre site, un seul cookie', async () => {
@@ -777,7 +922,6 @@ async function mailsDuring(action) {
 
 test('alertes : une candidature prévient le club, une réponse prévient le joueur, un e-mail à chaque fois', async () => {
   await signUp('alertPlayer', { email: 'alerte-joueur@test.fr' });
-  await verify(lastToken('alerte-joueur@test.fr'));
   await call('PATCH', '/profile', { who: 'alertPlayer', body: { first_name: 'Alertine', last_name: 'Joueuse', city: 'Colmar', phone: '0655443322' } });
   const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce pour les alertes' } })).body.id;
 
@@ -809,8 +953,7 @@ test('alertes : une candidature prévient le club, une réponse prévient le jou
 });
 
 test('alertes : le club est prévenu quand il est validé ou refusé, dans sa langue', async () => {
-  await call('POST', '/auth/register', { body: { ...club, email: 'club-alerte@test.fr', name: 'Club Alerte' }, lang: 'en' });
-  await verify(lastToken('club-alerte@test.fr'));
+  await signUp('clubAlert', { ...club, email: 'club-alerte@test.fr', name: 'Club Alerte' }, 'en');
   let mails = await mailsDuring(() => review('club-alerte@test.fr', 'rejected', { note: 'Le site ne parle pas de ce club.' }));
   assert.equal(mails.length, 1);
   assert.equal(mails[0].to, 'club-alerte@test.fr');
@@ -838,7 +981,6 @@ test('alertes coupées : plus d’alertes, mais les e-mails de sécurité parten
 
   const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
   await signUp('quietPlayer', { email: 'calme@test.fr' });
-  await verify(lastToken('calme@test.fr'));
   assert.equal((await mailsDuring(() => call('POST', `/ads/${adId}/applications`, { who: 'quietPlayer', body: { message } }))).length, 0);
   const mails = await mailsDuring(() => call('POST', '/auth/forgot-password', { body: { email: 'club@test.fr' } }));
   assert.deepEqual(mails.map(item => item.to), ['club@test.fr']);
@@ -866,4 +1008,48 @@ test('alertes : si l’envoi échoue, la candidature réussit quand même et l�
 
 test('adresse inconnue : 404', async () => {
   assert.equal((await call('GET', '/nimporte-quoi')).status, 404);
+});
+
+test('seul un vérificateur habilité consulte le numéro et valide un mandat V2', async () => {
+  const email = 'mandat@test.fr';
+  await signUp('representative', { ...club, email, name: 'Club de la Gare', credential_number: '00-422' });
+  const pending = async () => (await call('GET', '/admin/clubs?status=pending', { who: 'admin' })).body.find(c => c.email === email);
+  const { id: clubId, credential_number: number } = await pending();
+  assert.equal(number, '00422');
+  const permission = `UPDATE mercasport_v2.verification_reviewers SET disabled_at=$1
+    WHERE account_id=(SELECT id FROM users WHERE email='admin@test.fr')`;
+  await db.query(permission, [new Date()]);
+  try {
+    assert.equal((await pending()).credential_number, null);
+    assert.equal((await review(email, 'approved')).status, 403);
+    assert.equal((await pending()).status, 'pending');
+  } finally {
+    await db.query(permission, [null]);
+  }
+  assert.equal((await review(email, 'approved')).status, 200);
+  const visible = async () => (await db.query('SELECT id FROM visible_clubs WHERE id=$1', [clubId])).rows.length;
+  assert.equal(await visible(), 1);
+  await db.query('UPDATE mercasport_v2.club_memberships SET revoked_at=now() WHERE club_id=$1', [clubId]);
+  assert.equal(await visible(), 0);
+});
+
+test('inscription : dans la même fenêtre, cinq envois par adresse normalisée et cinquante par IP', async () => {
+  const reset = () => db.exec("UPDATE mercasport_v2.registration_limits SET expires_at = now() - interval '1 minute'");
+  await reset();
+  try {
+    const email = 'limite@test.fr';
+    for (let i = 0; i < 5; i++) assert.equal((await requestLink(email)).status, 202);
+    const token = lastToken(email);
+    assert.equal((await requestLink(' LIMITE@test.fr ')).status, 429);
+    assert.equal(lastToken(email), token);
+    assert.equal((await checkLink(token)).status, 200);
+    await reset();
+    for (let i = 0; i < 50; i++) assert.equal((await requestLink(`limite-${i}@test.fr`)).status, 202);
+    assert.equal((await requestLink('derniere@test.fr')).status, 429);
+    assert.equal(lastToken('derniere@test.fr'), undefined);
+    await reset();
+    assert.equal((await requestLink(email)).status, 202);
+  } finally {
+    await reset();
+  }
 });

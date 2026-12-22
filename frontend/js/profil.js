@@ -7,11 +7,23 @@ import { holdToConfirm } from "./motion.js";
 
 if (requireAccount()) {
   document.getElementById("status").hidden = true;
-  if (account.role !== "admin") {                        // un admin n'a pas de fiche
+  if (account.incomplete) {
+    document.getElementById("status").after(el("a", { class: "button", href: "mon-parcours.html" }, t("Terminer mon profil")));
+  } else if (account.role !== "admin") {
     const form = document.getElementById(account.role + "-form");
     const success = form.querySelector(".form-success");
 
-    if (account.role === "player") {
+    if (account.profile.team_sport) {
+      const { team_name, team_sport, team_division } = account.profile;
+      const sport = sports.find(item => item.code === team_sport);
+      form.prepend(el("p", {}, [team_name, sport?.label, team_division].filter(Boolean).join(", ")));
+    } else if (account.profile.cv_sports?.length) {
+      for (const name of ["sport_code", "position_code", "foot", "bio"]) {
+        const field = form.elements[name];
+        field.disabled = true;
+        field.closest(".field").hidden = true;
+      }
+    } else if (account.role === "player") {
       const { sport_code, position_code, foot } = form.elements;
       const updateSport = linkSport(sports, { sport: sport_code, position: position_code, foot });
       sport_code.value = account.profile.sport_code ?? "";

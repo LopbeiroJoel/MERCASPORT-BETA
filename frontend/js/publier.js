@@ -10,8 +10,10 @@ if (account && account.role !== "club") {
 } else if (requireAccount("club")) {
   const form = document.getElementById("form");
   const { sport_code, position_code, division, foot } = form.elements;
-  const updateSport = linkSport(sports, { sport: sport_code, position: position_code, division, foot });
-  sport_code.value = new URLSearchParams(location.search).get("sport") || "";   // déjà choisi si on vient de la page d'un sport
+  const teamSport = account.profile.team_sport;
+  const available = teamSport ? sports.filter(item => item.code === teamSport) : sports;
+  const updateSport = linkSport(available, { sport: sport_code, position: position_code, division, foot });
+  sport_code.value = teamSport || new URLSearchParams(location.search).get("sport") || "";
   updateSport();
   status.hidden = true;
   form.hidden = false;

@@ -1,0 +1,53 @@
+/* Même choix de terrain qu'à l'accueil et mêmes repères que dans une offre. */
+#intro .sports { margin-top: 1.75rem; }
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  gap: clamp(2.5rem, 6vw, 6rem);
+  align-items: start;
+}
+.profile-layout .field { min-width: 0; }
+.profile-layout .actions { margin-top: 2rem; }
+#preview { overflow-wrap: anywhere; }
+#preview h2 { font-size: 1.35rem; margin-bottom: 1rem; }
+#preview h3 { margin-bottom: 0.8rem; }
+#preview .sport-hero { padding: 1.5rem; }
+#preview .sport-hero h3 { margin-top: 0; font-size: 1.5rem; }
+.preview-court { position: relative; aspect-ratio: 2; background: var(--terrain); }
+[data-sport="basket"] .preview-court, [data-sport="volley"] .preview-court {
+  width: min(100%, 16rem); aspect-ratio: var(--ratio); margin: auto;
+}
+.preview-court .bib {
+  position: absolute;
+  left: clamp(1.35rem, calc(var(--depth) * 1%), 100% - 1.35rem);
+  top: clamp(1.4rem, calc(var(--side) * 1%), 100% - 1.4rem);
+  transform: translate(-50%, -50%);
+  width: 2.7rem; height: 2.8rem;
+  font-size: 0.85rem;
+}
+.preview-court .secondary { opacity: 0.65; }
+#summary h3 { margin-top: 1.5rem; }
+#summary .facts { grid-template-columns: minmax(0, auto) minmax(0, 1fr); margin: 0 0 1.25rem; }
+#summary .prose { font-size: 1rem; }
+#seasons fieldset { border-top: 1px solid var(--ligne); padding-top: 1rem; }
+#seasons .section-head { margin: 0 0 0.5rem; }
+#seasons .field-row { align-items: end; }
+#seasons .statistics { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+#done .actions { gap: 1.25rem; }
+@media (min-width: 56.01rem) {
+  #view-preview, .back-to-form { display: none; }
+}
+@media (max-width: 56rem) {
+  #editor { max-width: 34rem; }
+  .profile-layout { grid-template-columns: minmax(0, 1fr); }
+  #preview { border-top: 1px solid var(--ligne); padding-top: 2rem; }
+  #preview .sport-hero { padding: 1rem; }
+}
+@media (max-width: 40rem) {
+  .profile-layout .link-button, .profile-layout a, #change-sport, #done a {
+    display: inline-flex; min-height: 2.75rem; align-items: center;
+  }
+}
+@media (max-width: 28rem) {
+  .preview-court .bib { width: 1.75rem; height: 1.85rem; font-size: 0.6rem; }
+}

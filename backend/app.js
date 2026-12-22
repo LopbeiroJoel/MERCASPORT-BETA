@@ -6,6 +6,8 @@ const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
 const { createMailer } = require('./mail');
 const accountRoutes = require('./routes/account');
+const registrationRoutes = require('./routes/registration');
+const onboardingRoutes = require('./routes/onboarding');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
@@ -21,7 +23,7 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   const app = express();
   const sendLink = createMailer(sendMail);
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // derrière Vercel, donne la vraie adresse IP du visiteur
+  if (process.env.VERCEL) app.set('trust proxy', 1);
 
   // 1. Le site : les fichiers HTML, CSS, JS et images.
   app.use(express.static(path.join(__dirname, '../frontend')));
@@ -33,7 +35,9 @@ function createApp(pool, { demo = false, sendMail } = {}) {
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
   app.get('/site', (req, res) => res.json({ demo, contact: CONTACT_EMAIL })); // lu par js/layout.js
+  app.use(registrationRoutes(pool, sendLink));
   app.use(accountRoutes(pool, sendLink));
+  app.use(onboardingRoutes(pool));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));
   app.use(applicationRoutes(pool, sendLink));
