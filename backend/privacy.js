@@ -12,7 +12,7 @@ async function exportData(pool, user) {
   const all = async (sql, values) => (await pool.query(sql, values)).rows;
   const data = {
     exported_at: new Date().toISOString(),
-    account: await one(`SELECT email, role, lang, created_at, email_verified_at, last_seen_at, is_blocked
+    account: await one(`SELECT email, role, lang, email_alerts, created_at, email_verified_at, last_seen_at, is_blocked
       FROM users WHERE id = $1`, [user.id]),
     profile: null,
     sessions: await all('SELECT expires_at FROM sessions WHERE user_id = $1 ORDER BY expires_at', [user.id]),

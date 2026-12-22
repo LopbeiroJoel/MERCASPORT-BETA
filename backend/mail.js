@@ -46,6 +46,14 @@ function chooseSender() {
 
 // ----- Les messages -----
 // Les durées doivent rester celles de TOKEN_HOURS, dans backend/auth.js.
+// text(lien, valeurs) : les valeurs viennent de la route (titre de l'annonce, nom du club...).
+// « settings » est toujours fourni : l'adresse du profil, où l'on coupe les alertes.
+
+// La fin de chaque alerte : pourquoi on la reçoit, et où la couper.
+const ALERT_END = {
+  fr: settings => `Tu reçois cet e-mail parce que les alertes sont activées. Pour les couper : ${settings}`,
+  en: settings => `You are receiving this email because alerts are on. To turn them off: ${settings}`,
+};
 
 const MESSAGES = {
   verify: {
@@ -111,6 +119,134 @@ ${link}
 It is valid for 1 hour and works only once. If you did not ask for this, ignore this message: your password does not change.`,
     },
   },
+  // ----- Les alertes (backend/alerts.js). Jamais le nom, l'e-mail ou le téléphone de l'autre personne :
+  // seulement le titre de l'annonce et le nom du club, qui sont publics, et un lien vers le site.
+  newApplication: {
+    page: 'club.html',
+    fr: {
+      subject: 'Nouvelle candidature sur MercaSport',
+      text: (link, v) => `Bonjour,
+
+Tu as reçu une nouvelle candidature pour ton annonce « ${v.title} ».
+
+Pour la lire et répondre au joueur, ouvre ton espace club :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'New application on MercaSport',
+      text: (link, v) => `Hello,
+
+You have received a new application for your opening “${v.title}”.
+
+To read it and reply to the player, open your club area:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+  applicationAccepted: {
+    page: 'candidatures.html',
+    fr: {
+      subject: 'Un club a répondu à ta candidature',
+      text: (link, v) => `Bonjour,
+
+Bonne nouvelle : ${v.club} a accepté ta candidature pour « ${v.title} ».
+
+Pour voir comment contacter le club, ouvre tes candidatures :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'A club has replied to your application',
+      text: (link, v) => `Hello,
+
+Good news: ${v.club} has accepted your application for “${v.title}”.
+
+To see how to contact the club, open your applications:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+  applicationRejected: {
+    page: 'candidatures.html',
+    fr: {
+      subject: 'Un club a répondu à ta candidature',
+      text: (link, v) => `Bonjour,
+
+${v.club} n'a pas retenu ta candidature pour « ${v.title} ». D'autres clubs recrutent peut-être à ton poste.
+
+Tes candidatures :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'A club has replied to your application',
+      text: (link, v) => `Hello,
+
+${v.club} has not taken your application for “${v.title}” further. Other clubs may be recruiting for your position.
+
+Your applications:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+  clubApproved: {
+    page: 'club.html',
+    fr: {
+      subject: 'Ton club est validé sur MercaSport',
+      text: (link, v) => `Bonjour,
+
+L'équipe de MercaSport a validé ${v.club}. Tes annonces sont maintenant visibles par les joueurs.
+
+Ton espace club :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'Your club is approved on MercaSport',
+      text: (link, v) => `Hello,
+
+The MercaSport team has approved ${v.club}. Players can now see your openings.
+
+Your club area:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+  clubRejected: {
+    page: 'profil.html',
+    fr: {
+      subject: 'Ton club n’a pas été validé',
+      text: (link, v) => `Bonjour,
+
+L'équipe de MercaSport n'a pas pu valider ${v.club}. Raison : ${v.note}
+
+Corrige la fiche du club dans ton profil pour demander une nouvelle vérification :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'Your club was not approved',
+      text: (link, v) => `Hello,
+
+The MercaSport team could not approve ${v.club}. Reason: ${v.note}
+
+Correct the club’s details in your profile to ask for a new check:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+
   // Envoyé par « npm run accounts:cleanup » (backend/privacy.js). Le lien mène à la connexion, sans jeton.
   inactive: {
     page: 'connexion.html',
@@ -139,17 +275,18 @@ If you no longer want it, you do not need to do anything.`,
   },
 };
 
-// Renvoie la fonction sendLink(type, destinataire, jeton, langue), utilisée par les routes.
+// Renvoie la fonction sendLink(type, destinataire, jeton, langue, valeurs), utilisée par les routes.
 // Elle renvoie true si l'e-mail est parti, false sinon. Le jeton peut être null (lien sans jeton).
 // Le jeton est placé après « # » : le navigateur n'envoie jamais cette partie au serveur,
 // elle ne finit donc pas dans les journaux de l'hébergeur.
 // Si l'envoi échoue, l'erreur est notée ici et l'action du site réussit quand même.
 function createMailer(send = chooseSender()) {
-  return async function sendLink(kind, to, token, lang) {
+  return async function sendLink(kind, to, token, lang, values = {}) {
     const { page, ...versions } = MESSAGES[kind];
     const message = versions[lang] || versions.fr;
     try {
-      await send({ to, subject: message.subject, text: message.text(`${siteUrl()}/${page}${token ? '#' + token : ''}`) });
+      const link = `${siteUrl()}/${page}${token ? '#' + token : ''}`;
+      await send({ to, subject: message.subject, text: message.text(link, { ...values, settings: `${siteUrl()}/profil.html` }) });
       return true;
     } catch (error) {
       console.error('E-mail non envoyé :', error.message);

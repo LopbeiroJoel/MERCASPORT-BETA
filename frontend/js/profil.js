@@ -53,6 +53,20 @@ if (requireAccount()) {
     passwordForm.reset();
   });
 
+  // Les alertes par e-mail : pour les joueurs et les clubs (un admin n'en reçoit pas).
+  if (account.role !== "admin") {
+    const alertsForm = document.getElementById("alerts-form");
+    const alertsSuccess = alertsForm.querySelector(".form-success");
+    alertsForm.elements.email_alerts.checked = account.email_alerts;
+    document.getElementById("alerts-title").hidden = alertsForm.hidden = false;
+    alertsForm.addEventListener("change", () => { alertsSuccess.hidden = true; });
+    onSubmit(alertsForm, async data => {
+      // Une case décochée n'est pas envoyée par le formulaire : on envoie donc toujours true ou false.
+      await api("PATCH", "/auth/alerts", { email_alerts: data.email_alerts === "true" });
+      alertsSuccess.hidden = false;
+    });
+  }
+
   // Supprimer son compte : une dernière question, puis le serveur efface tout.
   onSubmit(document.getElementById("delete-form"), async data => {
     if (!confirm(t("Supprimer ton compte pour de bon ? Tes données seront effacées."))) return;

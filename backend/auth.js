@@ -76,7 +76,7 @@ function readSession(pool) {
     const token = readToken(req);
     if (token) {
       const { rows } = await pool.query(`
-        SELECT users.id, users.email, users.role, users.email_verified_at IS NOT NULL AS verified,
+        SELECT users.id, users.email, users.role, users.email_verified_at IS NOT NULL AS verified, users.email_alerts,
                players.id AS player_id, clubs.id AS club_id
         FROM sessions
         JOIN users        ON users.id = sessions.user_id

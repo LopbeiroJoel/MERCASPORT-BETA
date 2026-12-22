@@ -36,8 +36,8 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   app.use(accountRoutes(pool, sendLink));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool));
-  app.use(applicationRoutes(pool));
-  app.use('/admin', adminRoutes(pool));
+  app.use(applicationRoutes(pool, sendLink));
+  app.use('/admin', adminRoutes(pool, sendLink));
 
   // 4. Aucune adresse n'a répondu.
   app.use((req, res) => res.status(404).json({ error: 'Page ou donnée introuvable.' }));

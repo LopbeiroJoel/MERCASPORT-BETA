@@ -2,6 +2,7 @@
 const express = require('express');
 const { requireRole, closeSessions } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
+const { sendAlert } = require('../alerts');
 
 // Lit une valeur true ou false dans la demande.
 function flag(body, field) {
@@ -9,7 +10,8 @@ function flag(body, field) {
   return body[field];
 }
 
-module.exports = pool => {
+// sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js.
+module.exports = (pool, sendLink) => {
   const router = express.Router();
   router.use(requireRole('admin')); // placé en premier : il protège toutes les routes de ce fichier
 
@@ -37,13 +39,19 @@ module.exports = pool => {
   router.patch('/clubs/:id', async (req, res) => {
     const status = choice(req.body, 'status', 'Réponse', ['approved', 'rejected']);
     const note = text(req.body, 'note', 'Raison du refus', { max: 500, optional: status === 'approved' });
+    // « before » garde le statut d'avant : le club n'est prévenu que s'il change.
     const { rows } = await pool.query(`
+      WITH before AS (SELECT id, status FROM clubs WHERE id = $3 AND name = $4 AND website = $5)
       UPDATE clubs SET status = $1, review_note = $2
-      WHERE id = $3 AND name = $4 AND website = $5
-      RETURNING id, status`,
+      FROM before WHERE clubs.id = before.id
+      RETURNING clubs.id, clubs.status, before.status AS previous, clubs.user_id, clubs.name`,
     [status, status === 'approved' ? '' : note, id(req.params.id), String(req.body.name), String(req.body.website)]);
     if (!rows[0]) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
-    res.json(rows[0]);
+    if (rows[0].previous !== status) {
+      await sendAlert(pool, sendLink, rows[0].user_id, status === 'approved' ? 'clubApproved' : 'clubRejected',
+        { club: rows[0].name, note });
+    }
+    res.json({ id: rows[0].id, status: rows[0].status });
   });
 
   // ----- Signalements -----

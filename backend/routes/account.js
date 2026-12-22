@@ -23,7 +23,7 @@ module.exports = (pool, sendLink) => {
 
   // La fiche complète de la personne connectée.
   async function findAccount(user) {
-    const account = { role: user.role, email: user.email, verified: user.verified, profile: null };
+    const account = { role: user.role, email: user.email, verified: user.verified, email_alerts: user.email_alerts, profile: null };
     if (user.role === 'admin') return account;           // un admin n'a pas de fiche
     const table = user.role === 'club'
       ? `SELECT id, name, city, description, contact_name, contact_role, website, status, review_note
@@ -206,6 +206,15 @@ module.exports = (pool, sendLink) => {
     if (taken.rows[0]) throw new HttpError(409, 'Cette adresse est déjà utilisée par un autre compte.', 'email');
     await sendLink('newEmail', mail, await createToken(pool, req.user.id, 'verify', mail), langOf(req));
     res.json({ message: `Un lien vient d’être envoyé à ${mail}. Ton adresse changera quand tu l’auras ouvert.` });
+  });
+
+  // ----- Alertes par e-mail -----
+
+  // Garder ou couper les alertes (voir backend/alerts.js). Un admin n'en reçoit pas.
+  router.patch('/auth/alerts', requireRole('player', 'club'), async (req, res) => {
+    if (typeof req.body?.email_alerts !== 'boolean') throw new HttpError(400, 'Demande invalide : true ou false attendu.');
+    await pool.query('UPDATE users SET email_alerts = $1 WHERE id = $2', [req.body.email_alerts, req.user.id]);
+    res.json({ email_alerts: req.body.email_alerts });
   });
 
   // ----- Mes données -----

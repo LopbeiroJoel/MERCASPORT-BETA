@@ -2,8 +2,10 @@
 const express = require('express');
 const { requireRole, requireVerified } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
+const { sendAlert } = require('../alerts');
 
-module.exports = pool => {
+// sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js.
+module.exports = (pool, sendLink) => {
   const router = express.Router();
 
   // Un joueur postule.
@@ -11,13 +13,16 @@ module.exports = pool => {
     const adId = id(req.params.id);
     const message = text(req.body, 'message', 'Message', { min: 20, max: 2000 });
     const ad = await pool.query(`
-      SELECT ads.is_open FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
+      SELECT ads.is_open, ads.title, visible_clubs.user_id AS club_user_id
+      FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE ads.id = $1`, [adId]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     if (!ad.rows[0].is_open) throw new HttpError(409, 'Le club a clôturé cette annonce.');
     try {
       const { rows } = await pool.query(
         'INSERT INTO applications (ad_id, player_id, message) VALUES ($1, $2, $3) RETURNING id, status',
         [adId, req.user.player_id, message]);
+      // Le club est prévenu. Le message ne contient rien sur le joueur : il le lira sur le site.
+      await sendAlert(pool, sendLink, ad.rows[0].club_user_id, 'newApplication', { title: ad.rows[0].title });
       res.status(201).json(rows[0]);
     } catch (error) {
       if (error.code === '23505') throw new HttpError(409, 'Tu as déjà postulé à cette annonce.');
@@ -66,13 +71,28 @@ module.exports = pool => {
   // Le club accepte, refuse, ou remet en attente.
   router.patch('/applications/:id', requireRole('club'), async (req, res) => {
     const status = choice(req.body, 'status', 'Réponse', ['pending', 'accepted', 'rejected']);
+    // « before » garde la réponse d'avant : on ne prévient le joueur que si elle change.
     const { rows } = await pool.query(`
+      WITH before AS (
+        SELECT applications.id, applications.status, applications.player_id, ads.title
+        FROM applications JOIN ads ON ads.id = applications.ad_id
+        WHERE applications.id = $2 AND ads.club_id = $3
+      )
       UPDATE applications SET status = $1
-      FROM ads
-      WHERE applications.id = $2 AND ads.id = applications.ad_id AND ads.club_id = $3
-      RETURNING applications.id, applications.status`, [status, id(req.params.id), req.user.club_id]);
+      FROM before
+      WHERE applications.id = before.id
+      RETURNING applications.id, applications.status, before.status AS previous, before.player_id, before.title`,
+    [status, id(req.params.id), req.user.club_id]);
     if (!rows[0]) throw new HttpError(404, 'Cette candidature n’existe pas dans ton club.');
-    res.json(rows[0]);
+    // Accepter ou refuser prévient le joueur, une fois. « Remettre en attente » ne lui envoie rien.
+    const { previous, player_id: playerId, title } = rows[0];
+    if (status !== 'pending' && status !== previous) {
+      const player = await pool.query('SELECT user_id FROM players WHERE id = $1', [playerId]);
+      const club = await pool.query('SELECT name FROM clubs WHERE id = $1', [req.user.club_id]);
+      await sendAlert(pool, sendLink, player.rows[0].user_id,
+        status === 'accepted' ? 'applicationAccepted' : 'applicationRejected', { title, club: club.rows[0].name });
+    }
+    res.json({ id: rows[0].id, status: rows[0].status });
   });
 
   return router;

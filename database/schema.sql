@@ -14,6 +14,7 @@ CREATE TABLE users (
   lang          VARCHAR(2) NOT NULL DEFAULT 'fr' CHECK (lang IN ('fr', 'en')),  -- langue des e-mails envoyés sans page ouverte
   last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),  -- dernière connexion : un compte inactif 2 ans est supprimé
   inactivity_warned_at TIMESTAMPTZ,                -- quand on a prévenu que le compte allait être supprimé
+  email_alerts  BOOLEAN NOT NULL DEFAULT true,     -- false = ne plus recevoir les alertes (les e-mails de sécurité partent toujours)
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 -- Pas de date de naissance : un joueur coche « J'ai 18 ans ou plus » à l'inscription, et on ne garde rien d'autre.

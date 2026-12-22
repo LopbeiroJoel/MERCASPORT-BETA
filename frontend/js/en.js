@@ -307,6 +307,10 @@ export const EN = {
   "Compte supprimé": "Account deleted",
   "Ton compte et tes données ont été effacés. Merci d’avoir utilisé MercaSport.": "Your account and your data have been erased. Thank you for using MercaSport.",
   "Retour à l’accueil": "Back to the home page",
+  "Alertes par e-mail": "Email alerts",
+  "Me prévenir par e-mail": "Let me know by email",
+  "Quand je reçois une candidature, quand un club répond à la mienne, quand mon club est validé ou refusé. Les e-mails de sécurité (confirmer mon adresse, mot de passe oublié) partent toujours.": "When I receive an application, when a club replies to mine, when my club is approved or declined. Security emails (confirming my address, forgotten password) are always sent.",
+  "Réglage enregistré.": "Setting saved.",
   "MercaSport est réservé aux joueurs de 18 ans ou plus pour le moment : coche la case pour le confirmer.": "For now, MercaSport is for players aged 18 or over: tick the box to confirm.",
   "Tu es le dernier administrateur : crée un autre compte admin avant de supprimer le tien.": "You are the last administrator: create another admin account before deleting yours.",
 

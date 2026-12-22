@@ -66,7 +66,7 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 
 **Terminé quand** un compte supprimé ne laisse aucune donnée personnelle dans la base, test à l'appui.
 
-## Étape 5 : alertes par e-mail
+## Étape 5 : alertes par e-mail (faite)
 
 - Au club, quand il reçoit une candidature. Au joueur, quand le club répond. Au club, quand son compte est validé ou refusé.
 - L'e-mail contient un lien vers le site, pas les coordonnées de l'autre personne.

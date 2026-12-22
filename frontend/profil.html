@@ -124,6 +124,17 @@
           <p class="form-success" role="status" hidden>Mot de passe changé. Tes autres appareils ont été déconnectés.</p>
         </form>
 
+        <h2 id="alerts-title" hidden>Alertes par e-mail</h2>
+        <form id="alerts-form" novalidate hidden>
+          <p class="form-error" role="alert" hidden></p>
+      <div class="field check">
+        <label><input id="email_alerts" name="email_alerts" type="checkbox" value="true" aria-describedby="alerts-hint"> <span>Me prévenir par e-mail</span></label>
+        <small id="alerts-hint">Quand je reçois une candidature, quand un club répond à la mienne, quand mon club est validé ou refusé. Les e-mails de sécurité (confirmer mon adresse, mot de passe oublié) partent toujours.</small>
+      </div>
+          <button class="button" type="submit">Enregistrer</button>
+          <p class="form-success" role="status" hidden>Réglage enregistré.</p>
+        </form>
+
         <h2>Mes données</h2>
         <p>Tout ce que MercaSport sait de toi, dans un fichier à enregistrer.</p>
         <p><a class="button quiet" href="/my/data" download>Télécharger mes données</a></p>

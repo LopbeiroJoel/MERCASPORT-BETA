@@ -759,6 +759,104 @@ test('aucun traceur : rien n’est chargé depuis un autre site, un seul cookie'
   assert.deepEqual(response.headers.getSetCookie().map(cookie => cookie.split('=')[0]), ['mercasport_session']);
 });
 
+// ----- Étape 5 : alertes par e-mail -----
+
+// Les e-mails partis pendant « action » : pour vérifier qu'il y en a un seul, et à la bonne personne.
+async function mailsDuring(action) {
+  const start = sent.length;
+  await action();
+  return sent.slice(start);
+}
+
+test('alertes : une candidature prévient le club, une réponse prévient le joueur, un e-mail à chaque fois', async () => {
+  await signUp('alertPlayer', { email: 'alerte-joueur@test.fr' });
+  await verify(lastToken('alerte-joueur@test.fr'));
+  await call('PATCH', '/profile', { who: 'alertPlayer', body: { first_name: 'Alertine', last_name: 'Joueuse', city: 'Colmar', phone: '0655443322' } });
+  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce pour les alertes' } })).body.id;
+
+  // Le joueur postule : un e-mail, au club, sans les coordonnées du joueur.
+  let mails = await mailsDuring(() => call('POST', `/ads/${adId}/applications`, { who: 'alertPlayer', body: { message } }));
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'club@test.fr');
+  assert.match(mails[0].text, /Annonce pour les alertes/);
+  assert.match(mails[0].text, /\/club\.html/);
+  assert.match(mails[0].text, /\/profil\.html/);                     // où couper les alertes
+  for (const secret of ['alerte-joueur@test.fr', '0655443322', 'Alertine', 'Joueuse', message]) assert.ok(!mails[0].text.includes(secret), secret);
+
+  // Le club accepte : un e-mail, au joueur, sans l'adresse du club.
+  const appId = (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.find(item => item.email === 'alerte-joueur@test.fr').id;
+  const answer = status => mailsDuring(() => call('PATCH', `/applications/${appId}`, { who: 'club', body: { status } }));
+  mails = await answer('accepted');
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'alerte-joueur@test.fr');
+  assert.match(mails[0].text, /accepté/);
+  assert.match(mails[0].text, /FC Test/);
+  assert.match(mails[0].text, /\/candidatures\.html/);
+  assert.ok(!mails[0].text.includes('club@test.fr'));
+  // La même réponse une deuxième fois, ou « remettre en attente » : pas d'e-mail. Refuser ensuite : un e-mail.
+  assert.equal((await answer('accepted')).length, 0);
+  assert.equal((await answer('pending')).length, 0);
+  mails = await answer('rejected');
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].text, /pas retenu/);
+});
+
+test('alertes : le club est prévenu quand il est validé ou refusé, dans sa langue', async () => {
+  await call('POST', '/auth/register', { body: { ...club, email: 'club-alerte@test.fr', name: 'Club Alerte' }, lang: 'en' });
+  await verify(lastToken('club-alerte@test.fr'));
+  let mails = await mailsDuring(() => review('club-alerte@test.fr', 'rejected', { note: 'Le site ne parle pas de ce club.' }));
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'club-alerte@test.fr');
+  assert.match(mails[0].subject, /not approved/);
+  assert.match(mails[0].text, /Le site ne parle pas de ce club\./);   // la raison, écrite par l'admin
+  assert.match(mails[0].text, /\/profil\.html/);
+  mails = await mailsDuring(() => review('club-alerte@test.fr', 'approved'));
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].subject, /approved/);
+  assert.match(mails[0].text, /Club Alerte/);
+  // Valider un club déjà validé n'envoie rien.
+  assert.equal((await mailsDuring(() => review('club-alerte@test.fr', 'approved'))).length, 0);
+});
+
+test('alertes coupées : plus d’alertes, mais les e-mails de sécurité partent toujours', async () => {
+  const setAlerts = (who, email_alerts) => call('PATCH', '/auth/alerts', { who, body: { email_alerts } });
+  assert.equal((await setAlerts(undefined, false)).status, 401);
+  assert.equal((await setAlerts('admin', false)).status, 403);       // un admin ne reçoit pas d'alertes
+  assert.equal((await setAlerts('club', 'non')).status, 400);
+  assert.equal((await call('GET', '/auth/me', { who: 'club' })).body.email_alerts, true);  // actives au départ
+  assert.equal((await setAlerts('club', false)).status, 200);
+  assert.equal((await call('GET', '/auth/me', { who: 'club' })).body.email_alerts, false);
+  const data = await (await fetch(base + '/my/data', { headers: { Cookie: people.club } })).json();
+  assert.equal(data.account.email_alerts, false);                    // le réglage est dans « Télécharger mes données »
+
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  await signUp('quietPlayer', { email: 'calme@test.fr' });
+  await verify(lastToken('calme@test.fr'));
+  assert.equal((await mailsDuring(() => call('POST', `/ads/${adId}/applications`, { who: 'quietPlayer', body: { message } }))).length, 0);
+  const mails = await mailsDuring(() => call('POST', '/auth/forgot-password', { body: { email: 'club@test.fr' } }));
+  assert.deepEqual(mails.map(item => item.to), ['club@test.fr']);
+  assert.equal((await setAlerts('club', true)).status, 200);
+});
+
+test('alertes : si l’envoi échoue, la candidature réussit quand même et l’erreur est notée', async () => {
+  const broken = await new Promise(resolve => {
+    const s = createApp(db, { sendMail: async () => { throw new Error('Brevo en panne'); } }).listen(0, () => resolve(s));
+  });
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const printed = [];
+  const { error } = console;
+  console.error = (...args) => printed.push(args.join(' '));
+  try {
+    const response = await fetch(`http://localhost:${broken.address().port}/ads/${adId}/applications`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: people.alertPlayer }, body: JSON.stringify({ message }) });
+    assert.equal(response.status, 201);
+  } finally {
+    console.error = error;
+    broken.closeAllConnections(); broken.close();
+  }
+  assert.ok(printed.some(line => line.includes('Brevo en panne')), printed.join('\n'));
+});
+
 test('adresse inconnue : 404', async () => {
   assert.equal((await call('GET', '/nimporte-quoi')).status, 404);
 });

@@ -174,6 +174,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `PATCH /auth/password` | connecté | changer de mot de passe (l'ancien est demandé) |
 | `PATCH /auth/email` | connecté | changer d'e-mail (mot de passe demandé, nouvelle adresse à confirmer) |
 | `PATCH /profile` | connecté | modifier sa fiche |
+| `PATCH /auth/alerts` | joueur ou club | garder ou couper les alertes par e-mail (`{ email_alerts: true }`) |
 | `GET /my/data` | connecté | télécharger ses données (fichier JSON) |
 | `DELETE /account` | connecté | supprimer son compte (mot de passe demandé) |
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
@@ -225,12 +226,27 @@ Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : 
 Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
 Si un envoi échoue, l'action du site réussit quand même (l'inscription par exemple) et l'erreur est notée côté serveur.
 
+### Les alertes
+
+`backend/alerts.js` envoie une alerte, une seule par action :
+
+| Quand | À qui | Lien |
+|---|---|---|
+| Un joueur postule | le club | `club.html` |
+| Le club accepte ou refuse (seulement si la réponse change ; « remettre en attente » n'envoie rien) | le joueur | `candidatures.html` |
+| Un admin valide ou refuse un club (seulement si le statut change) | le club | `club.html` ou `profil.html` |
+
+Une alerte ne contient jamais le nom, l'e-mail ou le téléphone de l'autre personne : seulement le titre de l'annonce,
+le nom du club et un lien vers le site. Elle part dans la langue de la dernière visite de la personne qui la reçoit,
+et seulement si elle a gardé les alertes (profil, colonne `users.email_alerts`), si son adresse est confirmée et si son
+compte n'est pas bloqué. Les e-mails de sécurité (confirmer l'adresse, mot de passe oublié, avertissement avant
+suppression) partent toujours. Le réglage figure dans « Télécharger mes données ».
+
 ## Limites connues
 
 - Le compteur d'essais de connexion vit dans la mémoire du serveur : il repart de zéro à chaque redémarrage.
 - Seule la connexion limite les essais. Mot de passe oublié, renvoi du lien et « mot de passe actuel » n'ont pas encore de limite (étape 6).
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
-- Un club n'est pas prévenu par e-mail quand il est validé ou refusé : il le voit en revenant sur le site (étape 5).
 - Il faut un compte confirmé pour signaler une annonce. Le nombre de signalements n'est pas encore limité (étape 6).
 - Pas encore de messagerie.
