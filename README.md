@@ -41,7 +41,9 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `011_ads_limits.sql` |
+| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `015_scores.sql` |
+| Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
+| Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
@@ -71,7 +73,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
 
-Sur cette branche et dans l’environnement Preview uniquement, chaque instance recrée les données fictives en mémoire. Les changements ne sont pas persistants et peuvent varier entre instances. Pour explorer les écrans, ouvrir « Se connecter » puis choisir « Essayer comme joueur » ou « Essayer comme club ». Éviter les données personnelles. Les e-mails et les modifications des accès sont désactivés.
+Sur cette branche et dans l’environnement Preview uniquement, chaque instance recrée les données fictives en mémoire. Les changements peuvent disparaître ou varier entre instances. Ouvrir « Connexion » et choisir le joueur, l’entraîneur ou le club. Les comptes sont partagés. Utiliser uniquement des données fictives. Les e-mails et les modifications des accès sont désactivés.
 
 Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
 
@@ -300,7 +302,8 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010 puis 011, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, puis les migrations 007 à 015 en une transaction.
+   Pour une installation déjà en 011, `npm run db:setup -- --after-011` ajoute les équipes, le calendrier, les compositions et les résultats. Vérifier la cible et disposer d’une sauvegarde avant toute intervention sur une base partagée.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
    Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.

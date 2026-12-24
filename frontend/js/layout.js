@@ -2,7 +2,9 @@
 import { api } from "./api.js";
 import { el, showFailure } from "./ui.js";
 import { t, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
-import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
+import { startMagnets, slideTab, menuFrom } from "./motion.js";
+import { siteLinks } from "./search.js";
+import { createSearch } from "./search-box.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
 
@@ -14,39 +16,29 @@ function link(href, text, className) {
   return el("a", { href, class: className, "aria-current": current ? "page" : null }, text);
 }
 
-async function logout(event) {
-  const button = event.currentTarget;
-  button.disabled = true;
+let signingOut = false;
+async function logout() {
+  if (signingOut) return;
+  signingOut = true;
   try {
     await api("POST", "/auth/logout");
     location.href = "index.html";
   } catch (error) {
-    button.disabled = false;
-    menuError.textContent = error.message;
-    menuError.hidden = false;
+    signingOut = false;
+    drawNotice(error.message);
   }
 }
 
-// La loupe du menu : elle mène à la page des offres, avec les mots cherchés dans l'adresse.
-function drawSearch() {
-  const input = el("input", { type: "search", name: "q", placeholder: t("Club, mot-clé"), "aria-label": t("Rechercher une offre"), maxlength: 100 });
-  const button = el("button", { type: "submit", "aria-label": t("Rechercher une offre") }, el("img", { src: "img/loupe.svg", alt: "" }));
-  const form = el("form", { class: "menu-search", role: "search", action: "offres.html" }, button, input);
-  unfoldSearch(form, button, input);
-  return form;
-}
-
 // Le logo, la recherche, les offres et le choix de langue fonctionnent sans attendre la session.
-const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
+const menuLinks = el("div", { class: "menu-links" });
 const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
-const accountLink = el("div", { class: "account-link" });
-const offersLink = link("offres.html", t("Voir les offres"));
-const actions = el("div", { class: "header-actions" }, offersLink);
+const accountLink = el("div", { class: "header-account account-link" });
+const actions = el("div", { class: "header-actions" });
+const search = createSearch({ language: switchLanguage, logout });
 const tabList = el("ul", {});
 
 function drawHeader() {
-  const menu = el("div", { class: "menu", id: "menu" },
-    menuLinks, page !== "offres.html" ? drawSearch() : null, menuError);
+  const menu = el("div", { class: "menu", id: "menu" }, menuLinks, menuError);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
     "aria-label": t("Menu principal"),
@@ -60,12 +52,12 @@ function drawHeader() {
     el("span", {}, language), el("span", { class: "short" }, lang === "fr" ? "EN" : "FR"));
   document.getElementById("site-header").replaceChildren(
     el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
+      el("div", { class: "menu-anchor" }, toggle, menu),
+      actions, accountLink, languageButton,
       el("div", { class: "header-brand" },
-        el("div", { class: "menu-anchor" }, toggle, menu),
         el("a", { href: "index.html", class: "wordmark", "aria-label": "MercaSport" },
-          el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport"))),
-      actions,
-      el("div", { class: "header-account" }, languageButton, accountLink)),
+          el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport")),
+        search.form)),
     el("nav", { class: "wrap tabs", "aria-label": "Sports" }, tabList));
 }
 
@@ -76,38 +68,27 @@ function keepReturn(href) {
   return href;
 }
 
-// Une seule action principale pour chaque rôle : un joueur peut suivre ses candidatures,
-// un club peut publier. L'API contrôle ces droits à chaque demande.
-function drawAccountLinks(account) {
+// Les deux groupes de liens du haut restent réservés aux offres et au compte.
+// Les autres rubriques sont dans le menu et la recherche, avec les mêmes droits.
+function navigation() {
+  return siteLinks({ account: accountError ? undefined : account, sports, currentSport, keepReturn }, t);
+}
+
+function drawAccountLinks() {
+  const links = navigation();
+  const group = name => links.filter(item => item.slot === name);
+  const offers = group("offers");
+  actions.replaceChildren(...offers.map((item, index) => link(item.href, item.label, index === 0 ? "button" : null)));
+  accountLink.replaceChildren(...group("account").map((item, index) => link(item.href, item.label, index === 0 ? "button quiet" : null)));
+  menuLinks.replaceChildren(...group("menu").map(item => item.action === "logout"
+    ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
+    : link(item.href, item.label)));
+  search.update(links);
   if (accountError) {
     showFailure(menuError, accountError, () => location.reload());
-    menuLinks.replaceChildren();
-    return;
-  }
-  const links = [];
-  const sport = currentSport ? "?sport=" + encodeURIComponent(currentSport) : "";
-  let primary = link("publier.html" + sport, t("Poster une offre"), "button");
-  if (!account) {
-    accountLink.replaceChildren(link(keepReturn("inscription.html"), t("Inscription"), "button quiet"));
-    links.push(link(keepReturn("connexion.html"), t("Se connecter")));
   } else {
-    accountLink.replaceChildren(link("profil.html", t("Profil"), "button quiet"));
-    if (account.incomplete) {
-      primary = link(keepReturn("mon-parcours.html"), t("Terminer mon profil"), "button");
-    } else if (account.role === "player") {
-      primary = link("candidatures.html", t("Mes candidatures"), "button");
-      links.push(link("mon-parcours.html", t("Mon CV sportif")));
-    } else if (account.role === "admin") {
-      primary = link("admin.html", t("Administration"), "button");
-    } else if (account.role === "club") {
-      links.push(link("club.html", t("Mes annonces")));
-    }
-    links.push(link("offres.html?favoris=1", t("Mes favoris")),
-      el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
+    menuError.hidden = true;
   }
-  actions.replaceChildren(primary, offersLink);
-  menuLinks.replaceChildren(...links);
-  menuError.hidden = true;
 }
 
 // Les onglets. Un nouveau sport dans la base apparaît ici tout seul.
@@ -121,13 +102,12 @@ function drawTabs() {
   if (sports.length) slideTab(tabList);
 }
 
-drawHeader();
-
 const footer = el("div", { class: "wrap footer-inner" },
   el("div", {},
     el("p", { class: "wordmark" }, el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), "MercaSport"),
     el("p", {}, t("Le mercato du sport amateur."))),
   el("p", { class: "footer-links" },
+    el("a", { href: "a-propos.html" }, t("Qui sommes-nous ?")),
     el("a", { href: "confidentialite.html" }, t("Confidentialité")),
     el("a", { href: "mentions-legales.html" }, t("Mentions légales"))));
 document.getElementById("site-footer").append(footer);
@@ -155,6 +135,7 @@ export async function loadSports() {
     sportsError = error.message;
   }
   drawTabs();
+  search.update(navigation());
   return sports;
 }
 
@@ -173,6 +154,9 @@ export function whenSportsReady(box, start) {
 
 // Le message, si le serveur n'a pas pu dire qui est connecté. Sinon, « account » vide veut bien dire « visiteur ».
 export let accountError = null;
+export let account;
+drawHeader();
+drawAccountLinks();
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
 // Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
@@ -181,8 +165,8 @@ const [me, , site] = await Promise.all([
   loadSports(),
   api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);
-export let account = me;
-drawAccountLinks(account);
+account = me;
+drawAccountLinks();
 startMagnets();
 
 // Le profil vient d’être enregistré. Un souci de réseau ne doit pas faire croire
@@ -191,13 +175,13 @@ export async function refreshAccount() {
   const updated = await api("GET", "/auth/me").catch(() => null);
   if (!updated) return;
   account = updated;
-  drawAccountLinks(account);
+  drawAccountLinks();
 }
 
 // Une suppression de compte reste sur la page de confirmation, avec un menu de visiteur.
 export function clearAccount() {
   account = null;
-  drawAccountLinks(account);
+  drawAccountLinks();
   document.querySelectorAll(".notice").forEach(node => node.remove());
 }
 
@@ -238,7 +222,8 @@ if (site.preview && !account) {
       form.requestSubmit();
     } }, label);
     form.before(el("p", {}, t("Démo partagée. Utilise uniquement des données fictives. Les essais sont temporaires.")),
-      el("p", {}, choose(t("Essayer comme joueur"), "thomas"), " ", choose(t("Essayer comme club"), "reveil")));
+      el("p", {}, choose(t("Essayer comme joueur"), "thomas"), " ",
+        choose(t("Essayer comme entraîneur"), "joel"), " ", choose(t("Essayer comme club"), "reveil")));
   } else if (["inscription.html", "mot-de-passe-oublie.html"].includes(page)) {
     drawNotice(t("Aucun e-mail ne part de cette démo. "), link(keepReturn("connexion.html"), t("Essayer avec un compte fictif")));
   }
@@ -246,7 +231,9 @@ if (site.preview && !account) {
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {
-  const query = "?retour=" + encodeURIComponent(page + location.search);
+  const tab = page === "equipes.html" && /^#(effectif|invitations|calendrier|composition|groupe)$/.test(location.hash)
+    ? location.hash : "";
+  const query = "?retour=" + encodeURIComponent(page + location.search + tab);
   if (accountError) {
     const error = el("p", { role: "alert" });
     document.getElementById("main").replaceChildren(el("div", { class: "wrap section" }, error));

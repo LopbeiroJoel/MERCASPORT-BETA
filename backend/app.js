@@ -58,7 +58,11 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool, limits));
   app.use(applicationRoutes(pool, sendLink, limits));
-  app.use(messageRoutes(pool));
+  app.use(require('./routes/teams')(pool, limits));
+  app.use(require('./routes/calendar')(pool));
+  app.use(require('./routes/lineups')(pool));
+  app.use(require('./routes/scores')(pool));
+  app.use(messageRoutes(pool, limits));
   app.use('/admin', adminRoutes(pool, sendLink));
 
   // 4. Aucune adresse n'a répondu.

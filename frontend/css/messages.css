@@ -51,6 +51,17 @@
 }
 .chat-dialog .form-error { grid-column: 1 / -1; }
 .chat-dialog textarea { max-height: 25dvh; }
+.chat-dialog form[hidden], .chat-blocked .chat-respond { display: none; }
+.chat-dialog header > div { min-width: 0; }
+.chat-dialog header > div:first-child { flex: 1; }
+.chat-dialog header .link-button { max-width: 34%; }
+.chat-message .link-button { color: inherit; margin-right: 0.6rem; font-size: 0.85rem; }
+.chat-message blockquote { margin: 0.5rem 0; padding-left: 0.6rem; border-left: 2px solid currentColor; }
+.chat-reply { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.chat-reply button { margin-left: 0.5rem; }
+.inbox-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
+.inbox-row > div { min-width: 0; overflow-wrap: anywhere; }
+.inbox-row .button { flex: none; }
 @media (max-width: 40rem) {
   .chat-dialog {
     inset: 0; margin: auto; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;

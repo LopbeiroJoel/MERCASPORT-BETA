@@ -19,6 +19,24 @@ async function exportData(pool, user) {
       FROM users WHERE id = $1`, [user.id]),
     profile: null,
     sessions: await all('SELECT expires_at FROM sessions WHERE user_id = $1 ORDER BY expires_at', [user.id]),
+    team_memberships: await all(`SELECT t.name, t.sport_code, m.role, m.started_at, m.ended_at
+      FROM mercasport_v2.team_memberships m JOIN mercasport_v2.teams t ON t.id=m.team_id
+      WHERE m.account_id=$1 ORDER BY m.started_at`, [user.id]),
+    team_invitations: await all(`SELECT team_id,role,created_at,expires_at,closed_at,created_by=$1 AS sent
+      FROM mercasport_v2.team_invitations WHERE created_by=$1 OR recipient_id=$1`, [user.id]),
+    team_requests: await all(`SELECT i.team_id,r.created_at,r.resolved_at FROM mercasport_v2.team_requests r
+      JOIN mercasport_v2.team_invitations i ON i.id=r.invitation_id WHERE r.account_id=$1`, [user.id]),
+    attendance: await all(`SELECT event_id,team_id,status,responded_at FROM mercasport_v2.event_attendance
+      WHERE account_id=$1 ORDER BY responded_at`, [user.id]),
+    lineups: await all(`SELECT event_id,team_id,starter,slot,position_code FROM mercasport_v2.lineup_entries
+      WHERE account_id=$1 AND published ORDER BY event_id`, [user.id]),
+    goals: await all(`SELECT g.event_id,g.team_id,g.goal_index,g.scorer_id=m.id AS scored,g.assist_id=m.id AS assisted
+      FROM mercasport_v2.match_goals g JOIN mercasport_v2.team_memberships m ON m.id IN (g.scorer_id,g.assist_id)
+      WHERE m.account_id=$1 ORDER BY g.event_id,g.goal_index`, [user.id]),
+    group_messages: await all(`SELECT c.team_id,m.kind,m.body,m.event_id,m.created_at
+      FROM mercasport_v2.messages m JOIN mercasport_v2.conversations c ON c.id=m.conversation_id
+      WHERE c.team_kind='GROUP' AND m.sender_account_id=$1 ORDER BY m.id`, [user.id]),
+    private_blocks: await all('SELECT blocked,created_at FROM mercasport_v2.private_blocks WHERE blocker=$1', [user.id]),
     messages: await all(`
       SELECT c.site_application_id AS application_id, m.body, m.created_at
       FROM mercasport_v2.messages m JOIN mercasport_v2.conversations c ON c.id = m.conversation_id

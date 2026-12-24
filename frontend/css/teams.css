@@ -1,0 +1,33 @@
+/* L'espace reprend les champs, les listes et les actions des pages club et profil. */
+.team-space { overflow-wrap: anywhere; }
+.team-picker, .team-form, .team-row, .team-tabs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem;
+}
+.team-picker { align-items: baseline; margin-bottom: 1.75rem; }
+.team-picker > .field { width: min(100%, 28rem); }
+.team-picker > details { max-width: 100%; margin-left: auto; }
+.team-picker > details[open] { flex-basis: 100%; }
+.team-picker summary { min-height: 2.75rem; display: list-item; padding-block: 0.5rem; }
+.team-form { align-items: end; margin-block: 1rem; max-width: 48rem; }
+.team-form .form-error { width: 100%; margin: 0; }
+.team-form .field { flex: 1 1 13rem; }
+.team-picker .field, .team-form .field { min-width: 0; margin-bottom: 0; }
+.team-form > .button { min-height: 2.9rem; padding-block: 0.5rem; }
+.team-tabs { gap: 0.25rem 1.5rem; border-bottom: 1px solid var(--ligne); margin-bottom: 2rem; }
+.team-tabs a {
+  padding-block: 0.6rem; color: var(--encre); font-weight: 620;
+  text-decoration: none; border-bottom: 3px solid transparent;
+}
+.team-tabs a:hover { border-color: var(--ligne); }
+.team-tabs a[aria-current="page"] { border-color: var(--chasuble); }
+.team-panel { margin-top: 1rem; }
+.team-list { border-top: 2px solid var(--encre); margin-bottom: 1.5rem; }
+.team-row { padding-block: 0.85rem; justify-content: space-between; border-bottom: 1px solid var(--ligne); }
+.team-row > div > span { display: block; color: var(--encre-douce); }
+.team-row .link-button { min-height: 2.75rem; }
+@media (max-width: 40rem) {
+  .team-picker { gap: 0.4rem 1rem; }
+  .team-picker > .field { width: 100%; }
+  .team-form .field { flex-basis: 100%; }
+  .team-tabs { column-gap: 1rem; font-size: 0.9375rem; }
+}

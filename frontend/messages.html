@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messagerie privée, MercaSport</title>
+  <meta name="description" content="Messagerie privée">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="apple-touch-icon" href="img/icone-telephone.png">
+  <script src="js/lang.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/messages.css">
+  <link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section">
+      <h1>Messagerie privée</h1>
+      <p id="status" role="status">Chargement…</p>
+      <ul id="conversations" class="ad-list"></ul>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/inbox.js"></script>
+</body>
+</html>

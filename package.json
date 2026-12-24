@@ -11,7 +11,8 @@
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",
     "accounts:cleanup": "node --env-file-if-exists=.env scripts/cleanup-inactive.js",
-    "test": "node --test tests/ads-sports.test.js tests/api.test.js tests/mail.test.js tests/messages.test.js tests/onboarding.test.js tests/preview.test.js tests/traduction.test.js",
+    "test": "node --test --test-concurrency=3 tests/*.test.js",
+    "test:postgres": "node --test tests/postgres-concurrency.js",
     "build": "node scripts/build.js"
   },
   "dependencies": {

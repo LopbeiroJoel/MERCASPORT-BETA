@@ -71,5 +71,32 @@ test('aperçu de la V2 : accueil, sports, connexion fictive et offres sans accè
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const offers = await fetch(url + '/ads', { headers: { cookie } });
   assert.equal((await offers.json()).ads.length, 20);
+  const get = async (path, session = cookie) => {
+    const response = await fetch(url + path, { headers: { cookie: session } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const { teams: [team] } = await get('/my/teams');
+  assert.equal(team.role, 'PLAYER');
+  assert.equal(team.sport_code, 'FOOTBALL');
+  const base = '/teams/' + team.id;
+  const { events: [match] } = await get(base + '/events?kind=MATCH&active=1');
+  const { lineup } = await get(base + '/events/' + match.id + '/lineup');
+  assert.equal(lineup.formation, '4-3-3');
+  assert.equal(lineup.published, true);
+  assert.equal(lineup.starters.length, 11);
+  assert.equal(lineup.starters[9], team.membership_id);
+  assert.equal(lineup.bench.length, 1);
+  const { messages } = await get(base + '/messages');
+  assert.ok(messages.some(message => message.kind === 'LINEUP' && message.event_id === match.id));
+  for (const [user, role] of [['reveil', 'MANAGER'], ['joel', 'COACH']]) {
+    const loggedIn = await post('/auth/login', { email: user + '@mercasport.example', password: 'mercasport' });
+    assert.equal(loggedIn.status, 200);
+    const session = loggedIn.headers.get('set-cookie').split(';')[0];
+    const data = await get(base, session);
+    assert.equal(data.team.role, role);
+    assert.equal(data.team.staff, true);
+    assert.equal(data.members.filter(member => member.role === 'PLAYER').length, 12);
+  }
   assert.equal((await fetch(url + '/account', { method: 'DELETE', headers: { cookie } })).status, 403);
 });

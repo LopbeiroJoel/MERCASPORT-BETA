@@ -13,6 +13,7 @@ async function open() {
   try {
     await installSite(db);
     await db.exec(fs.readFileSync(path.join(__dirname, '../database/seed.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname, '../database/demo-teams.sql'), 'utf8'));
     return db;
   } catch (error) {
     await db.close().catch(() => {});
