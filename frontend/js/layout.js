@@ -225,8 +225,24 @@ document.querySelectorAll("[data-contact]").forEach(link => {
   link.textContent = site.contact;
 });
 
-// En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
+// En démo seulement, prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));
+
+// L'aperçu partagé ne doit jamais demander de vrais identifiants.
+if (site.preview && !account) {
+  if (page === "connexion.html") {
+    const form = document.getElementById("form");
+    const choose = (label, user) => el("button", { type: "button", class: "button quiet", onclick: () => {
+      form.elements.email.value = user + "@mercasport.example";
+      form.elements.password.value = "mercasport";
+      form.requestSubmit();
+    } }, label);
+    form.before(el("p", {}, t("Démo partagée. Utilise uniquement des données fictives. Les essais sont temporaires.")),
+      el("p", {}, choose(t("Essayer comme joueur"), "thomas"), " ", choose(t("Essayer comme club"), "reveil")));
+  } else if (["inscription.html", "mot-de-passe-oublie.html"].includes(page)) {
+    drawNotice(t("Aucun e-mail ne part de cette démo. "), link(keepReturn("connexion.html"), t("Essayer avec un compte fictif")));
+  }
+}
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {

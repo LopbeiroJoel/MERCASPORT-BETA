@@ -20,12 +20,11 @@ const adminRoutes = require('./routes/admin');
 // (js/layout.js remplit les liens marqués data-contact). Elle changera avec le nom de domaine.
 const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 
-// « demo » vaut true seulement avec « npm run demo » (base temporaire et données fictives).
+// La démo locale et l'aperçu Vercel utilisent des données fictives.
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
-function createApp(pool, { demo = false, sendMail } = {}) {
-  const app = express();
-  const sendLink = createMailer(sendMail ?? (demo ? printMail : undefined));
-  const limits = createLimits(pool);
+function createApp(pool, { app = express(), demo = false, sendMail, preview = false } = {}) {
+  const sendLink = createMailer(preview ? async () => {} : sendMail ?? (demo ? printMail : undefined));
+  const limits = createLimits(pool, { temporary: preview });
   app.disable('x-powered-by');
   if (process.env.VERCEL) app.set('trust proxy', 1);
 
@@ -41,7 +40,17 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
-  app.get('/site', (req, res) => res.json({ demo, contact: CONTACT_EMAIL })); // lu par js/layout.js
+  app.get('/site', (req, res) => res.json({ demo: demo || preview, preview, contact: CONTACT_EMAIL }));
+  if (preview) {
+    // Les comptes fictifs sont partagés. Pas d'inscription ni de changement des accès.
+    const unavailable = (req, res) => res.status(403).json({
+      error: 'Cette action est désactivée sur la démo. Utilise un compte de démonstration.',
+    });
+    app.post(['/auth/register', '/auth/registration/check', '/auth/registration/finish',
+      '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'], unavailable);
+    app.patch(['/auth/email', '/auth/password'], unavailable);
+    app.delete('/account', unavailable);
+  }
   app.use(registrationRoutes(pool, sendLink, limits));
   app.use(accountRoutes(pool, sendLink, limits));
   app.use(onboardingRoutes(pool));

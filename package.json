@@ -11,15 +11,13 @@
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.js",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.js",
     "accounts:cleanup": "node --env-file-if-exists=.env scripts/cleanup-inactive.js",
-    "test": "node --test tests/ads-sports.test.js tests/api.test.js tests/mail.test.js tests/messages.test.js tests/onboarding.test.js tests/traduction.test.js",
+    "test": "node --test tests/ads-sports.test.js tests/api.test.js tests/mail.test.js tests/messages.test.js tests/onboarding.test.js tests/preview.test.js tests/traduction.test.js",
     "build": "node scripts/build.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@vercel/functions": "^3.9.11",
     "express": "^5.2.1",
     "pg": "^8.23.1"
-  },
-  "devDependencies": {
-    "@electric-sql/pglite": "0.5.8"
   }
 }
