@@ -34,6 +34,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : retirer sa candidature
+
+- **Ce qui change :** un joueur retire une candidature depuis « Mes candidatures ». Le club ne la voit plus : elle est effacée, avec la discussion s'il y en avait une. Si le club l'avait acceptée, il reçoit un e-mail. Après un refus, on ne peut plus la retirer. Le joueur peut postuler de nouveau tant que l'annonce est ouverte, et son message l'attend dans le formulaire.
+- **Pour essayer :** compte joueur, « Mes candidatures », puis « Retirer ma candidature » sous « On cherche un buteur en D4 ». Compte « Club de football », « Mes annonces » : la candidature n'y est plus. Retire ensuite la candidature acceptée, et lis dans le terminal l'e-mail que le club aurait reçu.
+- **Dans le code :** `DELETE /applications/:id` dans `backend/routes/applications.js` ; le lien et sa confirmation dans `frontend/js/candidatures.js` ; l'e-mail `applicationWithdrawn` dans `backend/mail.js`. Les règles sont dans « Retirer sa candidature ».
+- **Si tu as déjà une base de données :** rien à faire, elle ne change pas.
+
 ### 24 décembre 2026 : les sports dans le menu de gauche
 
 - **Ce qui change :** le menu déroulant (les trois traits, en haut à gauche) commence par un lien par sport, avec la couleur de son terrain et sa chasuble. Les onglets sous le menu restent.
@@ -209,9 +216,24 @@ l'espace club (`frontend/js/cv.js`). Le message est déjà commencé avec son pr
 Il peut l'envoyer tel quel ou le changer. « Modifier mon CV » le ramène ensuite sur l'annonce, avec le message qu'il avait commencé :
 ce message reste dans son navigateur (`sessionStorage`) jusqu'à la fermeture de l'onglet.
 
+## Retirer sa candidature
+
+Dans « Mes candidatures », un joueur retire une candidature. Elle est effacée de la base, et la discussion avec elle :
+le club ne garde ni le message, ni le CV, ni les échanges.
+
+| La candidature est | Ce qui se passe |
+|---|---|
+| en attente | elle disparaît, et aucun e-mail ne part |
+| acceptée | elle disparaît, la discussion aussi, et le club est prévenu par e-mail s'il a gardé ses alertes |
+| refusée | elle reste : sinon, il suffirait de la retirer et de postuler de nouveau pour insister |
+
+- **Postuler de nouveau** est possible tant que l'annonce est ouverte. Le message retiré revient dans le formulaire, jusqu'à la fermeture de l'onglet. Cette nouvelle candidature compte dans les 20 par 24 heures.
+- **La boîte du club ne se remplit pas** : sur une même annonce, un même joueur ne déclenche que deux e-mails « nouvelle candidature » en 24 heures.
+- **Un club qui répond trop tard**, sur une page restée ouverte, lit que le joueur a peut-être retiré sa candidature, et sa liste se met à jour.
+
 ## Discuter après acceptation
 
-Depuis « Mes candidatures » côté joueur et « Mes annonces » côté club, le bouton de discussion ouvre un fil privé lié à la candidature acceptée. L’adresse e-mail de l’autre personne reste confidentielle. Une clôture ou une expiration ordinaire conserve le fil. L’accès est suspendu si la réponse change, si l’annonce est retirée par la modération, si un compte est bloqué ou si le club perd ses droits sur ce sport.
+Depuis « Mes candidatures » côté joueur et « Mes annonces » côté club, le bouton de discussion ouvre un fil privé lié à la candidature acceptée. L’adresse e-mail de l’autre personne reste confidentielle. Une clôture ou une expiration ordinaire conserve le fil. L’accès est suspendu si la réponse change, si l’annonce est retirée par la modération, si un compte est bloqué ou si le club perd ses droits sur ce sport. Le fil est effacé si le joueur retire sa candidature, ou si l’un des deux comptes est supprimé.
 
 La lecture renvoie jusqu’à 50 messages par page, par ordre chronologique. Les paramètres `before` et `after` utilisent l’identifiant d’un message et s’excluent mutuellement. Un envoi contient un champ `body` de 1 à 2 000 caractères.
 
@@ -252,6 +274,7 @@ et une phrase pour l'admin qui lit un signalement, car le texte signalé n'est p
 | Candidatures | 20 en 24 heures | compte |
 | Signalements | 10 en 24 heures | compte |
 | E-mails « le club a répondu » | 2 en 24 heures | candidature |
+| E-mails « nouvelle candidature » | 2 en 24 heures | joueur et annonce |
 
 Le compteur est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
 écrite : on garde son **empreinte**, calculée avec la clé secrète `LIMIT_SECRET`. Les empreintes qui ne servent plus sont
@@ -294,6 +317,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
 - **Âge** : un joueur coche « J'ai 18 ans ou plus », et le serveur refuse l'inscription sinon. Aucune date de naissance n'est gardée.
 - **Télécharger mes données** (profil) : `GET /my/data` donne un fichier JSON avec les seules données de la personne connectée.
   Un club n'y trouve pas les candidatures reçues : ce sont les données des joueurs.
+- **Retirer ma candidature** (« Mes candidatures ») : la candidature et sa discussion sont effacées tout de suite.
 - **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
   les annonces, les candidatures (envoyées ou reçues), leurs discussions, les sessions et les liens e-mail. Un signalement envoyé
   par ce compte reste pour les admins (motif, date, annonce), sans lien avec la personne et sans son commentaire,
@@ -367,6 +391,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `DELETE /account` | connecté | supprimer son compte (mot de passe demandé) |
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
 | `GET /my/applications` | joueur | ses candidatures ; `edited_since` dit si l'annonce a changé depuis |
+| `DELETE /applications/:id` | joueur | retirer sa candidature, sauf après un refus |
 | `POST /ads` | club, e-mail confirmé | publier (`team_kind` est obligatoire : `women`, `men` ou `mixed`) |
 | `PUT /ads/:id` | club, e-mail confirmé | modifier son annonce : les mêmes champs que pour publier, sauf le sport |
 | `PATCH /ads/:id` | club | clôturer, ou rouvrir pour 60 jours |
@@ -379,7 +404,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
 Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas connecté,
-`403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait ou limite d'annonces atteinte, `429` trop d'essais.
+`403` mauvais type de compte ou e-mail pas encore confirmé, `404` introuvable, `409` déjà fait, déjà refusé ou limite d'annonces atteinte, `429` trop d'essais.
 
 ## Tests
 
@@ -463,7 +488,8 @@ Brevo dispose de trois secondes pour répondre. Une alerte facultative qui écho
 
 | Quand | À qui | Lien |
 |---|---|---|
-| Un joueur postule | le club | `club.html` |
+| Un joueur postule (2 fois par jour au plus, pour un même joueur sur une même annonce) | le club | `club.html` |
+| Un joueur retire une candidature que le club avait acceptée | le club | `club.html` |
 | Le club accepte ou refuse (seulement si la réponse change, et 2 fois par jour au plus ; « remettre en attente » n'envoie rien) | le joueur | `candidatures.html` |
 | Un admin valide ou refuse un club (seulement si le statut change) | le club | `club.html` ou `profil.html` |
 
@@ -477,6 +503,8 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 
 - Quand un club modifie une annonce signalée, l'admin sait qu'elle a changé, mais l'ancien texte n'est pas gardé.
 - Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
+- Un club qui a coupé ses alertes n'est pas prévenu quand un joueur accepté se retire : il voit seulement que la candidature n'est plus là.
+- L'e-mail « un joueur a retiré sa candidature » ne dit pas lequel, car nos e-mails ne donnent jamais de nom. Un club qui avait accepté plusieurs joueurs doit regarder qui reste dans sa liste.
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
 - La messagerie privée est accessible depuis une candidature acceptée. Les conversations de groupe restent à développer.

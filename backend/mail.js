@@ -153,6 +153,8 @@ Tu as reçu une nouvelle candidature pour ton annonce « ${v.title} ».
 Pour la lire et répondre au joueur, ouvre ton espace club :
 ${link}
 
+Si elle n'y est plus, c'est que le joueur l'a retirée.
+
 ${ALERT_END.fr(v.settings)}`,
     },
     en: {
@@ -162,6 +164,34 @@ ${ALERT_END.fr(v.settings)}`,
 You have received a new application for your opening “${v.title}”.
 
 To read it and reply to the player, open your club area:
+${link}
+
+If it is no longer there, the player has withdrawn it.
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+  // Seulement si le club avait accepté ce joueur : il comptait sur lui.
+  applicationWithdrawn: {
+    page: 'club.html',
+    fr: {
+      subject: 'Un joueur a retiré sa candidature',
+      text: (link, v) => `Bonjour,
+
+Un joueur que tu avais accepté pour ton annonce « ${v.title} » a retiré sa candidature. Elle n'est plus dans ton espace club, et votre discussion est effacée.
+
+Si tu avais clôturé l'annonce, tu peux la rouvrir pour chercher quelqu'un d'autre :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: 'A player has withdrawn their application',
+      text: (link, v) => `Hello,
+
+A player you had accepted for your opening “${v.title}” has withdrawn their application. It is no longer in your club area, and your chat has been deleted.
+
+If you had closed the opening, you can reopen it to look for someone else:
 ${link}
 
 ${ALERT_END.en(v.settings)}`,

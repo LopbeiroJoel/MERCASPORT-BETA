@@ -13,7 +13,12 @@ const opened = new Set();                              // les annonces dont les 
 // Fait une action, puis redessine la liste ; affiche le message si elle échoue.
 async function run(action) {
   try { await action(); await showAds(); }
-  catch (error) { status.textContent = error.message; status.scrollIntoView({ block: "center" }); }
+  catch (error) {
+    // 404 : ce qu'on voulait changer n'est plus là (un joueur a retiré sa candidature, par exemple). La liste se met à jour.
+    if (error.status === 404) await showAds().catch(() => {});
+    status.textContent = error.message;
+    status.scrollIntoView({ block: "center" });
+  }
 }
 
 function applicantItem(person, ad) {

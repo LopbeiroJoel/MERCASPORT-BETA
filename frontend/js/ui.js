@@ -195,6 +195,27 @@ export function nextPage(role) {
   return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
 }
 
+// Le message commencé pour une annonce, gardé dans l'onglet jusqu'à sa fermeture. Il ne part pas au serveur.
+// start : le début écrit avec le CV. Si le CV change, ce début est remplacé par le nouveau, et la suite ne bouge pas.
+// keep("", message) garde un message entier, tel quel : c'est ce que fait « Retirer ma candidature ».
+export function messageDraft(player, ad) {
+  const key = `message-${player}-${ad}`;
+  return {
+    read(start) {
+      try {
+        const [oldStart, text] = JSON.parse(sessionStorage.getItem(key));
+        return oldStart && text.startsWith(oldStart) ? start + text.slice(oldStart.length) : text;
+      } catch { return start; }                        // rien de gardé, ou stockage bloqué
+    },
+    keep(start, text) {
+      try {
+        if (text === start || !text.trim()) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, JSON.stringify([start, text]));
+      } catch { /* stockage bloqué */ }
+    },
+  };
+}
+
 // Note dans le navigateur si on est connecté. js/lang.js le lit avant d'afficher la page suivante.
 export const readMember = () => { try { return Boolean(localStorage.getItem("compte")); } catch { return false; } };
 export function remember(member) {

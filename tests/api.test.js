@@ -1220,6 +1220,108 @@ test('alertes : une candidature prévient le club, une réponse prévient le jou
   assert.match(mails[0].text, /pas retenu/);
 });
 
+// ----- Retirer sa candidature -----
+
+test('retirer sa candidature : la sienne seulement, et le club ne la voit plus', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce pour un retrait' } })).body.id;
+  await signUp('undecided', { email: 'indecis@test.fr' });
+  const apply = () => call('POST', `/ads/${adId}/applications`, { who: 'undecided', body: { message } });
+  const { id: appId } = (await apply()).body;
+  const withdraw = who => call('DELETE', '/applications/' + appId, { who });
+  const mine = async () => (await call('GET', '/my/applications', { who: 'undecided' })).body.filter(item => item.ad_id === adId);
+  const received = async () => (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body;
+  const counts = async () => (({ total, pending }) => [total, pending])((await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === adId));
+
+  assert.equal((await withdraw('club')).status, 403);
+  assert.equal((await withdraw('admin')).status, 403);
+  assert.equal((await withdraw('player')).status, 404);              // la candidature d'un autre joueur
+  assert.equal((await call('DELETE', '/applications/abc', { who: 'undecided' })).status, 400);
+  assert.deepEqual(await counts(), [1, 1]);
+
+  // Sans réponse du club : elle disparaît partout, et aucun e-mail ne part.
+  const mails = await mailsDuring(async () => assert.equal((await withdraw('undecided')).status, 200));
+  assert.equal(mails.length, 0);
+  assert.deepEqual([await mine(), await received(), await counts()], [[], [], [0, 0]]);
+  assert.equal((await call('GET', '/ads/' + adId, { who: 'undecided' })).body.my_application, null);
+  assert.equal((await db.query('SELECT 1 FROM applications WHERE id = $1', [appId])).rows.length, 0);
+  // Une deuxième fois, ou un club qui répond trop tard : elle n'existe plus.
+  assert.equal((await withdraw('undecided')).status, 404);
+  const late = await call('PATCH', '/applications/' + appId, { who: 'club', body: { status: 'accepted' } });
+  assert.equal(late.status, 404);
+  assert.match(late.body.error, /retirée/);
+
+  // Le joueur change d'avis : il postule de nouveau. Il peut aussi retirer sa candidature d'une annonce clôturée.
+  const again = await apply();
+  assert.equal(again.status, 201);
+  assert.equal((await mine()).length, 1);
+  await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: false } });
+  assert.equal((await call('DELETE', '/applications/' + again.body.id, { who: 'undecided' })).status, 200);
+  assert.deepEqual(await counts(), [0, 0]);
+});
+
+test('retirer une candidature acceptée : le club est prévenu, et la discussion est effacée', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: { ...ad, title: 'Annonce acceptée puis retirée' } })).body.id;
+  const applyAccepted = async () => {
+    const { id } = (await call('POST', `/ads/${adId}/applications`, { who: 'undecided', body: { message } })).body;
+    assert.equal((await call('PATCH', '/applications/' + id, { who: 'club', body: { status: 'accepted' } })).status, 200);
+    return id;
+  };
+  const appId = await applyAccepted();
+  const chat = (who, id, body) => call(body ? 'POST' : 'GET', `/applications/${id}/messages`, { who, body: body && { body } });
+  assert.equal((await chat('club', appId, 'Rendez-vous mardi à 19 h.')).status, 201);
+  assert.equal((await chat('undecided', appId, 'Entendu, à mardi.')).status, 201);
+  const threads = async () => (await db.query(`SELECT count(DISTINCT c.id)::int AS threads, count(m.id)::int AS messages
+    FROM mercasport_v2.conversations c LEFT JOIN mercasport_v2.messages m ON m.conversation_id = c.id
+    WHERE c.site_application_id = $1`, [appId])).rows[0];
+  assert.deepEqual(await threads(), { threads: 1, messages: 2 });
+
+  const mails = await mailsDuring(async () => assert.equal((await call('DELETE', '/applications/' + appId, { who: 'undecided' })).status, 200));
+  assert.deepEqual(mails.map(mail => mail.to), ['club@test.fr']);
+  assert.match(mails[0].subject, /retiré/);
+  assert.match(mails[0].text, /Annonce acceptée puis retirée/);
+  assert.match(mails[0].text, /\/club\.html/);
+  for (const secret of ['indecis@test.fr', 'Léa', 'Martin', message, 'mardi']) assert.ok(!mails[0].text.includes(secret), secret);
+
+  assert.deepEqual(await threads(), { threads: 0, messages: 0 });
+  for (const who of ['undecided', 'club']) {
+    assert.equal((await chat(who, appId)).status, 404);
+    assert.equal((await chat(who, appId, 'Tu es là ?')).status, 404);
+  }
+  // Une nouvelle candidature acceptée ouvre une discussion vide : l'ancienne ne revient pas.
+  assert.deepEqual((await chat('club', await applyAccepted())).body.messages, []);
+  await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: false } });
+});
+
+test('retirer une candidature refusée : impossible, sinon on pourrait postuler encore et encore', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const apply = () => call('POST', `/ads/${adId}/applications`, { who: 'undecided', body: { message } });
+  const { id: appId } = (await apply()).body;
+  const answer = status => call('PATCH', '/applications/' + appId, { who: 'club', body: { status } });
+  const withdraw = () => call('DELETE', '/applications/' + appId, { who: 'undecided' });
+  await answer('rejected');
+  const refused = await withdraw();
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /refusé/);
+  assert.equal((await apply()).status, 409);
+  // Le club annule sa réponse : la candidature est de nouveau en attente, le joueur peut la retirer.
+  await answer('pending');
+  assert.equal((await withdraw()).status, 200);
+  await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: false } });
+});
+
+test('alertes : retirer et renvoyer sa candidature ne remplit pas la boîte du club', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const applyThenWithdraw = async who => {
+    const { id } = (await call('POST', `/ads/${adId}/applications`, { who, body: { message } })).body;
+    assert.equal((await call('DELETE', '/applications/' + id, { who })).status, 200);
+  };
+  let mails = await mailsDuring(async () => { for (let i = 0; i < 5; i++) await applyThenWithdraw('undecided'); });
+  assert.equal(mails.length, 2);                                     // deux e-mails par jour, pour ce joueur sur cette annonce
+  mails = await mailsDuring(() => applyThenWithdraw('player'));
+  assert.equal(mails.length, 1);                                     // un autre joueur : le club est prévenu
+  await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: false } });
+});
+
 test('alertes : le club est prévenu quand il est validé ou refusé, dans sa langue', async () => {
   await signUp('clubAlert', { ...club, email: 'club-alerte@test.fr', name: 'Club Alerte' }, 'en');
   let mails = await mailsDuring(() => review('club-alerte@test.fr', 'rejected', { note: 'Le site ne parle pas de ce club.' }));

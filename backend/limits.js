@@ -22,6 +22,7 @@ const LIMITS = {
   application:       { max: 20, minutes: DAY },    // candidatures d'un joueur
   report:            { max: 10, minutes: DAY },    // signalements d'un compte
   answerAlert:       { max: 2, minutes: DAY },     // e-mails « le club a répondu », pour une même candidature
+  applicationAlert:  { max: 2, minutes: DAY },     // e-mails « nouvelle candidature », pour un même joueur sur une même annonce
 };
 
 // ----- L'empreinte -----

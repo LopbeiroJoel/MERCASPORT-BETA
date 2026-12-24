@@ -1,4 +1,4 @@
-// Candidatures : postuler, suivre, répondre.
+// Candidatures : postuler, suivre, retirer, répondre.
 const express = require('express');
 const { requireRole, requireVerified } = require('../auth');
 const { HttpError, text, choice, id } = require('../validate');
@@ -37,7 +37,11 @@ module.exports = (pool, sendLink, limits) => {
         [adId, req.user.player_id, message]);
       if (!rows.length) throw new HttpError(409, 'Cette annonce n’est plus disponible.');
       // Le club est prévenu. Le message ne contient rien sur le joueur : il le lira sur le site.
-      await sendAlert(pool, sendLink, ad.rows[0].club_user_id, 'newApplication', { title: ad.rows[0].title });
+      // Deux e-mails par jour au plus pour ce joueur sur cette annonce : retirer sa candidature et la renvoyer
+      // plusieurs fois ne remplit pas la boîte du club.
+      if (!await limits.tooMany('applicationAlert', req.user.id, adId)) {
+        await sendAlert(pool, sendLink, ad.rows[0].club_user_id, 'newApplication', { title: ad.rows[0].title });
+      }
       res.status(201).json(rows[0]);
     } catch (error) {
       if (error.code === '23505') throw new HttpError(409, 'Tu as déjà postulé à cette annonce.');
@@ -65,6 +69,29 @@ module.exports = (pool, sendLink, limits) => {
       WHERE applications.player_id = $1
       ORDER BY applications.created_at DESC, applications.id DESC`, [req.user.player_id]);
     res.json(rows);
+  });
+
+  // Le joueur retire sa candidature. Elle est effacée, et la base efface la discussion avec elle (ON DELETE CASCADE).
+  // Impossible après un refus : il suffirait sinon de la retirer et de postuler de nouveau pour insister.
+  router.delete('/applications/:id', requireRole('player'), async (req, res) => {
+    const mine = [id(req.params.id), req.user.player_id];
+    const { rows } = await pool.query(`
+      DELETE FROM applications USING ads
+      WHERE applications.id = $1 AND applications.player_id = $2 AND applications.status <> 'rejected'
+        AND ads.id = applications.ad_id
+      RETURNING applications.status, ads.title, ads.club_id`, mine);
+    if (!rows[0]) {
+      const kept = await pool.query('SELECT 1 FROM applications WHERE id = $1 AND player_id = $2', mine);
+      if (kept.rows[0]) throw new HttpError(409, 'Le club a refusé cette candidature : tu ne peux plus la retirer.');
+      throw new HttpError(404, 'Cette candidature n’existe plus.');
+    }
+    // Le club comptait sur ce joueur : il est prévenu. Une candidature encore sans réponse part sans e-mail.
+    const { status, title, club_id: clubId } = rows[0];
+    if (status === 'accepted') {
+      const club = await pool.query('SELECT user_id FROM clubs WHERE id = $1', [clubId]);
+      await sendAlert(pool, sendLink, club.rows[0]?.user_id, 'applicationWithdrawn', { title });
+    }
+    res.json({ ok: true });
   });
 
   // Les candidatures reçues sur une annonce : seulement pour le club qui l'a publiée.
@@ -116,7 +143,7 @@ module.exports = (pool, sendLink, limits) => {
       WHERE applications.id = before.id
       RETURNING applications.id, applications.status, before.status AS previous, before.player_id, before.title`,
     [status, id(req.params.id), req.user.club_id]);
-    if (!rows[0]) throw new HttpError(404, 'Cette candidature n’existe pas dans ton club.');
+    if (!rows[0]) throw new HttpError(404, 'Cette candidature n’est plus dans ton club : le joueur l’a peut-être retirée.');
     // Accepter ou refuser prévient le joueur, une fois. « Remettre en attente » ne lui envoie rien.
     // Deux e-mails par jour au plus pour une même candidature : un club qui change d'avis dix fois n'en envoie pas dix.
     const { previous, player_id: playerId, title } = rows[0];

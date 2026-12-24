@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports } from "./layout.js";
 import { lang, t, tPosition } from "./i18n.js";
-import { el, bib, since, onSubmit, STATUS, REASONS, TEAMS } from "./ui.js";
+import { el, bib, since, onSubmit, messageDraft, STATUS, REASONS, TEAMS } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 
@@ -15,7 +15,7 @@ function showStatus(value) {
     el("h2", {}, t("Ta candidature")),
     el("p", { class: `status ${value}`, role: "status" }, STATUS[value]),
     el("p", {}, value === "pending" ? t("Le club a reçu ton message et ton profil.") : null),
-    el("a", { href: "candidatures.html" }, t("Voir mes candidatures")));
+    el("a", { href: "candidatures.html" }, value === "rejected" ? t("Voir mes candidatures") : t("Voir ou retirer ma candidature")));
 }
 
 // Le joueur tel que le club le verra : la même forme que GET /ads/:id/applications.
@@ -64,21 +64,8 @@ function showCandidate(person, ad) {
     el("a", { href }, person.cv ? t("Modifier mon CV") : t("Compléter mon CV")));
 }
 
-// Un message commencé reste là si le joueur va corriger son CV, jusqu'à la fermeture de l'onglet.
-// On garde aussi le début écrit avec l'ancien CV : au retour, il est remplacé par le nouveau, et la suite ne bouge pas.
-const draftKey = `message-${account.profile?.id}-${id}`;
-function readDraft(start) {
-  try {
-    const [oldStart, text] = JSON.parse(sessionStorage.getItem(draftKey));
-    return text.startsWith(oldStart) ? start + text.slice(oldStart.length) : text;
-  } catch { return start; }                            // rien de gardé, ou stockage bloqué
-}
-function keepDraft(start, text) {
-  try {
-    if (text === start || !text.trim()) sessionStorage.removeItem(draftKey);
-    else sessionStorage.setItem(draftKey, JSON.stringify([start, text]));
-  } catch { /* stockage bloqué */ }
-}
+// Un message commencé reste là si le joueur va corriger son CV.
+const draft = messageDraft(account.profile?.id, id);
 
 async function showForm(ad) {
   apply.replaceChildren(el("p", { role: "status" }, t("Chargement de ton CV…")));
@@ -86,8 +73,8 @@ async function showForm(ad) {
   const person = await myCandidate(ad).catch(() => null);
   const start = person ? firstWords(person, ad) : "";
   const message = el("textarea", { id: "message", name: "message", rows: 7, minlength: 20, maxlength: 2000, required: "", "aria-describedby": "message-hint" });
-  message.value = readDraft(start);
-  message.addEventListener("input", () => keepDraft(start, message.value));
+  message.value = draft.read(start);
+  message.addEventListener("input", () => draft.keep(start, message.value));
   const form = el("form", { method: "post", novalidate: "" },
     el("h2", {}, t("Postuler")),
     person ? showCandidate(person, ad) : null,
@@ -95,13 +82,13 @@ async function showForm(ad) {
     el("div", { class: "field" },
       el("label", { for: "message" }, t("Message au club")),
       message,
-      el("small", { id: "message-hint" }, person
+      el("small", { id: "message-hint" }, person && message.value.startsWith(start)
         ? t("Ce début vient de ton CV : change-le comme tu veux. Si le club accepte ta candidature, vous pourrez discuter en privé.")
         : t("Indique ton niveau et tes disponibilités. Si le club accepte ta candidature, vous pourrez discuter en privé."))),
     el("button", { class: "button", type: "submit" }, t("Envoyer ma candidature")));
   onSubmit(form, async data => {
     const created = await api("POST", `/ads/${id}/applications`, data);
-    keepDraft(start, start);                           // parti : plus rien à garder
+    draft.keep(start, start);                          // parti : plus rien à garder
     showStatus(created.status);
   });
   apply.replaceChildren(form);

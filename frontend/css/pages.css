@@ -187,6 +187,8 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 /* ----- Espace club ----- */
 .ad-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.5rem; padding: 0 0.5rem 1rem 10.5rem; }
 .ad-tools a, .actions > a:not(.button) { padding-block: 0.35rem; }   /* la même hauteur que .link-button */
+.ad-tools p { max-width: 40rem; }
+.ad-tools > p { margin: 0; }
 .ad-list .closed .division, .ad-list .closed .bib { opacity: 0.45; }
 .applicants { margin: 0 0.5rem 1.5rem 10.5rem; border-top: 2px solid var(--encre); padding-top: 1.25rem; }
 .applicants > li + li { border-top: 1px solid var(--ligne); margin-top: 1.25rem; padding-top: 1.25rem; }
@@ -205,6 +207,8 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 @media (max-width: 40rem) {
   .ad-tools { padding-left: 0; row-gap: 0; }
   .ad-tools :is(a, button), .actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 2.75rem; }   /* 44 pixels : la taille d'un doigt */
+  .ad-tools summary { padding-block: 0.6rem; }
+  .ad-tools details[open] > summary { margin-bottom: 0.25rem; }
   .applicants { margin-inline: 0; }
 }
 

@@ -1,5 +1,5 @@
-// Les alertes par e-mail : au club quand il reçoit une candidature ou quand il est validé ou refusé,
-// au joueur quand un club répond. Le texte des messages est dans backend/mail.js.
+// Les alertes par e-mail : au club quand il reçoit une candidature, quand un joueur accepté retire la sienne,
+// ou quand il est validé ou refusé ; au joueur quand un club répond. Le texte des messages est dans backend/mail.js.
 //
 // Une alerte part seulement si la personne les a gardées (réglage du profil, users.email_alerts),
 // si son adresse est confirmée et si son compte n'est pas bloqué. Elle part dans la langue de sa dernière visite.
