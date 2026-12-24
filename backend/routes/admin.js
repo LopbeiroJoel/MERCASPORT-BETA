@@ -142,6 +142,7 @@ module.exports = (pool, sendLink) => {
   router.get('/reports', async (req, res) => {
     const { rows } = await pool.query(`
       SELECT reports.id, reports.reason, reports.details, reports.created_at, reporters.email AS reporter,
+             coalesce(ads.edited_at > reports.created_at, false) AS edited_since,
              ads.id AS ad_id, ads.title, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
              ads.closed_by_admin, ads.open_until, ads.sport_code, clubs.name AS club, clubs.user_id AS club_user_id,
              owners.is_blocked

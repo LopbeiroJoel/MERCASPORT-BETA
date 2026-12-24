@@ -34,12 +34,19 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : modifier une annonce
+
+- **Ce qui change :** un club corrige une annonce déjà publiée (équipe, poste, division, pied fort, titre, description) sans la fermer. L'annonce affiche alors « Modifiée ». Les joueurs qui avaient déjà postulé le voient dans « Mes candidatures », et un admin le voit sur un signalement. Sur téléphone, les liens sous chaque annonce du club sont plus grands. Dans le formulaire, le nom des divisions n'est plus coupé.
+- **Pour essayer :** compte « Club de football », « Mes annonces » dans le menu, puis « Modifier l'annonce » sous « On cherche un buteur en D4 ». Ensuite, compte joueur, « Mes candidatures ».
+- **Dans le code :** le même formulaire sert à publier et à modifier (`frontend/publier.html`, `frontend/js/publier.js`) ; `PUT /ads/:id` dans `backend/routes/ads.js` ; la date dans `ads.edited_at` (`database/v2/013_ad_edits.sql`). Les règles sont dans « Modifier une annonce ».
+- **Si tu as déjà une base de données :** il lui manque la migration 013, voir « Avec une vraie base PostgreSQL », plus bas.
+
 ### 24 décembre 2026 : équipe féminine, masculine ou mixte
 
 - **Ce qui change :** un club dit pour quelle équipe il recrute quand il publie, c'est obligatoire. Les listes, le détail d'une annonce et la bulle du terrain l'affichent, et la page des offres a un filtre « Équipe ». Les filtres sont maintenant sur deux lignes sur ordinateur.
 - **Pour essayer :** compte joueur, « Voir les offres », filtre « Équipe » sur « Féminine ». Puis compte « Club de football », « Poster une offre ».
 - **Dans le code :** la colonne `ads.team_kind` (`database/v2/012_team_kind.sql`), qui vaut `women`, `men` ou `mixed` ; la règle et le filtre `team` dans `backend/routes/ads.js` ; les mots affichés dans `frontend/js/ui.js` (`TEAMS` et `teamLevel`).
-- **Si tu as déjà une base de données :** `npm run db:setup -- --after-011`. Les annonces déjà publiées restent sans réponse : le site n'affiche rien, et elles n'apparaissent dans aucun des trois filtres.
+- **Si tu as déjà une base de données :** il lui manque la migration 012, voir « Avec une vraie base PostgreSQL », plus bas. Les annonces déjà publiées restent sans réponse : le site n'affiche rien, et elles n'apparaissent dans aucun des trois filtres, jusqu'à ce que le club les modifie.
 
 ### 24 décembre 2026 : postuler avec son CV
 
@@ -94,7 +101,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `012_team_kind.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `013_ad_edits.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
@@ -105,6 +112,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
+| Publier ou modifier une annonce (un seul formulaire) | `frontend/publier.html`, `frontend/js/publier.js`, `backend/routes/ads.js` |
 | Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/012_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
 | La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
@@ -200,6 +208,19 @@ La lecture renvoie jusqu’à 50 messages par page, par ordre chronologique. Les
 - **20 annonces ouvertes par club et par sport** : la règle est dans la base (déclencheur `limit_open_ads`), pour que publier, rouvrir
   ou rétablir une annonce ne puisse pas l'oublier.
 - **20 offres par page** : `GET /ads` renvoie `{ total, page, pages, ads }`.
+
+## Modifier une annonce
+
+Un club modifie ses annonces depuis « Mes annonces », ouvertes ou non (`publier.html?id=12`, puis `PUT /ads/:id`).
+Le serveur vérifie la même chose que pour publier. Trois choses ne changent jamais :
+
+- **le sport** : les candidatures reçues montrent le CV du joueur dans ce sport. Pour un autre sport, il faut publier une nouvelle annonce ;
+- **la date de publication** : corriger un mot ne fait pas remonter l'annonce en haut de la liste ;
+- **la date de fin** : pour repartir pour 60 jours, il faut rouvrir l'annonce.
+
+`ads.edited_at` garde la date de la dernière modification. Elle reste vide si l'annonce n'a jamais changé, ou si le club a enregistré
+sans rien changer. Elle sert à trois endroits : « Modifiée » sur l'annonce, une phrase pour les joueurs qui avaient déjà postulé,
+et une phrase pour l'admin qui lit un signalement, car le texte signalé n'est peut-être plus celui qu'il voit.
 
 ## Sécurité
 
@@ -328,14 +349,15 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /my/data` | connecté | télécharger ses données (fichier JSON) |
 | `DELETE /account` | connecté | supprimer son compte (mot de passe demandé) |
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
-| `GET /my/applications` | joueur | ses candidatures |
+| `GET /my/applications` | joueur | ses candidatures ; `edited_since` dit si l'annonce a changé depuis |
 | `POST /ads` | club, e-mail confirmé | publier (`team_kind` est obligatoire : `women`, `men` ou `mixed`) |
+| `PUT /ads/:id` | club, e-mail confirmé | modifier son annonce : les mêmes champs que pour publier, sauf le sport |
 | `PATCH /ads/:id` | club | clôturer, ou rouvrir pour 60 jours |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
 | `POST /ads/:id/reports` | joueur ou club | signaler une annonce |
 | `GET /admin/clubs?status=`, `PATCH /admin/clubs/:id` | admin | lister, valider ou refuser les clubs |
-| `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements |
+| `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements ; `edited_since` dit si l'annonce a changé depuis |
 | `PATCH /admin/ads/:id` | admin | retirer ou rétablir une annonce |
 | `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
@@ -351,15 +373,17 @@ Il vérifie aussi que chaque texte existe en anglais.
 ## Avec une vraie base PostgreSQL
 
 La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute base existante avant migration.
+Une **migration** est un fichier SQL numéroté qui ajoute une nouveauté à une base sans effacer ce qu'elle contient.
+Une seule commande suffit : elle installe toutes les migrations qui suivent celle que tu indiques.
 
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010, 011 puis 012, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010, 011, 012 puis 013, en une transaction.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
    Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
-   Pour les installations déjà en 009, 010 ou 011, indique respectivement `--after-009`, `--after-010` ou `--after-011`. La migration 010 relie les messages aux candidatures du site, la 011 gère les échéances et quotas par sport, et la 012 ajoute l'équipe (féminine, masculine ou mixte) aux annonces.
+   Pour les installations déjà en 009, 010, 011 ou 012, indique respectivement `--after-009`, `--after-010`, `--after-011` ou `--after-012`. La migration 010 relie les messages aux candidatures du site, la 011 gère les échéances et quotas par sport, la 012 ajoute l'équipe (féminine, masculine ou mixte) aux annonces, et la 013 la date de modification d'une annonce.
    La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
    Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
    du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
@@ -434,6 +458,7 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 
 ## Limites connues
 
+- Quand un club modifie une annonce signalée, l'admin sait qu'elle a changé, mais l'ancien texte n'est pas gardé.
 - Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.

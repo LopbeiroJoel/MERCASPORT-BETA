@@ -107,6 +107,8 @@ const clubProfile = {
   sport_code: 'football', team_name: 'Seniors A', division: 'R2', credential_kind: 'AFFILIATION',
 };
 const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', team_kind: 'men', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
+// Ce que le serveur refuse dans une annonce, à la publication comme à la modification.
+const badContent = [{ position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }, { team_kind: '' }, { team_kind: 'autre' }];
 const message = 'Bonjour, je suis disponible dès jeudi.';
 
 // L'admin traite la fiche d'un club, telle qu'il la voit dans sa liste.
@@ -237,10 +239,75 @@ test('détail et annonces d’un club : 200, 400, 404', async () => {
 test('publier : réservé aux clubs, champs vérifiés', async () => {
   assert.equal((await call('POST', '/ads', { body: ad })).status, 401);
   assert.equal((await call('POST', '/ads', { who: 'player', body: ad })).status, 403);
-  for (const change of [{ sport_code: 'curling' }, { sport_code: '' }, { position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }, { team_kind: '' }, { team_kind: 'autre' }]) {
+  for (const change of [{ sport_code: 'curling' }, { sport_code: '' }, ...badContent]) {
     assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, ...change } })).status, 400, JSON.stringify(change));
   }
   assert.equal((await call('POST', '/ads', { who: 'club', raw: '{cassé' })).status, 400);
+});
+
+test('modifier une annonce : son club seulement, avec les mêmes règles que pour publier', async () => {
+  const url = '/ads/' + (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  assert.equal((await call('PUT', url, { body: ad })).status, 401);
+  assert.equal((await call('PUT', url, { who: 'player', body: ad })).status, 403);
+  assert.equal((await call('PUT', url, { who: 'admin', body: ad })).status, 403);
+  assert.equal((await call('PUT', url, { who: 'otherClub', body: ad })).status, 404);
+  assert.equal((await call('PUT', '/ads/999999', { who: 'club', body: ad })).status, 404);
+  assert.equal((await call('PUT', '/ads/abc', { who: 'club', body: ad })).status, 400);
+  for (const change of badContent) {
+    assert.equal((await call('PUT', url, { who: 'club', body: { ...ad, ...change } })).status, 400, JSON.stringify(change));
+  }
+  assert.equal((await call('PUT', url, { who: 'club' })).status, 400);
+  // Rien n'a changé, et enregistrer le même texte ne compte pas comme une modification.
+  assert.equal((await call('PUT', url, { who: 'club', body: ad })).status, 200);
+  const { title, edited_at } = (await view(url)).body;
+  assert.deepEqual([title, edited_at], [ad.title, null]);
+});
+
+test('modifier une annonce : le contenu change, pas le sport, les dates ni les candidatures', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  const url = '/ads/' + adId;
+  const edit = body => call('PUT', url, { who: 'club', body });
+  const dates = async () => (await db.query('SELECT created_at, open_until, sport_code FROM ads WHERE id = $1', [adId])).rows[0];
+  const applied = async who => (await call('GET', '/my/applications', { who })).body.find(item => item.ad_id === adId);
+  const report = async () => (await call('GET', '/admin/reports', { who: 'admin' })).body.find(item => item.ad_id === adId);
+  await call('POST', url + '/applications', { who: 'player', body: { message } });
+  await call('POST', url + '/reports', { who: 'player', body: { reason: 'fake' } });
+  assert.deepEqual([(await applied('player')).edited_since, (await report()).edited_since], [false, false]);
+
+  const before = await dates();
+  const changes = { position_code: 'GB', division: 'R3', team_kind: 'women', foot: 'Gauche', title: 'Gardienne pour la R3', description: 'Un nouveau texte, lui aussi assez long pour être accepté.' };
+  // Un autre sport dans la demande est ignoré : c'est celui de l'annonce qui compte.
+  assert.equal((await edit({ ...changes, sport_code: 'basket' })).status, 200);
+  assert.equal((await edit({ ...changes, sport_code: 'basket', position_code: 'MJ' })).status, 400);
+  const detail = (await view(url)).body;
+  for (const [name, value] of Object.entries(changes)) assert.equal(detail[name], value, name);
+  assert.deepEqual([detail.position, detail.division_label], ['Gardien', 'Régional 3']);
+  assert.ok(detail.edited_at);
+  assert.deepEqual(await dates(), before);
+  assert.ok((await search('/ads?team=women&division=R3&position=GB')).some(item => item.id === adId));
+
+  // La candidature reste en place. Le joueur qui avait postulé et l'admin savent que l'annonce a changé.
+  assert.equal((await call('GET', url + '/applications', { who: 'club' })).body.length, 1);
+  const mine = await applied('player');
+  assert.deepEqual([mine.status, mine.title, mine.edited_since], ['pending', changes.title, true]);
+  assert.equal((await report()).edited_since, true);
+  await signUp('afterEdit', { email: 'apres-modif@test.fr' });
+  await call('POST', url + '/applications', { who: 'afterEdit', body: { message } });
+  assert.equal((await applied('afterEdit')).edited_since, false);
+
+  // Clôturée ou trop vieille : on peut la corriger avant de la rouvrir, mais la modifier ne la rouvre pas.
+  const state = async () => { const { is_open, is_expired } = (await view(url)).body; return { is_open, is_expired }; };
+  await call('PATCH', url, { who: 'club', body: { is_open: false } });
+  assert.equal((await edit(ad)).status, 200);
+  assert.deepEqual(await state(), { is_open: false, is_expired: false });
+  await call('PATCH', url, { who: 'club', body: { is_open: true } });
+  await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [adId]);
+  assert.equal((await edit(changes)).status, 200);
+  assert.deepEqual(await state(), { is_open: false, is_expired: true });
+
+  // Retirée par un admin : le club ne peut plus y toucher.
+  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } });
+  assert.equal((await edit(ad)).status, 403);
 });
 
 test('parcours complet : publier, postuler, répondre, clôturer', async () => {
@@ -1372,6 +1439,8 @@ test('20 annonces ouvertes par club et sport : publier, rouvrir et rétablir res
   assert.equal(ids.length, 20);
   assert.match(results.find(result => result.status !== 201).body.error, /20 annonces ouvertes/);
   assert.equal((await publish()).status, 409);
+  // Corriger une des 20 ne compte pas comme une annonce de plus.
+  assert.equal((await call('PUT', '/ads/' + ids[0], { who: 'busyClub', body: { ...ad, title: 'Buteur, texte corrigé' } })).status, 200);
 
   // Clôturer libère une place. Elle est prise : l'ancienne ne peut plus rouvrir.
   assert.equal((await setOpen(ids[0], false)).status, 200);

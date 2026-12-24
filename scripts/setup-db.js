@@ -11,6 +11,7 @@ async function main() {
   const steps = {
     '--existing-v2': 'existingV2', '--after-007': 'after007', '--after-008': 'after008',
     '--after-009': 'after009', '--after-010': 'after010', '--after-011': 'after011',
+    '--after-012': 'after012',
   };
   const args = process.argv.slice(2);
   if (args.length > 1 || args.some(arg => arg !== '--demo' && !Object.hasOwn(steps, arg))) {

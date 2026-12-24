@@ -21,6 +21,7 @@ async function showApplications() {
           el("h3", {}, item.is_visible ? el("a", { href: `offre.html?id=${item.ad_id}` }, item.title) : item.title),
           el("p", {}, positionForReaders(item), t("{sport}, {division}, {club}. Envoyée {date}.",
             { sport: t(item.sport), division: teamLevel(item), club: item.club, date: since(item.created_at) })),
+          item.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ta candidature.")) : null,
           item.status === "accepted" && item.is_visible ? chatButton(item.id, item.club, item) : null),
         el("span", { class: `side status ${item.status}` }, STATUS[item.status])))));
   } catch (error) {

@@ -150,13 +150,26 @@ function showReport(ad) {
   report.append(el("details", {}, el("summary", {}, t("Signaler cette annonce")), form));
 }
 
+const isMine = ad => account.role === "club" && account.profile?.id === ad.club_id;
+
+// Pour le club qui a publié l'annonce, ouverte ou non.
+function showMyAd(ad, closed) {
+  apply.replaceChildren(
+    closed ? el("p", {}, closed) : "",
+    el("div", { class: "actions" },
+      el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces")),
+      ad.closed_by_admin ? null : el("a", { href: "publier.html?id=" + ad.id }, t("Modifier l’annonce"))));
+}
+
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
   if (account.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
-  if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
-  if (ad.is_expired) return apply.replaceChildren(el("p", {}, t("Cette annonce a été fermée après 60 jours : elle n’accepte plus de candidature.")));
-  if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
+  const closed = ad.closed_by_admin ? t("Cette annonce a été retirée par l’équipe de MercaSport.")
+    : ad.is_expired ? t("Cette annonce a été fermée après 60 jours : elle n’accepte plus de candidature.")
+    : ad.is_open ? null : t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.");
+  if (isMine(ad)) return showMyAd(ad, closed);
+  if (closed) return apply.replaceChildren(el("p", {}, closed));
   if (account.role === "player") {
     const saved = account.profile?.cv_sports;
     if (account.incomplete || (saved?.length && !saved.includes(ad.sport_code))) {
@@ -166,9 +179,7 @@ function showApply(ad) {
     }
     return showForm(ad);
   }
-  apply.replaceChildren(account.profile?.id === ad.club_id
-    ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))
-    : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
+  apply.replaceChildren(el("p", {}, t("Seuls les joueurs peuvent postuler.")));
 }
 
 async function showAd() {
@@ -187,11 +198,11 @@ async function showAd() {
     if (ad.team_kind) facts.push([t("Équipe"), TEAMS[ad.team_kind]]);
     if (ad.sport_code === "football") facts.push([t("Pied fort"), t(ad.foot || "Peu importe")]);
     facts.push([t("Publiée"), since(ad.created_at)]);
+    if (ad.edited_at) facts.push([t("Modifiée"), since(ad.edited_at)]);
     document.getElementById("ad-facts").append(
       ...facts.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, value)]));
     showApply(ad);
-    const isMine = account.role === "club" && account.profile?.id === ad.club_id;
-    if (!isMine && account.role !== "admin") showReport(ad);
+    if (!isMine(ad) && account.role !== "admin") showReport(ad);
     status.hidden = true;
     document.getElementById("ad").hidden = false;
   } catch (error) {

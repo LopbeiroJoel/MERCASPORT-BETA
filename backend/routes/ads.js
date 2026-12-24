@@ -1,4 +1,4 @@
-// Annonces : chercher, lire, publier, clôturer.
+// Annonces : chercher, lire, publier, modifier, clôturer.
 const express = require('express');
 const { requireRole, requireLogin, requireVerified } = require('../auth');
 const { HttpError, text, choice, id, bigId, sportFields } = require('../validate');
@@ -14,7 +14,7 @@ const TEAM_KINDS = ['women', 'men', 'mixed'];   // équipe féminine, masculine 
 const visibleClub = `JOIN visible_club_sports AS clubs ON clubs.id = ads.club_id
   AND clubs.sport_code = ads.sport_code AND NOT ads.closed_by_admin`;
 const selectAd = (clubJoin = visibleClub) => `
-  SELECT ads.id, ads.title, ads.description, ads.division, ads.team_kind, ads.foot, ads.closed_by_admin, ads.created_at,
+  SELECT ads.id, ads.title, ads.description, ads.division, ads.team_kind, ads.foot, ads.closed_by_admin, ads.created_at, ads.edited_at,
          ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
          ads.sport_code, sports.label AS sport,
          ads.position_code, positions.label AS position, divisions.label AS division_label,
@@ -144,30 +144,63 @@ module.exports = (pool, limits) => {
     }
   }
 
+  // Ce que le club remplit, une fois vérifié : les mêmes règles pour publier et pour modifier.
+  // Dans les deux requêtes ci-dessous, $1 à $6 suivent l'ordre de « content ».
+  async function readContent(body) {
+    const { sport, position, division, foot } = await sportFields(pool, body);
+    const content = {
+      position_code: position, division, foot,
+      title: text(body, 'title', 'Titre', { min: 5, max: 120 }),
+      description: text(body, 'description', 'Description', { min: 30, max: 3000 }),
+      team_kind: choice(body, 'team_kind', 'Équipe', TEAM_KINDS),
+    };
+    return { sport, content };
+  }
+
+  // L'annonce que le club veut changer : la sienne, et pas une annonce retirée par l'équipe de MercaSport.
+  async function ownAd(req) {
+    const { rows } = await pool.query('SELECT * FROM ads WHERE id = $1 AND club_id = $2', [id(req.params.id), req.user.club_id]);
+    if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
+    if (rows[0].closed_by_admin) throw new HttpError(403, 'Cette annonce a été retirée par l’équipe de MercaSport.');
+    return rows[0];
+  }
+
   router.post('/ads', requireRole('club'), requireVerified, async (req, res) => {
-    const { sport, position, division, foot } = await sportFields(pool, req.body);
+    const { sport, content } = await readContent(req.body);
+    // Le club vient de la session : il ne peut pas publier au nom d'un autre.
     const { rows } = await openAd(pool.query(`
       INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description, team_kind)
-      SELECT id, sport_code, $3, $4, $5, $6, $7, $9
-      FROM club_ad_sports WHERE id = $1 AND sport_code = $2 AND user_id = $8 RETURNING id`, [
-      req.user.club_id, // vient de la session : un club ne peut pas publier au nom d'un autre
-      sport, position, division, foot,
-      text(req.body, 'title', 'Titre', { min: 5, max: 120 }),
-      text(req.body, 'description', 'Description', { min: 30, max: 3000 }),
-      req.user.id,
-      choice(req.body, 'team_kind', 'Équipe', TEAM_KINDS),
-    ]));
+      SELECT id, sport_code, $1, $2, $3, $4, $5, $6
+      FROM club_ad_sports WHERE id = $7 AND sport_code = $8 AND user_id = $9 RETURNING id`,
+    [...Object.values(content), req.user.club_id, sport, req.user.id]));
     if (!rows[0]) throw new HttpError(403, 'Choisis le sport de l’équipe inscrite.', 'sport_code');
     res.status(201).json({ id: rows[0].id }); // 201 = créé
+  });
+
+  // Modifier le contenu d'une annonce, ouverte ou non. Trois choses ne changent pas :
+  // - le sport : les candidatures déjà reçues montrent le CV du joueur dans ce sport ;
+  // - la date de publication : corriger un mot ne fait pas remonter l'annonce en haut de la liste ;
+  // - la date de fin : pour repartir pour 60 jours, il faut la rouvrir (PATCH, plus bas).
+  router.put('/ads/:id', requireRole('club'), requireVerified, async (req, res) => {
+    const ad = await ownAd(req);
+    const { content } = await readContent({ ...req.body, sport_code: ad.sport_code });
+    // Enregistrer sans rien changer ne compte pas comme une modification.
+    if (Object.keys(content).some(name => content[name] !== ad[name])) {
+      const { rows } = await pool.query(`
+        UPDATE ads SET position_code = $1, division = $2, foot = $3, title = $4, description = $5, team_kind = $6, edited_at = now()
+        WHERE id = $7 AND NOT closed_by_admin
+          AND EXISTS (SELECT 1 FROM club_ad_sports c
+                      WHERE c.id = ads.club_id AND c.sport_code = ads.sport_code AND c.id = $8 AND c.user_id = $9)
+        RETURNING id`, [...Object.values(content), ad.id, req.user.club_id, req.user.id]);
+      if (!rows[0]) throw new HttpError(403, 'Tu ne peux pas modifier cette annonce.');
+    }
+    res.json({ id: ad.id });
   });
 
   // Clôturer ou rouvrir une annonce. Rouvrir la remet en ligne pour 60 jours.
   router.patch('/ads/:id', requireRole('club'), async (req, res) => {
     if (typeof req.body?.is_open !== 'boolean') throw new HttpError(400, 'is_open doit valoir true ou false.');
-    const mine = await pool.query('SELECT closed_by_admin FROM ads WHERE id = $1 AND club_id = $2',
-      [id(req.params.id), req.user.club_id]);
-    if (!mine.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
-    if (mine.rows[0].closed_by_admin) throw new HttpError(403, 'Cette annonce a été retirée par l’équipe de MercaSport.');
+    const ad = await ownAd(req);
     const { rows } = await openAd(pool.query(`
       UPDATE ads SET is_open = $1, open_until = CASE
         WHEN $1 AND NOT ${IS_OPEN} THEN statement_timestamp() + make_interval(days => $4::int)
@@ -176,7 +209,7 @@ module.exports = (pool, limits) => {
         AND (NOT $1 OR EXISTS (SELECT 1 FROM club_ad_sports c
              WHERE c.id = ads.club_id AND c.sport_code = ads.sport_code AND c.user_id = $5))
       RETURNING id, ${IS_OPEN} AS is_open`,
-    [req.body.is_open, id(req.params.id), req.user.club_id, OPEN_DAYS, req.user.id]));
+    [req.body.is_open, ad.id, req.user.club_id, OPEN_DAYS, req.user.id]));
     if (!rows[0]) throw new HttpError(403, 'Tu ne peux pas rouvrir cette annonce.');
     res.json(rows[0]);
   });

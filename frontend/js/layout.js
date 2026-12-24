@@ -10,7 +10,9 @@ const page = location.pathname.split("/").pop() || "index.html";
 const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
 
 function link(href, text, className) {
-  const current = href.split("?")[0] === page && href.includes("favoris=") === new URLSearchParams(location.search).has("favoris");
+  const here = new URLSearchParams(location.search);
+  const editing = page === "publier.html" && here.has("id");     // « Modifier l'annonce » n'est pas « Poster une offre »
+  const current = href.split("?")[0] === page && href.includes("favoris=") === here.has("favoris") && !editing;
   return el("a", { href, class: className, "aria-current": current ? "page" : null }, text);
 }
 

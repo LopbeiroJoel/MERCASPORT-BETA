@@ -79,6 +79,7 @@ function reportItem(report) {
       el("p", {}, `${report.club}. ${REASONS[report.reason]}.`),
       state ? el("p", {}, state) : null,
       report.details ? el("p", { class: "prose" }, report.details) : null,
+      report.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ce signalement.")) : null,
       el("p", {}, report.reporter
         ? t("Signalé {date} par {email}.", { date: since(report.created_at), email: report.reporter })
         : t("Signalé {date}.", { date: since(report.created_at) }))),

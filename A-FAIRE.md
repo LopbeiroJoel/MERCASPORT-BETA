@@ -103,7 +103,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] L'inscription de Joel (lien par e-mail, CV par sport, équipe et justificatif du club) et son design en trois passes.
 - [x] Postuler plus vite : le joueur voit le CV que le club recevra, et son message est déjà commencé.
 - [x] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche.
-- [ ] Modifier une annonce : un club corrige le titre, la description, la division ou le poste sans la clôturer.
+- [x] Modifier une annonce : un club corrige l'équipe, le poste, la division, le titre ou la description sans la clôturer.
 - [ ] Retirer sa candidature : un joueur annule, et le club ne la voit plus.
 - [ ] Une page par club : sa présentation (écrite dans le profil, jamais montrée aujourd'hui) et ses annonces ouvertes. Le nom du club y mène.
 - [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.

@@ -98,4 +98,5 @@ test('annonces multisports : dossiers, quota par sport et échéance indépendan
   await db.query('UPDATE mercasport_v2.club_memberships SET revoked_at=now() WHERE club_id=4294967297');
   assert.deepEqual(await sports(), []);
   await call('POST', '/ads', { ...ad, sport_code: 'basket', position_code: 'PV' }, 403);
+  await call('PUT', '/ads/' + id, { ...ad, position_code: 'GB' }, 403);
 });

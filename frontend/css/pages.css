@@ -182,9 +182,11 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 .role-choice label:has(:checked) { border-color: var(--encre); background: var(--fond-doux); box-shadow: inset 0 0 0 1px var(--encre); font-weight: 620; }
 .role-choice input { accent-color: var(--gazon); width: 1.1rem; height: 1.1rem; margin: 0; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0 1rem; align-items: end; }
+.field-row.wide { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }   /* pour « D4 (Départemental 4) », sans couper */
 
 /* ----- Espace club ----- */
 .ad-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.5rem; padding: 0 0.5rem 1rem 10.5rem; }
+.ad-tools a, .actions > a:not(.button) { padding-block: 0.35rem; }   /* la même hauteur que .link-button */
 .ad-list .closed .division, .ad-list .closed .bib { opacity: 0.45; }
 .applicants { margin: 0 0.5rem 1.5rem 10.5rem; border-top: 2px solid var(--encre); padding-top: 1.25rem; }
 .applicants > li + li { border-top: 1px solid var(--ligne); margin-top: 1.25rem; padding-top: 1.25rem; }
@@ -200,7 +202,11 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 }
 .cv-honours span { display: block; color: var(--encre-douce); }
 .cv-honours li > span { flex: none; font-variant-numeric: tabular-nums; }
-@media (max-width: 40rem) { .ad-tools { padding-left: 0; } .applicants { margin-inline: 0; } }
+@media (max-width: 40rem) {
+  .ad-tools { padding-left: 0; row-gap: 0; }
+  .ad-tools :is(a, button), .actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 2.75rem; }   /* 44 pixels : la taille d'un doigt */
+  .applicants { margin-inline: 0; }
+}
 
 /* ----- Profil : adresse e-mail et mot de passe ----- */
 .settings h2 { margin: 3rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--ligne); font-size: 1.5rem; }

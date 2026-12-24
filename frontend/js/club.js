@@ -60,6 +60,7 @@ async function adItem(ad) {
           onclick: () => run(() => { if (!opened.delete(ad.id)) opened.add(ad.id); }),
         }, isOpened ? t("Masquer les candidatures") : ad.total > 1 ? t("Voir les {n} candidatures", { n: ad.total }) : t("Voir la candidature"))
         : el("span", {}, t("Aucune candidature")),
+      ad.closed_by_admin ? null : el("a", { href: `publier.html?id=${ad.id}` }, t("Modifier l’annonce")),
       ad.closed_by_admin ? null : el("button", {
         type: "button", class: "link-button",
         onclick: () => run(() => api("PATCH", `/ads/${ad.id}`, { is_open: !ad.is_open })),

@@ -1,34 +1,85 @@
-// Publication d'une annonce (réservé aux clubs).
+// Publier une annonce, ou modifier une des siennes (publier.html?id=12). Réservé aux clubs.
+// Un seul formulaire pour les deux : un champ ajouté ici sert aux deux.
 import { api } from "./api.js";
-import { account, sports, requireAccount, whenSportsReady } from "./layout.js";
 import { t } from "./i18n.js";
-import { onSubmit, linkSport } from "./ui.js";
+import { el, onSubmit, linkSport, plural, showFailure } from "./ui.js";
 
+const params = new URLSearchParams(location.search);
+const id = params.get("id");                           // l'annonce à modifier ; vide quand on publie
 const status = document.getElementById("status");
+const form = document.getElementById("form");
+const { sport_code, position_code, division, foot } = form.elements;
+
+// Le bon titre tout de suite : layout.js attend la réponse du serveur, on le charge donc après.
+const heading = document.querySelector("h1");
+if (id) {
+  heading.textContent = t("Modifier l’annonce");
+  document.title = heading.textContent + ", MercaSport";
+}
+heading.classList.remove("waiting");
+
+const layout = await import("./layout.js");            // « layout.sports » change si la liste des sports est redemandée
+const { account } = layout;
 if (account && account.role !== "club") {
   status.textContent = t("Seuls les clubs peuvent publier une annonce.");
-} else if (requireAccount("club")) {
-  whenSportsReady(status, showForm);
+} else if (layout.requireAccount("club")) {
+  layout.whenSportsReady(status, id ? editAd : newAd);
 }
 
-function showForm() {
-  const form = document.getElementById("form");
-  const { sport_code, position_code, division, foot } = form.elements;
+// Remplit les listes, choisit le sport, et montre le formulaire. « save » envoie les réponses et renvoie l'annonce.
+function showForm(available, sport, save) {
+  const updateSport = linkSport(available, { sport: sport_code, position: position_code, division, foot });
+  sport_code.value = sport;
+  updateSport();
+  status.hidden = true;
+  form.hidden = false;
+  onSubmit(form, async data => {
+    const saved = await save(data);
+    location.href = `offre.html?id=${saved.id}`;
+  });
+}
+
+function newAd() {
   // Le club peut avoir plusieurs équipes. Les sports autorisés viennent du serveur.
   const allowed = account.profile.ad_sports;
-  const available = sports.filter(item => allowed.includes(item.code));
+  const available = layout.sports.filter(item => allowed.includes(item.code));
   if (!available.length) {
     status.textContent = t("Ton club ne peut publier dans aucun sport pour le moment.");
     status.hidden = false;
     return;
   }
-  const updateSport = linkSport(available, { sport: sport_code, position: position_code, division, foot });
-  const requested = new URLSearchParams(location.search).get("sport");
-  sport_code.value = available.length === 1 ? available[0].code : allowed.includes(requested) ? requested : "";
-  updateSport();
-  form.hidden = false;
-  onSubmit(form, async data => {
-    const { id } = await api("POST", "/ads", data);
-    location.href = `offre.html?id=${id}`;
-  });
+  const requested = params.get("sport");
+  const sport = available.length === 1 ? available[0].code : allowed.includes(requested) ? requested : "";
+  showForm(available, sport, data => api("POST", "/ads", data));
+}
+
+async function editAd() {
+  status.textContent = t("Chargement de l’annonce…");
+  status.hidden = false;
+  const refuse = message => status.replaceChildren(message + " ", el("a", { href: "club.html" }, t("Retour à mes annonces")));
+  let ad, myAds;
+  try {
+    [ad, myAds] = await Promise.all([api("GET", "/ads/" + encodeURIComponent(id)), api("GET", "/my/ads")]);
+  } catch (error) {
+    if ([400, 404].includes(error.status)) return refuse(t("Cette annonce n’existe pas."));
+    return showFailure(status, error.message, editAd);
+  }
+  // /my/ads ne contient que les annonces du club : elle dit si celle-ci est à lui, et combien de joueurs ont postulé.
+  const mine = myAds.find(item => item.id === ad.id);
+  if (!mine) return refuse(t("Cette annonce n’existe pas dans ton club."));
+  if (ad.closed_by_admin) return refuse(t("Cette annonce a été retirée par l’équipe de MercaSport."));
+
+  // Le sport est affiché, mais bloqué : le serveur garde celui de l'annonce.
+  showForm(layout.sports.filter(item => item.code === ad.sport_code), ad.sport_code, data => api("PUT", "/ads/" + ad.id, data));
+  sport_code.disabled = true;
+  for (const name of ["position_code", "division", "foot", "team_kind", "title", "description"]) form.elements[name].value = ad[name] ?? "";
+
+  document.getElementById("note").textContent = [
+    t("Le sport, la date de fin et la place dans la liste ne changent pas."),
+    mine.total ? t("Tu as déjà reçu {applications}. Chaque joueur concerné verra que l’annonce a été modifiée.", { applications: plural(mine.total, "candidature") }) : "",
+  ].join(" ").trim();
+  form.querySelector("[type=submit]").textContent = t("Enregistrer les changements");
+  const cancel = document.getElementById("cancel");
+  cancel.href = "offre.html?id=" + ad.id;
+  cancel.hidden = false;
 }
