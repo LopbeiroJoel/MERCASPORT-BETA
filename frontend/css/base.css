@@ -49,6 +49,12 @@
 .translating body { visibility: hidden; animation: reveal 0s 2s forwards; }
 @keyframes reveal { to { visibility: visible; } }
 
+/* Le site est fermé aux visiteurs (js/layout.js). « member » : connecté. « open » : la page se lit sans compte. */
+html:not(.member) .members-only, html.member .visitors-only { display: none !important; }
+/* Sur une page fermée, rien ne s'affiche avant de savoir si la personne est connectée. Si le serveur est lent,
+   la page et son « Chargement… » apparaissent au bout d'une seconde : mieux qu'un écran vide. */
+html:not(.member, .open) main { visibility: hidden; animation: reveal 0s 1s forwards; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -152,13 +158,14 @@ form + p { margin-top: 1.5rem; }
 
 /* ----- Menu ----- */
 #site-header { min-height: 6.95rem; border-bottom: 1px solid var(--ligne); }
+html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visiteur n'a ni onglets ni menu : une seule ligne */
 .header-inner {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   gap: 0.5rem; min-height: 4.25rem;
 }
 .header-brand, .header-account, .header-actions { display: flex; align-items: center; gap: 1.25rem; }
 .header-brand { gap: 0.75rem; }
-.header-account { justify-self: end; }
+.header-account { grid-column: -2; justify-self: end; }   /* toujours à droite, même quand le milieu est vide */
 .header-actions { justify-self: center; }
 .account-link:empty { width: 7rem; }
 .wordmark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; color: var(--encre); text-decoration: none; }

@@ -1,50 +1,59 @@
-// Accueil : le choix du sport et les dernières annonces, tous sports confondus.
-import { account, sports, sportsError, loadSports } from "./layout.js";
+// La page d'entrée pour un visiteur. Pour une personne connectée : le choix du sport et les dernières annonces.
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
 import { el, bib, plural, showLatest, showFailure } from "./ui.js";
-import { lockLatest } from "./wall.js";
 
-// Un sport = un lien, avec son terrain en miniature.
+// Le terrain d'un sport en miniature, avec les chasubles des postes placés dans la moitié où l'on attaque.
+function miniCourt(sport) {
+  const { half, places } = COURTS[sport];
+  return [
+    courtDrawing(sport, { turned: true, attackOnly: true }),
+    ...Object.keys(places).filter(code => half || places[code][0] > 52).map(code => {
+      const shirt = bib(code, sport);
+      shirt.style = placeStyle(sport, code, { attackOnly: true });
+      return shirt;
+    }),
+  ];
+}
+
+// ----- La page d'entrée -----
+// Tout de suite : elle n'a pas besoin du serveur. C'est pour cela que layout.js est chargé ensuite.
+for (const tile of document.querySelectorAll("#entry-sports > li")) {
+  tile.querySelector(".mini-court").append(...miniCourt(tile.dataset.sport));
+}
+// Arrivé ici depuis une page fermée (« ?retour=offre.html?id=12 ») : les deux boutons gardent l'adresse, pour y aller ensuite.
+if (new URLSearchParams(location.search).has("retour")) {
+  document.getElementById("entry-text").textContent = t("Pour ouvrir cette page, il faut un compte. Tu y arriveras juste après.");
+  for (const button of document.querySelectorAll("#entry-links a")) button.search = location.search;
+}
+
+const layout = await import("./layout.js");            // « layout.sports » change si la liste est redemandée
+
+// ----- L'accueil, une fois connecté -----
+// Un sport = un lien, avec son terrain.
 function sportTile(sport) {
-  // On ne garde que les postes placés dans la moitié où l'on attaque.
-  const attackers = sport.positions.filter(({ code }) => COURTS[sport.code].half || COURTS[sport.code].places[code][0] > 52);
   return el("li", { "data-sport": sport.code },
     el("a", { class: "sport-tile", href: "sport.html?sport=" + sport.code },
-      el("div", { class: "mini-court", "aria-hidden": "true" },
-        courtDrawing(sport.code, { turned: true, attackOnly: true }),
-        ...attackers.map(({ code }) => {
-          const shirt = bib(code, sport.code);
-          shirt.style = placeStyle(sport.code, code, { attackOnly: true });
-          return shirt;
-        })),
+      el("div", { class: "mini-court", "aria-hidden": "true" }, ...miniCourt(sport.code)),
       el("h2", {}, sport.label),
       el("p", {}, sport.open_ads ? plural(sport.open_ads, "offre") : t("Aucune offre pour le moment"))));
 }
 
 // Les tuiles remplacent les 4 tuiles vides de index.html. Si la liste n'a pas pu arriver,
 // on le dit, avec un bouton qui la redemande. Une liste vide, elle, n'est pas une panne.
-const list = document.getElementById("sports");
-const status = document.getElementById("sports-status");
-
 function showSports() {
-  list.replaceChildren(...sports.map(sportTile));
+  const list = document.getElementById("sports");
+  const status = document.getElementById("sports-status");
+  list.replaceChildren(...layout.sports.map(sportTile));
   list.removeAttribute("aria-hidden");
-  if (sportsError) {
-    showFailure(status, `${t("Impossible de charger les sports.")} ${sportsError}`, async () => {
-      await loadSports();
-      showSports();
-    });
-  } else {
-    status.hidden = true;
-  }
+  if (!layout.sportsError) return void (status.hidden = true);
+  showFailure(status, `${t("Impossible de charger les sports.")} ${layout.sportsError}`, async () => {
+    await layout.loadSports();
+    showSports();
+  });
 }
-showSports();
 
-// Le bloc « Il te manque un joueur dimanche ? » ne parle qu'aux visiteurs : un club connecté
-// a déjà « Publier une annonce » dans le menu.
-document.getElementById("club-call").hidden = Boolean(account);
-
-// Les annonces sont réservées aux personnes inscrites : un visiteur n'en voit que le nombre.
-if (account) showLatest("/ads", { showSport: true });
-else lockLatest("index.html", sports.reduce((sum, sport) => sum + sport.open_ads, 0));
+if (document.documentElement.classList.contains("member")) {
+  showSports();
+  showLatest("/ads", { showSport: true });
+}

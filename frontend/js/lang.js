@@ -1,12 +1,16 @@
-// Choisit la langue du site, avant l'affichage de la page.
-// Dans l'ordre : le choix fait avec le bouton du menu, sinon la langue du navigateur.
-// Ce fichier est chargé dans le <head> pour éviter de voir le français une fraction de seconde.
+// Deux choix faits avant l'affichage de la page, pour ne jamais voir la mauvaise version une fraction de seconde.
+// Ce fichier est donc chargé dans le <head>, sur toutes les pages.
 (() => {
-  let saved = null;
-  try { saved = localStorage.getItem("langue"); } catch { /* stockage bloqué par le navigateur : tant pis */ }
-  const lang = saved || (navigator.language.startsWith("fr") ? "fr" : "en");
+  const read = name => { try { return localStorage.getItem(name); } catch { return null; } };   // stockage bloqué : tant pis
   const root = document.documentElement;
+
+  // 1. La langue : le choix fait avec le bouton du menu, sinon la langue du navigateur.
+  const lang = read("langue") || (navigator.language.startsWith("fr") ? "fr" : "en");
   // La page est cachée (base.css) le temps que js/i18n.js la traduise.
   if (lang !== "fr" && root.lang !== lang) root.classList.add("translating");
   root.lang = lang;
+
+  // 2. Le site, ou la page d'entrée : « compte » veut dire « connecté à la dernière visite » (remember, dans js/ui.js).
+  // Ce n'est qu'un pari pour l'affichage. La réponse du serveur décide ensuite (js/layout.js).
+  if (read("compte")) root.classList.add("member");
 })();

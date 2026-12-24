@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="open">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,45 +17,68 @@
   <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
-    <section aria-labelledby="hero-title">
-      <div class="wrap home-intro">
-        <h1 id="hero-title">Trouve ton prochain club</h1>
-        <p>Choisis ton sport, puis ton poste : on te montre les clubs amateurs qui recrutent.</p>
-        <form id="city-search" class="city-search" role="search" aria-label="Chercher une offre par ville" action="offres.html">
-          <div class="field">
-            <label for="home-city">Ville</label>
-            <input id="home-city" name="city" type="text" autocomplete="address-level2" maxlength="100" placeholder="Colmar">
+    <!-- La page d'entrée : tout ce que voit une personne sans compte. Elle s'affiche sans attendre le serveur. -->
+    <div class="visitors-only">
+      <section aria-labelledby="entry-title">
+        <div class="wrap home-intro">
+          <h1 id="entry-title">Le mercato du sport amateur</h1>
+          <p id="entry-text">Les clubs cherchent des joueurs, les joueurs cherchent un club. Crée ton compte pour entrer.</p>
+          <div class="actions" id="entry-links">
+            <a class="button" href="inscription.html">Créer un compte</a>
+            <a class="button quiet" href="connexion.html">Se connecter</a>
           </div>
-          <button class="button" type="submit">Rechercher</button>
-        </form>
-      </div>
-      <p id="sports-status" class="wrap" role="alert" hidden></p> <!-- seulement si la liste des sports n'arrive pas -->
-      <!-- un terrain par sport, rempli par js/accueil.js. En attendant : 4 tuiles vides, de la même taille. -->
-      <ul id="sports" class="sports" aria-hidden="true">
-        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
-        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
-        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
-        <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
-      </ul>
-    </section>
+        </div>
+        <!-- Un sport mène à l'inscription, puis à son terrain. js/accueil.js dessine les lignes et les chasubles. -->
+        <ul class="sports" id="entry-sports">
+          <li data-sport="football"><a class="sport-tile" href="inscription.html?retour=sport.html%3Fsport%3Dfootball"><div class="mini-court" aria-hidden="true"></div><h2>Football</h2></a></li>
+          <li data-sport="basket"><a class="sport-tile" href="inscription.html?retour=sport.html%3Fsport%3Dbasket"><div class="mini-court" aria-hidden="true"></div><h2>Basket</h2></a></li>
+          <li data-sport="volley"><a class="sport-tile" href="inscription.html?retour=sport.html%3Fsport%3Dvolley"><div class="mini-court" aria-hidden="true"></div><h2>Volley</h2></a></li>
+          <li data-sport="handball"><a class="sport-tile" href="inscription.html?retour=sport.html%3Fsport%3Dhandball"><div class="mini-court" aria-hidden="true"></div><h2>Handball</h2></a></li>
+        </ul>
+      </section>
 
-    <section class="wrap section" aria-labelledby="latest-title">
-      <div class="section-head">
-        <h2 id="latest-title">Les dernières annonces</h2>
-        <a href="offres.html">Voir toutes les offres</a>
-      </div>
-      <p id="latest-status" role="status">Chargement des annonces…</p>
-      <ul id="latest" class="ad-list"></ul>
-    </section>
+      <section class="club-call">
+        <div class="wrap">
+          <h2>Il te manque un joueur dimanche ?</h2>
+          <p>Publie ton annonce, reçois les candidatures et réponds aux joueurs depuis ton espace club.</p>
+          <a class="button" href="inscription.html?retour=publier.html">Inscrire mon club</a>
+        </div>
+      </section>
+    </div>
 
-    <!-- Caché par défaut : js/accueil.js ne le montre qu'aux visiteurs non connectés. -->
-    <section class="club-call" id="club-call" hidden>
-      <div class="wrap">
-        <h2>Il te manque un joueur dimanche ?</h2>
-        <p>Publie ton annonce, reçois les candidatures et réponds aux joueurs depuis ton espace club.</p>
-        <a class="button" href="publier.html">Publier une annonce</a>
-      </div>
-    </section>
+    <!-- L'accueil, une fois connecté. -->
+    <div class="members-only">
+      <section aria-labelledby="hero-title">
+        <div class="wrap home-intro">
+          <h1 id="hero-title">Trouve ton prochain club</h1>
+          <p>Choisis ton sport, puis ton poste : on te montre les clubs amateurs qui recrutent.</p>
+          <form id="city-search" class="city-search" role="search" aria-label="Chercher une offre par ville" action="offres.html">
+            <div class="field">
+              <label for="home-city">Ville</label>
+              <input id="home-city" name="city" type="text" autocomplete="address-level2" maxlength="100" placeholder="Colmar">
+            </div>
+            <button class="button" type="submit">Rechercher</button>
+          </form>
+        </div>
+        <p id="sports-status" class="wrap" role="alert" hidden></p> <!-- seulement si la liste des sports n'arrive pas -->
+        <!-- un terrain par sport, rempli par js/accueil.js. En attendant : 4 tuiles vides, de la même taille. -->
+        <ul id="sports" class="sports" aria-hidden="true">
+          <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+          <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+          <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+          <li class="ghost-tile"><div class="sport-tile"><div class="mini-court"></div><h2></h2><p></p></div></li>
+        </ul>
+      </section>
+
+      <section class="wrap section" aria-labelledby="latest-title">
+        <div class="section-head">
+          <h2 id="latest-title">Les dernières annonces</h2>
+          <a href="offres.html">Voir toutes les offres</a>
+        </div>
+        <p id="latest-status" role="status">Chargement des annonces…</p>
+        <ul id="latest" class="ad-list"></ul>
+      </section>
+    </div>
   </main>
 
   <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->

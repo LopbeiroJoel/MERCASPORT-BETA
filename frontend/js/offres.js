@@ -1,10 +1,9 @@
 // Recherche d'offres. Les filtres sont dans l'adresse (offres.html?sport=football&position=BU) :
 // on peut donc partager une recherche, et le bouton Retour du navigateur fonctionne.
 import { api } from "./api.js";
-import { account, sports, whenSportsReady } from "./layout.js";
+import { sports, whenSportsReady } from "./layout.js";
 import { t } from "./i18n.js";
 import { adRow, el, linkSport, plural, showFailure } from "./ui.js";
-import { signUpWall } from "./wall.js";
 import { loadingList } from "./motion.js";
 import { readFavorites } from "./favoris.js";
 
@@ -105,29 +104,9 @@ form.addEventListener("submit", event => {
 form.addEventListener("change", event => { if (event.target.tagName === "SELECT") form.requestSubmit(); });
 window.addEventListener("popstate", search);           // boutons Retour et Suivant
 
-// Sans compte : un bloc « Crée ton compte » à la place de la recherche. On reviendra ici, avec les mêmes filtres.
-function lock() {
-  const filters = new URLSearchParams(location.search);
-  // Le nombre d'offres vient de la liste des sports. Elle ne connaît que le sport et le poste :
-  // avec un autre filtre, on n'annonce pas de nombre.
-  const known = [...filters].every(([name, value]) => !value || ["sport", "position", "page"].includes(name));
-  const chosen = sports.filter(sport => !filters.get("sport") || sport.code === filters.get("sport"));
-  const count = !known ? 0 : chosen.flatMap(sport => sport.positions)
-    .filter(position => !filters.get("position") || position.code === filters.get("position"))
-    .reduce((sum, position) => sum + position.open_ads, 0);
-  document.querySelector(".result-line").hidden = true;
-  list.hidden = true;
-  form.replaceWith(signUpWall(t("Crée ton compte pour voir les annonces"), "offres.html" + location.search, { count }));
-}
-
-if (account) {
-  form.classList.remove("waiting");
-  // Une panne de la liste des sports n'empêche pas de voir les annonces : la recherche part de toute façon.
-  whenSportsReady(document.getElementById("sports-status"), () => {
-    updateSport = linkSport(sports, form.elements);
-    showFilters(new URLSearchParams(location.search));
-  });
-  search();
-} else {
-  lock();
-}
+// Une panne de la liste des sports n'empêche pas de voir les annonces : la recherche part de toute façon.
+whenSportsReady(document.getElementById("sports-status"), () => {
+  updateSport = linkSport(sports, form.elements);
+  showFilters(new URLSearchParams(location.search));
+});
+search();

@@ -148,7 +148,7 @@ test('un compte garde quatre CV distincts, y compris deux clubs la même saison'
 
 test('tous les postes du sport restent dans l’ordre choisi à la réouverture et dans l’export', async () => {
   const member = await account('polyvalence@example.fr');
-  const { data: sports } = await request('GET', '/sports');
+  const { data: sports } = await request('GET', '/sports', { cookie: member.cookie });
   const expected = new Map();
   for (const sport of sports) {
     // Ordre volontairement différent de celui du catalogue.

@@ -2,11 +2,12 @@
 // Les onglets, les terrains et les listes déroulantes viennent tous d'ici.
 const express = require('express');
 const { IS_OPEN } = require('../open-ads');
+const { requireLogin } = require('../auth');
 
 module.exports = pool => {
   const router = express.Router();
 
-  router.get('/sports', async (req, res) => {
+  router.get('/sports', requireLogin, async (req, res) => {
     const sports = await pool.query('SELECT code, label FROM sports ORDER BY sort_order');
     const divisions = await pool.query('SELECT sport_code, code, label FROM divisions ORDER BY sort_order');
     const positions = await pool.query(`

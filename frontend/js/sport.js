@@ -1,10 +1,9 @@
 // La page d'un sport : son terrain, ses postes et ses dernières annonces.
-import { account, sports, sportsError, loadSports } from "./layout.js";
+import { sports, sportsError, loadSports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
 import { api } from "./api.js";
 import { el, bib, plural, showLatest, showFailure, teamLevel } from "./ui.js";
-import { lockLatest } from "./wall.js";
 import { tiltBubble } from "./motion.js";
 
 const wanted = new URLSearchParams(location.search).get("sport");
@@ -43,14 +42,8 @@ function showSport(sport) {
   const name = sport.label.toLowerCase();
   document.getElementById("latest-title").textContent = t("Les dernières annonces de {sport}", { sport: name });
   document.getElementById("all-ads").href = "offres.html?sport=" + sport.code;
-  document.getElementById("publish-link").href = "publier.html?sport=" + sport.code;
   document.getElementById("court-status").hidden = true;
-  // Ce bloc ne parle qu'aux visiteurs : un club connecté a déjà « Publier une annonce » dans le menu.
-  document.getElementById("club-call").hidden = Boolean(account);
-
-  // Les annonces sont réservées aux personnes inscrites : un visiteur voit seulement combien il y en a à chaque poste.
-  if (account) showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
-  else lockLatest("sport.html?sport=" + sport.code, sport.open_ads);
+  showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
 }
 
 // À la souris, une bulle montre les clubs qui cherchent ce poste. Le serveur envoie les 3 dernières annonces

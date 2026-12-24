@@ -1,12 +1,21 @@
-// Le menu et le pied de page, écrits une seule fois pour tout le site.
+// Le menu et le pied de page, écrits une seule fois pour tout le site. C'est aussi ici que le site se ferme aux visiteurs.
 import { api } from "./api.js";
-import { el, showFailure } from "./ui.js";
+import { el, showFailure, readMember, remember } from "./ui.js";
 import { t, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
 import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
 
 const page = location.pathname.split("/").pop() || "index.html";
+// Deux mots sur <html> disent ce que la page montre (base.css) :
+// « member » : la personne est connectée ; « open », écrit dans le HTML : la page se lit sans compte.
+const root = document.documentElement;
+const known = root.classList.contains("member");       // le pari de js/lang.js, avant la réponse du serveur
+
+// Bouton « Retour » : le navigateur peut ressortir une page telle qu'elle était avant la connexion ou la déconnexion.
+addEventListener("pageshow", event => {
+  if (event.persisted && readMember() !== root.classList.contains("member")) location.reload();
+});
 const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
 
 function link(href, text, className) {
@@ -21,6 +30,7 @@ async function logout(event) {
   button.disabled = true;
   try {
     await api("POST", "/auth/logout");
+    remember(false);
     location.href = "index.html";
   } catch (error) {
     button.disabled = false;
@@ -38,12 +48,12 @@ function drawSearch() {
   return form;
 }
 
-// Le logo, la recherche, les offres et le choix de langue fonctionnent sans attendre la session.
+// Un visiteur n'a que le logo et le choix de langue : le reste porte la classe « members-only ».
 const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
 const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
-const accountLink = el("div", { class: "account-link" });
+const accountLink = el("div", { class: "account-link members-only" });
 const offersLink = link("offres.html", t("Voir les offres"));
-const actions = el("div", { class: "header-actions" }, offersLink);
+const actions = el("div", { class: "header-actions members-only" }, offersLink);
 const tabList = el("ul", {});
 
 function drawHeader() {
@@ -63,19 +73,12 @@ function drawHeader() {
   document.getElementById("site-header").replaceChildren(
     el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
       el("div", { class: "header-brand" },
-        el("div", { class: "menu-anchor" }, toggle, menu),
+        el("div", { class: "menu-anchor members-only" }, toggle, menu),
         el("a", { href: "index.html", class: "wordmark", "aria-label": "MercaSport" },
           el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport"))),
       actions,
       el("div", { class: "header-account" }, languageButton, accountLink)),
-    el("nav", { class: "wrap tabs", "aria-label": "Sports" }, tabList));
-}
-
-// Une fois connecté, on revient où l'on était : la page de retour est écrite dans le lien (« ?retour=publier.html »).
-function keepReturn(href) {
-  if (["connexion.html", "inscription.html"].includes(page)) return href + location.search;
-  if (["offres.html", "offre.html", "sport.html", "publier.html"].includes(page)) return `${href}?retour=${encodeURIComponent(page + location.search)}`;
-  return href;
+    el("nav", { class: "wrap tabs members-only", "aria-label": "Sports" }, tabList));
 }
 
 // Une seule action principale pour chaque rôle : un joueur peut suivre ses candidatures,
@@ -86,27 +89,25 @@ function drawAccountLinks(account) {
     menuLinks.replaceChildren();
     return;
   }
+  if (!account) return;                                // un visiteur n'a pas de menu
   const links = [];
   const sport = currentSport ? "?sport=" + encodeURIComponent(currentSport) : "";
   let primary = link("publier.html" + sport, t("Poster une offre"), "button");
-  if (!account) {
-    accountLink.replaceChildren(link(keepReturn("inscription.html"), t("Inscription"), "button quiet"));
-    links.push(link(keepReturn("connexion.html"), t("Se connecter")));
-  } else {
-    accountLink.replaceChildren(link("profil.html", t("Profil"), "button quiet"));
-    if (account.incomplete) {
-      primary = link(keepReturn("mon-parcours.html"), t("Terminer mon profil"), "button");
-    } else if (account.role === "player") {
-      primary = link("candidatures.html", t("Mes candidatures"), "button");
-      links.push(link("mon-parcours.html", t("Mon CV sportif")));
-    } else if (account.role === "admin") {
-      primary = link("admin.html", t("Administration"), "button");
-    } else if (account.role === "club") {
-      links.push(link("club.html", t("Mes annonces")));
-    }
-    links.push(link("offres.html?favoris=1", t("Mes favoris")),
-      el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
+  accountLink.replaceChildren(link("profil.html", t("Profil"), "button quiet"));
+  if (account.incomplete) {
+    // Le profil terminé, on revient où l'on était : la page est écrite dans le lien (« ?retour=offre.html?id=12 »).
+    const back = ["offres.html", "offre.html", "sport.html"].includes(page) ? "?retour=" + encodeURIComponent(page + location.search) : "";
+    primary = link("mon-parcours.html" + back, t("Terminer mon profil"), "button");
+  } else if (account.role === "player") {
+    primary = link("candidatures.html", t("Mes candidatures"), "button");
+    links.push(link("mon-parcours.html", t("Mon CV sportif")));
+  } else if (account.role === "admin") {
+    primary = link("admin.html", t("Administration"), "button");
+  } else if (account.role === "club") {
+    links.push(link("club.html", t("Mes annonces")));
   }
+  links.push(link("offres.html?favoris=1", t("Mes favoris")),
+    el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
   actions.replaceChildren(primary, offersLink);
   menuLinks.replaceChildren(...links);
   menuError.hidden = true;
@@ -178,14 +179,38 @@ export let accountError = null;
 
 // Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
 // Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
+// La liste des sports est réservée aux comptes : on ne la demande pas pour un visiteur.
 const [me, , site] = await Promise.all([
   api("GET", "/auth/me").catch(error => { accountError = error.message; return null; }),
-  loadSports(),
+  known ? loadSports() : null,
   api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);
 export let account = me;
+if (!accountError) {
+  root.classList.toggle("member", Boolean(account));
+  remember(Boolean(account));
+}
+if (account && !known) await loadSports();
 drawAccountLinks(account);
 startMagnets();
+if (!account && !root.classList.contains("open")) await closePage();
+
+// Le site est fermé aux visiteurs. Une page sans class="open" est fermée d'office : on ne peut pas en oublier une.
+// Le serveur refuse aussi les données (requireLogin, dans backend/auth.js) : cacher une page ne suffirait pas.
+function closePage() {
+  if (accountError) {
+    // Une panne n'est pas un refus : on ne demande pas de s'inscrire à quelqu'un qui a peut-être déjà un compte.
+    const message = el("p", { role: "alert" });
+    document.getElementById("main").replaceChildren(el("div", { class: "wrap section" }, message));
+    showFailure(message, accountError, () => location.reload());
+    root.classList.add("member");
+  } else {
+    // Déjà connecté ici un jour : la personne a un compte, elle va tout droit à la connexion. Sinon, à la page d'entrée.
+    // Dans les deux cas, elle arrive ensuite sur la page qu'elle voulait ouvrir.
+    location.replace(`${known ? "connexion" : "index"}.html?retour=${encodeURIComponent(page + location.search)}`);
+  }
+  return new Promise(() => {});                        // jamais finie : le script de la page, qui l'attend, ne démarre pas
+}
 
 // Le profil vient d’être enregistré. Un souci de réseau ne doit pas faire croire
 // que la sauvegarde a échoué. La page suivante relira aussi le compte.
@@ -196,10 +221,12 @@ export async function refreshAccount() {
   drawAccountLinks(account);
 }
 
-// Une suppression de compte reste sur la page de confirmation, avec un menu de visiteur.
+// Une suppression de compte reste sur la page de confirmation, avec le menu d'un visiteur.
 export function clearAccount() {
   account = null;
-  drawAccountLinks(account);
+  remember(false);
+  root.classList.remove("member");
+  root.classList.add("open");
   document.querySelectorAll(".notice").forEach(node => node.remove());
 }
 
@@ -230,16 +257,12 @@ document.querySelectorAll("[data-contact]").forEach(link => {
 // En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));
 
-// À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
+// À appeler en haut d'une page réservée à un rôle, ou qui a besoin d'un profil complet : renvoie false et redirige si besoin.
+// Être connecté est déjà vérifié plus haut, pour toutes les pages.
 export function requireAccount(role) {
-  const query = "?retour=" + encodeURIComponent(page + location.search);
-  if (accountError) {
-    const error = el("p", { role: "alert" });
-    document.getElementById("main").replaceChildren(el("div", { class: "wrap section" }, error));
-    showFailure(error, accountError, () => location.reload());
-  } else if (!account) location.replace("connexion.html" + query);
-  else if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) location.replace("mon-parcours.html" + query);
-  else if (role && account.role !== role) location.replace("index.html");
+  if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) {
+    location.replace("mon-parcours.html?retour=" + encodeURIComponent(page + location.search));
+  } else if (role && account.role !== role) location.replace("index.html");
   else return true;
   return false;
 }

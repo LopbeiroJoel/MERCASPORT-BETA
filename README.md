@@ -34,6 +34,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : une page d'entrée, et le site fermé sans compte
+
+- **Ce qui change :** en arrivant sur le site, on voit une page d'entrée avec deux boutons, « Créer un compte » et « Se connecter ». Tout le reste demande d'être connecté : les offres, les terrains, le menu. Avant, un visiteur voyait encore les terrains et le nombre d'offres. Un lien vers une annonce mène à la page d'entrée, puis à l'annonce une fois connecté.
+- **Pour essayer :** déconnecte-toi, ou ouvre une fenêtre privée. Essaie d'ouvrir http://localhost:3000/offres.html, puis connecte-toi : tu arrives sur les offres.
+- **Dans le code :** la page d'entrée est la première partie de `frontend/index.html` ; `closePage` dans `frontend/js/layout.js` ferme les autres pages ; `GET /sports` demande maintenant un compte. `frontend/js/wall.js` (le bloc « Crée ton compte ») n'existe plus. Les règles sont dans « Le site est fermé aux visiteurs ».
+- **Pour les tests :** `npm test` lance tous les fichiers du dossier `tests`, sans liste à tenir à jour.
+
 ### 24 décembre 2026 : modifier une annonce
 
 - **Ce qui change :** un club corrige une annonce déjà publiée (équipe, poste, division, pied fort, titre, description) sans la fermer. L'annonce affiche alors « Modifiée ». Les joueurs qui avaient déjà postulé le voient dans « Mes candidatures », et un admin le voit sur un signalement. Sur téléphone, les liens sous chaque annonce du club sont plus grands. Dans le formulaire, le nom des divisions n'est plus coupé.
@@ -64,14 +71,14 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 ### 22 décembre 2026 : l'inscription en trois passes
 
 - **Ce qui change :** on donne son e-mail, on ouvre le lien reçu (valable 30 minutes), on choisit son mot de passe, puis on remplit son CV ou la fiche du club. Un ballon avance sur un terrain à chaque étape. Joel a fait le parcours et les CV par sport, puis Thomas a demandé le nouveau design.
-- **Pour essayer :** sans être connecté, « Inscription ». Le lien s'affiche dans le terminal.
+- **Pour essayer :** sans être connecté, « Créer un compte ». Le lien s'affiche dans le terminal.
 - **Dans le code :** `frontend/inscription.html`, `frontend/verifier-email.html`, `frontend/mon-parcours.html`, `frontend/js/passe.js` (le terrain et le ballon).
 
 ### 22 décembre 2026 : de la V2 à l'étape 7
 
 | Étape | Ce qui a changé | Pour essayer |
 |---|---|---|
-| Étape 7, premier point | il faut un compte pour voir les annonces | sans être connecté, « Voir les offres » |
+| Étape 7, premier point | il faut un compte pour voir les annonces | depuis le 24 décembre, tout le site demande un compte (voir plus haut) |
 | Étape 6 : sécurité et volume | essais limités, annonces fermées après 60 jours, offres par pages de 20 | tape 11 fois un mauvais mot de passe |
 | Formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page | connecte-toi et regarde l'adresse |
 | Accueil | 10 corrections après une relecture : chargement, pannes, clavier, recherche par ville | `npm run demo:lent` : le même site, avec un serveur ralenti |
@@ -128,7 +135,8 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
 | La mise en page des terrains et des listes | `frontend/css/pages.css` |
-| Le bloc « Crée ton compte », montré aux visiteurs à la place des annonces | `frontend/js/wall.js` |
+| La page d'entrée, pour une personne sans compte | la première partie de `frontend/index.html`, `frontend/js/accueil.js` |
+| La fermeture du site aux visiteurs | `closePage` dans `frontend/js/layout.js`, `requireLogin` dans `backend/auth.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
 
 ## Les tables
@@ -176,16 +184,17 @@ Trois « vues » (des requêtes enregistrées, qu'on lit comme des tables) prot�
 `visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
 de joueurs non bloqués. Pour afficher une annonce, utiliser `visible_club_sports` avec l’identifiant du club et le sport de l’annonce.
 
-## Qui voit les annonces
+## Le site est fermé aux visiteurs
 
-**Il faut un compte.** Un visiteur voit l'accueil, les terrains et le nombre d'offres par sport et par poste (`GET /sports`),
-mais aucune annonce : ni la liste, ni la recherche, ni le détail. À la place, il lit « Crée ton compte pour voir les annonces ».
-Après l'inscription ou la connexion, il revient sur la page qu'il voulait, avec les mêmes filtres (`?retour=` dans l'adresse).
+**Il faut un compte pour tout.** Sans être connecté, on voit seulement la page d'entrée (`index.html`), l'inscription, la connexion,
+le mot de passe oublié et les pages légales. Le menu disparaît aussi : il ne reste que le logo et le choix de langue.
 
-Le blocage est sur le serveur (`requireLogin` dans `backend/routes/ads.js`), pas seulement dans les pages : sinon, il suffirait
-d'appeler l'API pour lire les annonces. L’inscription confirme l’adresse avant la création du compte.
+- **Une page est fermée d'office.** Pour l'ouvrir à tous, il faut écrire `<html lang="fr" class="open">` dans son HTML. `tests/pages.test.js` garde la liste des pages ouvertes : en ajouter une par erreur fait échouer `npm test`.
+- **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse). C'est `closePage`, dans `frontend/js/layout.js`.
+- **Le serveur refuse aussi** (`requireLogin` et `requireRole`, dans `backend/auth.js`) : cacher une page ne suffirait pas, car on peut interroger l'API sans passer par le site. Un test essaie toutes les adresses de l'API sans compte.
+- **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide.
 
-Conséquence à connaître : les moteurs de recherche ne voient pas les annonces, et un lien partagé mène d'abord à l'inscription.
+À savoir : les moteurs de recherche ne voient que la page d'entrée, et un lien partagé mène d'abord à elle.
 
 ## Postuler avec son CV
 
@@ -304,6 +313,7 @@ un texte juridique se relit mieux d'un seul tenant. Modifier les deux versions e
 1. `database/schema.sql` : une ligne dans `sports`, puis ses postes et ses divisions.
 2. `frontend/js/courts.js` : le dessin de son terrain et la place de chaque poste.
 3. `frontend/css/base.css` : ses couleurs, dans un bloc `[data-sport="..."]`.
+4. `frontend/index.html` : sa tuile dans la page d'entrée (`entry-sports`), écrite à la main pour s'afficher sans attendre le serveur.
 
 L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
 
@@ -318,7 +328,8 @@ Pour ajouter un texte :
 2. Ajouter sa traduction dans `frontend/js/en.js`.
 3. Lancer `npm test` : il liste les textes sans traduction.
 
-Une nouvelle page doit charger `js/lang.js` dans son `<head>`, comme les autres.
+Une nouvelle page doit charger `js/lang.js` dans son `<head>`, comme les autres, et un script qui importe `layout.js`.
+Elle est alors fermée aux visiteurs, sauf si on écrit `class="open"` sur `<html>`.
 Les titres et descriptions écrits par les clubs ne sont pas traduits : ils restent dans la langue du club.
 
 ## L'API
@@ -326,7 +337,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | Méthode et adresse | Pour qui | Rôle |
 |---|---|---|
 | `GET /site` | tous | l'adresse de contact, et `demo: true` en démo (le bas de page affiche alors « annonces fictives ») |
-| `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
+| `GET /sports` | connecté | les sports, leurs postes, leurs divisions et le nombre d'offres |
 | `GET /ads?sport=&position=&division=&team=&city=&q=&page=` | connecté | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }`. `team` vaut `women`, `men` ou `mixed` |
 | `GET /ads?ids=3,8,21` | connecté | seulement ces annonces : la page « Mes favoris » |
 | `GET /ads/by-position?sport=` | connecté | les 3 dernières annonces de chaque poste, pour la bulle du terrain |

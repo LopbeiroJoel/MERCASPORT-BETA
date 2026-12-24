@@ -195,9 +195,19 @@ export function nextPage(role) {
   return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
 }
 
+// Note dans le navigateur si on est connecté. js/lang.js le lit avant d'afficher la page suivante.
+export const readMember = () => { try { return Boolean(localStorage.getItem("compte")); } catch { return false; } };
+export function remember(member) {
+  try {
+    if (member) localStorage.setItem("compte", "1");
+    else localStorage.removeItem("compte");
+  } catch { /* stockage bloqué : la page attendra la réponse du serveur */ }
+}
+
 // Le compte existe déjà mais sa fiche manque encore. On conserve la destination
 // demandée jusqu'à la fin du parcours, y compris si c'est le CV lui-même.
 export function afterLogin({ role, incomplete }) {
+  remember(true);
   const next = nextPage(role);
   if (!incomplete || next.split("?")[0] === "mon-parcours.html") return next;
   return "mon-parcours.html" + location.search;

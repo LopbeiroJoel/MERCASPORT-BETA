@@ -8,7 +8,7 @@ Document initial validé par Thomas le 22 décembre 2026.
 
 **Ce que fait le site**
 - Accueil général avec un terrain par sport, puis une page par sport (football, basket, volley, handball).
-- Visiteur : l'accueil, les terrains et le nombre d'offres. Pour lire les annonces, il faut un compte (demandé par Thomas le 22 décembre 2026).
+- Visiteur : la page d'entrée, l'inscription, la connexion et les pages légales. Tout le reste demande un compte (demandé par Thomas le 24 décembre 2026).
 - Joueur : inscription, recherche d'offres avec filtres, détail d'une offre, profil, candidature, suivi de ses candidatures.
 - Club : publication et modification d'une annonce, lecture des candidatures, accepter ou refuser, clôturer une annonce.
 

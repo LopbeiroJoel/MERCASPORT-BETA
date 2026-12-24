@@ -5,7 +5,6 @@ import { lang, t, tPosition } from "./i18n.js";
 import { el, bib, since, onSubmit, STATUS, REASONS, TEAMS } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
-import { signUpWall } from "./wall.js";
 
 const id = new URLSearchParams(location.search).get("id");
 const status = document.getElementById("status");
@@ -67,7 +66,7 @@ function showCandidate(person, ad) {
 
 // Un message commencé reste là si le joueur va corriger son CV, jusqu'à la fermeture de l'onglet.
 // On garde aussi le début écrit avec l'ancien CV : au retour, il est remplacé par le nouveau, et la suite ne bouge pas.
-const draftKey = `message-${account?.profile?.id}-${id}`;
+const draftKey = `message-${account.profile?.id}-${id}`;
 function readDraft(start) {
   try {
     const [oldStart, text] = JSON.parse(sessionStorage.getItem(draftKey));
@@ -210,6 +209,4 @@ async function showAd() {
   }
 }
 
-// Sans compte, on ne lit pas l'annonce. Un lien partagé mène donc à l'inscription, puis revient ici.
-if (account) showAd();
-else status.replaceWith(signUpWall(t("Crée ton compte pour voir cette annonce"), "offre.html" + location.search, { tag: "h1" }));
+showAd();
