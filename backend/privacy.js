@@ -50,7 +50,7 @@ async function exportData(pool, user) {
     data.verifications = await all(`SELECT sport_code, status, reason, created_at, reviewed_at
       FROM mercasport_v2.club_verifications WHERE applicant_account_id=$1`, [user.id]);
     data.ads = await all(`
-      SELECT ads.id, ads.created_at, ads.sport_code, ads.position_code, ads.division, ads.foot, ads.title, ads.description,
+      SELECT ads.id, ads.created_at, ads.sport_code, ads.position_code, ads.division, ads.team_kind, ads.foot, ads.title, ads.description,
              ads.is_open, ads.open_until, ads.closed_by_admin, count(applications.id)::int AS applications_received
       FROM ads
       JOIN clubs ON clubs.id = ads.club_id

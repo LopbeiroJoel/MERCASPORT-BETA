@@ -106,7 +106,7 @@ const clubProfile = {
   name: 'FC Test', city: 'Sélestat', contact_name: 'Ana Test', contact_role: 'Présidente', website: 'www.fc-test.fr',
   sport_code: 'football', team_name: 'Seniors A', division: 'R2', credential_kind: 'AFFILIATION',
 };
-const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
+const ad = { sport_code: 'football', position_code: 'BU', division: 'R2', team_kind: 'men', title: 'Buteur pour la R2', description: 'Un texte assez long pour passer la limite de trente caractères.' };
 const message = 'Bonjour, je suis disponible dès jeudi.';
 
 // L'admin traite la fiche d'un club, telle qu'il la voit dans sa liste.
@@ -189,6 +189,17 @@ test('recherche : chaque filtre fonctionne', async () => {
   const strikers = await search('/ads?sport=football&position=BU');
   assert.ok(strikers.length > 0 && strikers.length < all.length);
   assert.ok(strikers.every(item => item.position_code === 'BU'));
+  for (const kind of ['women', 'men', 'mixed']) {
+    const found = await search('/ads?team=' + kind);
+    assert.ok(found.length > 0 && found.length < all.length && found.every(item => item.team_kind === kind), kind);
+  }
+  assert.deepEqual(await search('/ads?team=autre'), []);
+  // Une annonce d'avant cette question n'a pas de réponse : elle reste dans la liste, mais dans aucun des trois filtres.
+  const { id, team_kind: kind } = all[0];
+  await db.query('UPDATE ads SET team_kind = NULL WHERE id = $1', [id]);
+  assert.equal((await search('/ads')).find(item => item.id === id).team_kind, null);
+  assert.ok((await search('/ads?team=' + kind)).every(item => item.id !== id));
+  await db.query('UPDATE ads SET team_kind = $1 WHERE id = $2', [kind, id]);
   assert.ok((await search('/ads?division=R1&city=colm')).every(item => item.division === 'R1' && item.city === 'Colmar'));
   const pivots = await search('/ads?sport=basket&position=PV'); // « PV » existe aussi au handball
   assert.ok(pivots.length > 0 && pivots.every(item => item.sport === 'Basket' && item.position === 'Pivot'));
@@ -226,7 +237,7 @@ test('détail et annonces d’un club : 200, 400, 404', async () => {
 test('publier : réservé aux clubs, champs vérifiés', async () => {
   assert.equal((await call('POST', '/ads', { body: ad })).status, 401);
   assert.equal((await call('POST', '/ads', { who: 'player', body: ad })).status, 403);
-  for (const change of [{ sport_code: 'curling' }, { sport_code: '' }, { position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }]) {
+  for (const change of [{ sport_code: 'curling' }, { sport_code: '' }, { position_code: 'XX' }, { division: 'R9' }, { title: '' }, { description: 'court' }, { foot: 'Tête' }, { team_kind: '' }, { team_kind: 'autre' }]) {
     assert.equal((await call('POST', '/ads', { who: 'club', body: { ...ad, ...change } })).status, 400, JSON.stringify(change));
   }
   assert.equal((await call('POST', '/ads', { who: 'club', raw: '{cassé' })).status, 400);
@@ -261,9 +272,9 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   assert.equal(mine.status, 'accepted');
   assert.ok(!('club_email' in mine));
 
-  // Les listes écrivent la division et le poste en entier, pas seulement leur sigle (R2, BU).
-  const full = { division_label: 'Régional 2', position: 'Buteur' };
-  const pick = item => ({ division_label: item.division_label, position: item.position });
+  // Les listes écrivent la division et le poste en entier, pas seulement leur sigle (R2, BU), et disent quelle équipe recrute.
+  const full = { division_label: 'Régional 2', position: 'Buteur', team_kind: 'men' };
+  const pick = item => ({ division_label: item.division_label, position: item.position, team_kind: item.team_kind });
   assert.deepEqual(pick(mine), full);
   assert.deepEqual(pick((await call('GET', '/my/ads', { who: 'club' })).body.find(item => item.id === created.body.id)), full);
   assert.deepEqual(pick((await search('/ads')).find(item => item.id === created.body.id)), full);
@@ -720,7 +731,7 @@ async function placesOf(adId, clubId) {
     count: await count(),
   };
 }
-const volleyAd = { sport_code: 'volley', position_code: 'LI', division: 'R1', title: 'Libéro pour la R1', description: ad.description };
+const volleyAd = { sport_code: 'volley', position_code: 'LI', division: 'R1', team_kind: 'women', title: 'Libéro pour la R1', description: ad.description };
 
 test('club en attente : il prépare ses annonces, mais personne ne les voit avant sa validation', async () => {
   await signUp('newClub', { ...club, email: 'attente@test.fr', name: 'Volley Attente', sport_code: 'volley', division: 'R1' });
@@ -1410,8 +1421,8 @@ test('bulle du terrain : les 3 dernières annonces de chaque poste', async () =>
   const football = await search('/ads?sport=football');
   const { body } = await view('/ads/by-position?sport=football');
   for (const code of new Set(football.map(item => item.position_code))) {
-    const expected = football.filter(item => item.position_code === code).slice(0, 3).map(({ club, city, division_label }) => ({ club, city, division_label }));
-    const given = body.filter(item => item.position_code === code).map(({ club, city, division_label }) => ({ club, city, division_label }));
+    const expected = football.filter(item => item.position_code === code).slice(0, 3).map(({ club, city, division_label, team_kind }) => ({ club, city, division_label, team_kind }));
+    const given = body.filter(item => item.position_code === code).map(({ club, city, division_label, team_kind }) => ({ club, city, division_label, team_kind }));
     assert.deepEqual(given, expected, code);
   }
   assert.deepEqual((await view('/ads/by-position?sport=curling')).body, []);

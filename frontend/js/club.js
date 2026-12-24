@@ -4,7 +4,7 @@ import { requireAccount } from "./layout.js";
 import { chatButton } from "./messages.js";
 import { applicantLine, sportCV } from "./cv.js";
 import { t } from "./i18n.js";
-import { el, bib, plural, since, longDate, STATUS, positionForReaders, showFailure } from "./ui.js";
+import { el, bib, plural, since, longDate, STATUS, positionForReaders, showFailure, teamLevel } from "./ui.js";
 
 const status = document.getElementById("status");
 const list = document.getElementById("ads");
@@ -37,7 +37,7 @@ function applicantItem(person, ad) {
 
 // Où en est l'annonce : « Football, Régional 2, publiée hier. Elle se ferme le 20 février. »
 function describe(ad) {
-  const values = { sport: t(ad.sport), division: t(ad.division_label), date: since(ad.created_at), end: longDate(ad.open_until) };
+  const values = { sport: t(ad.sport), division: teamLevel(ad), date: since(ad.created_at), end: longDate(ad.open_until) };
   if (ad.is_open) return t("{sport}, {division}, publiée {date}. Elle se ferme le {end}.", values);
   if (ad.closed_by_admin) return t("{sport}, {division}, annonce retirée par MercaSport", values);
   if (ad.is_expired) return t("{sport}, {division}, annonce fermée après 60 jours", values);

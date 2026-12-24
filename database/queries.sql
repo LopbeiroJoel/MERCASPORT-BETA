@@ -1,7 +1,7 @@
 -- Trois requêtes d'exemple, pour interroger la base à la main. À lancer une par une.
 
 -- 1. Toutes les annonces ouvertes, avec le nom du club et du poste.
-SELECT ads.id, ads.title, ads.division, clubs.name AS club, clubs.city, sports.label AS sport, positions.label AS poste
+SELECT ads.id, ads.title, ads.division, ads.team_kind AS equipe, clubs.name AS club, clubs.city, sports.label AS sport, positions.label AS poste
 FROM ads
 JOIN visible_club_sports AS clubs ON clubs.id = ads.club_id AND clubs.sport_code = ads.sport_code
 JOIN sports    ON sports.code = ads.sport_code

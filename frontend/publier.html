@@ -22,9 +22,15 @@
       <p id="status" role="status">Chargement…</p>
       <form id="form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
+        <div class="field-row">
         <div class="field">
           <label for="sport_code">Sport</label>
           <select id="sport_code" name="sport_code" required><option value="">Choisir</option></select>
+        </div>
+        <div class="field">
+          <label for="team_kind">Équipe</label>
+          <select id="team_kind" name="team_kind" required><option value="">Choisir</option><option value="women">Féminine</option><option value="men">Masculine</option><option value="mixed">Mixte</option></select>
+        </div>
         </div>
         <div class="field-row">
       <div class="field">

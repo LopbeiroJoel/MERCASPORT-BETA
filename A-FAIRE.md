@@ -102,7 +102,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] Annonces réservées aux personnes inscrites : un visiteur ne voit que le nombre d'offres (voir « Qui voit les annonces » dans `README.md`).
 - [x] L'inscription de Joel (lien par e-mail, CV par sport, équipe et justificatif du club) et son design en trois passes.
 - [x] Postuler plus vite : le joueur voit le CV que le club recevra, et son message est déjà commencé.
-- [ ] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche. À faire avant d'avoir de vraies annonces.
+- [x] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche.
 - [ ] Modifier une annonce : un club corrige le titre, la description, la division ou le poste sans la clôturer.
 - [ ] Retirer sa candidature : un joueur annule, et le club ne la voit plus.
 - [ ] Une page par club : sa présentation (écrite dans le profil, jamais montrée aujourd'hui) et ses annonces ouvertes. Le nom du club y mène.

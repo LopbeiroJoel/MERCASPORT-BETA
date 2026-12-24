@@ -49,7 +49,7 @@ module.exports = (pool, sendLink, limits) => {
   router.get('/my/applications', requireRole('player'), async (req, res) => {
     const { rows } = await pool.query(`
       SELECT applications.id, applications.status, applications.message, applications.created_at,
-             ads.id AS ad_id, ads.title, ads.division, ${IS_OPEN} AS is_open, ads.sport_code, ads.position_code,
+             ads.id AS ad_id, ads.title, ads.division, ads.team_kind, ${IS_OPEN} AS is_open, ads.sport_code, ads.position_code,
              positions.label AS position, divisions.label AS division_label,
              sports.label AS sport, clubs.name AS club, clubs.city,
              visible_clubs.id IS NOT NULL AS is_visible

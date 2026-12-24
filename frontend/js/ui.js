@@ -54,13 +54,20 @@ export const bib = (code, sport) => el("span", { class: "bib", "data-sport": spo
 // remplace la chasuble pour eux. La classe « visually-hidden » le cache à l'écran.
 export const positionForReaders = ad => el("span", { class: "visually-hidden" }, `${tPosition(ad.sport_code, ad.position)}, `);
 
+// L'équipe d'une annonce. Une annonce d'avant cette question n'a pas de réponse : on n'affiche alors rien.
+export const TEAMS = { women: t("Féminine"), men: t("Masculine"), mixed: t("Mixte") };
+const TEAM_LINE = { women: t("équipe féminine"), men: t("équipe masculine"), mixed: t("équipe mixte") };
+
+// « Régional 3, équipe féminine » : le niveau de l'équipe, dans toutes les listes d'annonces.
+export const teamLevel = ad => [t(ad.division_label), TEAM_LINE[ad.team_kind]].filter(Boolean).join(", ");
+
 // Une ligne de la liste d'annonces. showSport ajoute le nom du sport, quand la liste les mélange.
 export function adRow(ad, showSport) {
   return el("li", { class: "keep" },
     el("a", { class: "ad-row", href: `offre.html?id=${ad.id}` },
       el("span", { class: "division", "aria-hidden": "true" }, ad.division),
       bib(ad.position_code, ad.sport_code),
-      el("div", {}, el("h3", {}, ad.title), el("p", {}, positionForReaders(ad), `${t(ad.division_label)}, ${ad.club}, ${ad.city}`)),
+      el("div", {}, el("h3", {}, ad.title), el("p", {}, positionForReaders(ad), `${teamLevel(ad)}, ${ad.club}, ${ad.city}`)),
       el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, t(ad.sport)) : null, el("p", {}, since(ad.created_at)))),
     heartButton(ad));
 }

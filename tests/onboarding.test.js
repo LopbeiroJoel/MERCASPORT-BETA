@@ -329,7 +329,7 @@ test('la candidature montre au club les libellés complets dans l’ordre du CV 
     cookie, body: { name: club.name, website: club.website, status: 'approved' },
   });
   const { data: ad } = await request('POST', '/ads', { cookie: manager.cookie, status: 201, body: {
-    sport_code: 'football', position_code: 'DC', division: 'R2', title: 'Défenseur central',
+    sport_code: 'football', position_code: 'DC', division: 'R2', team_kind: 'men', title: 'Défenseur central',
     description: 'Notre équipe senior cherche un défenseur central.',
   } });
   const path = '/ads/' + ad.id + '/applications';

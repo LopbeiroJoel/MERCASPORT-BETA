@@ -34,6 +34,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : équipe féminine, masculine ou mixte
+
+- **Ce qui change :** un club dit pour quelle équipe il recrute quand il publie, c'est obligatoire. Les listes, le détail d'une annonce et la bulle du terrain l'affichent, et la page des offres a un filtre « Équipe ». Les filtres sont maintenant sur deux lignes sur ordinateur.
+- **Pour essayer :** compte joueur, « Voir les offres », filtre « Équipe » sur « Féminine ». Puis compte « Club de football », « Poster une offre ».
+- **Dans le code :** la colonne `ads.team_kind` (`database/v2/012_team_kind.sql`), qui vaut `women`, `men` ou `mixed` ; la règle et le filtre `team` dans `backend/routes/ads.js` ; les mots affichés dans `frontend/js/ui.js` (`TEAMS` et `teamLevel`).
+- **Si tu as déjà une base de données :** `npm run db:setup -- --after-011`. Les annonces déjà publiées restent sans réponse : le site n'affiche rien, et elles n'apparaissent dans aucun des trois filtres.
+
 ### 24 décembre 2026 : postuler avec son CV
 
 - **Ce qui change :** sur une annonce, le joueur voit « Ce que le club recevra », et son message est déjà commencé avec son prénom, sa ville, son poste et ses jours. Il peut l'envoyer tel quel. « Modifier mon CV » le ramène ensuite sur l'annonce, sans perdre son message.
@@ -87,7 +94,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `011_ads_limits.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `012_team_kind.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
@@ -98,6 +105,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
+| Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/012_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
 | La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
@@ -298,7 +306,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 |---|---|---|
 | `GET /site` | tous | l'adresse de contact, et `demo: true` en démo (le bas de page affiche alors « annonces fictives ») |
 | `GET /sports` | tous | les sports, leurs postes, leurs divisions et le nombre d'offres |
-| `GET /ads?sport=&position=&division=&city=&q=&page=` | connecté | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }` |
+| `GET /ads?sport=&position=&division=&team=&city=&q=&page=` | connecté | chercher des annonces ouvertes, 20 par page : `{ total, page, pages, ads }`. `team` vaut `women`, `men` ou `mixed` |
 | `GET /ads?ids=3,8,21` | connecté | seulement ces annonces : la page « Mes favoris » |
 | `GET /ads/by-position?sport=` | connecté | les 3 dernières annonces de chaque poste, pour la bulle du terrain |
 | `GET /ads/:id` | connecté | lire une annonce |
@@ -321,7 +329,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `DELETE /account` | connecté | supprimer son compte (mot de passe demandé) |
 | `POST /ads/:id/applications` | joueur, e-mail confirmé | postuler |
 | `GET /my/applications` | joueur | ses candidatures |
-| `POST /ads` | club, e-mail confirmé | publier |
+| `POST /ads` | club, e-mail confirmé | publier (`team_kind` est obligatoire : `women`, `men` ou `mixed`) |
 | `PATCH /ads/:id` | club | clôturer, ou rouvrir pour 60 jours |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
@@ -347,11 +355,11 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010 puis 011, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010, 011 puis 012, en une transaction.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
    Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
-   Pour les installations déjà en 009 ou 010, indique respectivement `--after-009` ou `--after-010`. La migration 010 relie les messages aux candidatures du site et la 011 gère les échéances et quotas par sport.
+   Pour les installations déjà en 009, 010 ou 011, indique respectivement `--after-009`, `--after-010` ou `--after-011`. La migration 010 relie les messages aux candidatures du site, la 011 gère les échéances et quotas par sport, et la 012 ajoute l'équipe (féminine, masculine ou mixte) aux annonces.
    La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
    Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
    du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.

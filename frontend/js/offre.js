@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports } from "./layout.js";
 import { lang, t, tPosition } from "./i18n.js";
-import { el, bib, since, onSubmit, STATUS, REASONS } from "./ui.js";
+import { el, bib, since, onSubmit, STATUS, REASONS, TEAMS } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 import { signUpWall } from "./wall.js";
@@ -184,6 +184,7 @@ async function showAd() {
       [t("Poste"), tPosition(ad.sport_code, ad.position)],
       [t("Division"), `${ad.division} (${t(ad.division_label)})`],
     ];
+    if (ad.team_kind) facts.push([t("Équipe"), TEAMS[ad.team_kind]]);
     if (ad.sport_code === "football") facts.push([t("Pied fort"), t(ad.foot || "Peu importe")]);
     facts.push([t("Publiée"), since(ad.created_at)]);
     document.getElementById("ad-facts").append(

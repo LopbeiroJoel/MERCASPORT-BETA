@@ -135,14 +135,15 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* ----- Offres : les filtres ----- */
 .filters {
-  display: grid; grid-template-columns: 1.5fr 1.1fr 1.4fr 1.3fr 1fr auto; gap: 0.9rem; align-items: end;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; align-items: end;
   padding: 1.25rem; background: var(--fond-doux); border-radius: var(--rayon); margin-bottom: 1.5rem;
 }
 .filters .field { margin: 0; }
+.filters .field:first-child { grid-column: span 2; }
 .filters .button { height: 2.9rem; padding-block: 0; }
-@media (max-width: 56rem) { .filters { grid-template-columns: 1fr 1fr; } .filters .field:first-child, .filters .button { grid-column: 1 / -1; } }
+@media (max-width: 56rem) { .filters { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 40rem) {
-  .filters .field:nth-child(2), .filters .field:nth-child(5) { grid-column: 1 / -1; }
+  .filters .field:nth-child(2), .filters .button { grid-column: 1 / -1; }
   .filters .field:has(select:disabled) { display: none; }   /* poste et division apparaissent avec le sport */
 }
 .result-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; }

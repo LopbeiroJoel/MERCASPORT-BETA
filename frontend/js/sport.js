@@ -3,7 +3,7 @@ import { account, sports, sportsError, loadSports } from "./layout.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
 import { api } from "./api.js";
-import { el, bib, plural, showLatest, showFailure } from "./ui.js";
+import { el, bib, plural, showLatest, showFailure, teamLevel } from "./ui.js";
 import { lockLatest } from "./wall.js";
 import { tiltBubble } from "./motion.js";
 
@@ -61,7 +61,7 @@ async function showBubble(sport) {
   if (!ads) return;
   tiltBubble(document.getElementById("court-players"), link => {
     const { code, open_ads: total } = sport.positions.find(position => position.code === link.dataset.position);
-    const lines = ads.filter(ad => ad.position_code === code).map(ad => `${t(ad.division_label)}, ${ad.club}, ${ad.city}`);
+    const lines = ads.filter(ad => ad.position_code === code).map(ad => `${teamLevel(ad)}, ${ad.club}, ${ad.city}`);
     if (!lines.length) return [t("Aucune offre pour le moment")];
     return total > lines.length ? [...lines, t("et {n} de plus", { n: total - lines.length })] : lines;
   });

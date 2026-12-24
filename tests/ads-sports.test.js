@@ -58,7 +58,7 @@ test('annonces multisports : dossiers, quota par sport et échéance indépendan
     verification_id: pending.find(item => item.sport_code === sport)?.verification_id,
   }, expected);
   const total = async () => (await call('GET', '/ads')).total;
-  const ad = { title: 'Poste libre', description: 'Un entraînement le mardi et un match le dimanche.', division: 'R2' };
+  const ad = { title: 'Poste libre', description: 'Un entraînement le mardi et un match le dimanche.', division: 'R2', team_kind: 'men' };
   // Même masquées en attente de vérification, les 20 annonces de football comptent.
   assert.equal(await total(), 0);
   await call('POST', '/ads', { ...ad, sport_code: 'football', position_code: 'BU' }, 409);

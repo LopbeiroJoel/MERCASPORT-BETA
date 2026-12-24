@@ -6,6 +6,7 @@ const { OPEN_DAYS, IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads')
 
 const PAGE_SIZE = 20;          // le nombre d'offres par page
 const MAX_FAVORITES = 500;     // le nombre de favoris qu'on accepte de chercher d'un coup
+const TEAM_KINDS = ['women', 'men', 'mixed'];   // équipe féminine, masculine ou mixte : les mêmes valeurs que dans 012_team_kind.sql
 
 // Le même début de requête sert à la liste et au détail.
 // Le détail conserve les annonces clôturées ou expirées. Le retrait par
@@ -13,7 +14,7 @@ const MAX_FAVORITES = 500;     // le nombre de favoris qu'on accepte de chercher
 const visibleClub = `JOIN visible_club_sports AS clubs ON clubs.id = ads.club_id
   AND clubs.sport_code = ads.sport_code AND NOT ads.closed_by_admin`;
 const selectAd = (clubJoin = visibleClub) => `
-  SELECT ads.id, ads.title, ads.description, ads.division, ads.foot, ads.closed_by_admin, ads.created_at,
+  SELECT ads.id, ads.title, ads.description, ads.division, ads.team_kind, ads.foot, ads.closed_by_admin, ads.created_at,
          ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
          ads.sport_code, sports.label AS sport,
          ads.position_code, positions.label AS position, divisions.label AS division_label,
@@ -32,7 +33,7 @@ module.exports = (pool, limits) => {
   // Le blocage est ici, et pas seulement dans les pages : sinon il suffirait d'appeler l'API pour le contourner.
   // Un visiteur ne voit que le nombre d'offres, donné par GET /sports.
 
-  // GET /ads?sport=football&position=BU&division=R1&city=colmar&q=technique&page=2 : chaque filtre est facultatif.
+  // GET /ads?sport=football&position=BU&division=R1&team=women&city=colmar&q=technique&page=2 : chaque filtre est facultatif.
   // ids=3,8,21 ne cherche que ces annonces-là : c'est la page « Mes favoris ».
   // Renvoie { total, page, pages, ads } : 20 annonces, et le nombre total pour dire « 49 offres ».
   router.get('/ads', requireLogin, async (req, res) => {
@@ -48,6 +49,7 @@ module.exports = (pool, limits) => {
     if (read('sport')) add('ads.sport_code = ?', read('sport'));
     if (read('position')) add('ads.position_code = ?', read('position'));
     if (read('division')) add('ads.division = ?', read('division'));
+    if (read('team')) add('ads.team_kind = ?', read('team'));
     if (read('city')) add('clubs.city ILIKE ?', contains(read('city')));
     if (read('q')) add('(ads.title ILIKE ? OR ads.description ILIKE ? OR clubs.name ILIKE ?)', contains(read('q')));
 
@@ -73,7 +75,7 @@ module.exports = (pool, limits) => {
   router.get('/ads/by-position', requireLogin, async (req, res) => {
     // row_number numérote les annonces de chaque poste, de la plus récente à la plus ancienne.
     const { rows } = await pool.query(`
-      SELECT position_code, division_label, club, city FROM (
+      SELECT position_code, division_label, team_kind, club, city FROM (
         SELECT recent.*, row_number() OVER (PARTITION BY position_code ORDER BY created_at DESC, id DESC) AS rank
         FROM (${selectAd()} WHERE ${IS_OPEN} AND ads.sport_code = $1) AS recent
       ) AS ranked
@@ -111,7 +113,7 @@ module.exports = (pool, limits) => {
   // Les annonces du club connecté, ouvertes, clôturées ou fermées après 60 jours.
   router.get('/my/ads', requireRole('club'), async (req, res) => {
     const { rows } = await pool.query(`
-      SELECT ads.id, ads.title, ads.division, ads.closed_by_admin, ads.created_at, ads.open_until,
+      SELECT ads.id, ads.title, ads.division, ads.team_kind, ads.closed_by_admin, ads.created_at, ads.open_until,
              ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
              ads.sport_code, sports.label AS sport, ads.position_code,
              positions.label AS position, divisions.label AS division_label,
@@ -145,14 +147,15 @@ module.exports = (pool, limits) => {
   router.post('/ads', requireRole('club'), requireVerified, async (req, res) => {
     const { sport, position, division, foot } = await sportFields(pool, req.body);
     const { rows } = await openAd(pool.query(`
-      INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description)
-      SELECT id, sport_code, $3, $4, $5, $6, $7
+      INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description, team_kind)
+      SELECT id, sport_code, $3, $4, $5, $6, $7, $9
       FROM club_ad_sports WHERE id = $1 AND sport_code = $2 AND user_id = $8 RETURNING id`, [
       req.user.club_id, // vient de la session : un club ne peut pas publier au nom d'un autre
       sport, position, division, foot,
       text(req.body, 'title', 'Titre', { min: 5, max: 120 }),
       text(req.body, 'description', 'Description', { min: 30, max: 3000 }),
       req.user.id,
+      choice(req.body, 'team_kind', 'Équipe', TEAM_KINDS),
     ]));
     if (!rows[0]) throw new HttpError(403, 'Choisis le sport de l’équipe inscrite.', 'sport_code');
     res.status(201).json({ id: rows[0].id }); // 201 = créé

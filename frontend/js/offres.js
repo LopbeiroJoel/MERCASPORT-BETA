@@ -22,7 +22,7 @@ function showFilters(filters) {
   const sport = filters.get("sport");
   form.elements.sport.value = sports.some(item => item.code === sport) ? sport : "";
   updateSport();
-  for (const name of ["q", "position", "division", "city"]) form.elements[name].value = filters.get(name) || "";
+  for (const name of ["q", "position", "division", "team", "city"]) form.elements[name].value = filters.get(name) || "";
 }
 
 async function search() {
