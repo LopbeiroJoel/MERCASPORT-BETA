@@ -100,6 +100,7 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 Dans l'ordre conseillé. Un commit par point.
 
 - [x] Site fermé aux visiteurs : une page d'entrée pour s'inscrire ou se connecter, et rien d'autre sans compte (voir « Le site est fermé aux visiteurs » dans `README.md`).
+- [x] Un lien par sport dans le menu de gauche.
 - [x] L'inscription de Joel (lien par e-mail, CV par sport, équipe et justificatif du club) et son design en trois passes.
 - [x] Postuler plus vite : le joueur voit le CV que le club recevra, et son message est déjà commencé.
 - [x] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche.

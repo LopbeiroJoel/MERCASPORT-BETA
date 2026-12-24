@@ -201,6 +201,12 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
 .menu-links { display: flex; flex-direction: column; align-items: flex-start; }
 .menu-links:empty { display: none; }
 .menu .form-error { margin: 0; }
+/* Les sports, en haut du menu : la couleur du terrain et la chasuble de chacun, comme sur les tuiles de l'accueil. */
+.menu-sports { padding-bottom: 0.5rem; border-bottom: 1px solid var(--ligne); }
+.menu-sports:empty { display: none; }
+.menu-sports a { gap: 0.75rem; font-weight: 620; }
+.sport-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 4px; background: var(--sol); }
+.sport-mark .bib { width: 1.2rem; height: 1.25rem; padding: 0; }
 
 @media (max-width: 56rem) {
   #site-header { min-height: 10rem; }

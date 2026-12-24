@@ -34,6 +34,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : les sports dans le menu de gauche
+
+- **Ce qui change :** le menu déroulant (les trois traits, en haut à gauche) commence par un lien par sport, avec la couleur de son terrain et sa chasuble. Les onglets sous le menu restent.
+- **Pour essayer :** connecte-toi, ouvre les trois traits et choisis « Basket ».
+- **Dans le code :** `drawTabs`, dans `frontend/js/layout.js`, remplit les onglets et le menu avec la même liste ; les styles sont dans `frontend/css/base.css` (`menu-sports`, `sport-mark`).
+
 ### 24 décembre 2026 : une page d'entrée, et le site fermé sans compte
 
 - **Ce qui change :** en arrivant sur le site, on voit une page d'entrée avec deux boutons, « Créer un compte » et « Se connecter ». Tout le reste demande d'être connecté : les offres, les terrains, le menu. Avant, un visiteur voyait encore les terrains et le nombre d'offres. Un lien vers une annonce mène à la page d'entrée, puis à l'annonce une fois connecté.
@@ -315,7 +321,7 @@ un texte juridique se relit mieux d'un seul tenant. Modifier les deux versions e
 3. `frontend/css/base.css` : ses couleurs, dans un bloc `[data-sport="..."]`.
 4. `frontend/index.html` : sa tuile dans la page d'entrée (`entry-sports`), écrite à la main pour s'afficher sans attendre le serveur.
 
-L'onglet, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
+L'onglet, le menu, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
 
 ## Français et anglais
 

@@ -49,6 +49,7 @@ function drawSearch() {
 }
 
 // Un visiteur n'a que le logo et le choix de langue : le reste porte la classe « members-only ».
+const menuSports = el("ul", { class: "menu-sports" });
 const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
 const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
 const accountLink = el("div", { class: "account-link members-only" });
@@ -58,7 +59,7 @@ const tabList = el("ul", {});
 
 function drawHeader() {
   const menu = el("div", { class: "menu", id: "menu" },
-    menuLinks, page !== "offres.html" ? drawSearch() : null, menuError);
+    menuSports, menuLinks, page !== "offres.html" ? drawSearch() : null, menuError);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
     "aria-label": t("Menu principal"),
@@ -113,14 +114,18 @@ function drawAccountLinks(account) {
   menuError.hidden = true;
 }
 
-// Les onglets. Un nouveau sport dans la base apparaît ici tout seul.
+// Les sports : en onglets sous le menu, et dans le menu déroulant. Un nouveau sport dans la base apparaît ici tout seul.
 function drawTabs() {
-  tabList.replaceChildren(...sports.map(sport => el("li", {},
+  const sportLink = (sport, ...content) => el("li", {},
     el("a", {
       href: "sport.html?sport=" + sport.code,
-      "data-sport": sport.code,
+      "data-sport": sport.code,                        // choisit les couleurs dans base.css
       "aria-current": sport.code === currentSport ? "page" : null,
-    }, sport.label))));
+    }, ...content));
+  tabList.replaceChildren(...sports.map(sport => sportLink(sport, sport.label)));
+  // Dans le menu, une chasuble sur la couleur du terrain : une tuile de l'accueil, en tout petit.
+  menuSports.replaceChildren(...sports.map(sport =>
+    sportLink(sport, el("span", { class: "sport-mark", "aria-hidden": "true" }, el("span", { class: "bib" })), sport.label)));
   if (sports.length) slideTab(tabList);
 }
 
