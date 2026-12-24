@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 24 décembre 2026 : « CV sportif » n'est plus collé à « Accepter »
+
+- **Ce qui change :** dans l'espace club, le lien « CV sportif » d'un joueur est séparé des boutons « Accepter » et « Refuser », et plus haut sur téléphone. On risquait d'appuyer sur le mauvais.
+- **Pour essayer :** compte « Club de football », « Mes annonces », « Voir la candidature », sur un téléphone ou une fenêtre étroite.
+- **Dans le code :** `.applicants` dans `frontend/css/pages.css`.
+
 ### 24 décembre 2026 : les équipes de Joel rejoignent `v2`
 
 - **Ce qui change :** chaque équipe a son espace : l'effectif, les invitations, un calendrier, les compositions, les résultats et une discussion de groupe. S'ajoutent une messagerie privée, une recherche sur tout le site et la page « Qui sommes-nous ? ». Le menu reste celui de `v2`, avec ces pages dedans. La recherche est une loupe au bout des onglets des sports sur ordinateur, et un champ en haut du menu sur téléphone.
