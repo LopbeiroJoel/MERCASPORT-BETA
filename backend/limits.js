@@ -48,9 +48,7 @@ function network(ip = '') {
   return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':');
 }
 
-function createLimits(pool, { temporary = false } = {}) {
-  // Seul l'aperçu utilise des compteurs et une clé de même durée que l'instance.
-  const secret = temporary ? randomBytes(32) : readSecret();
+function createLimits(pool, { secret = readSecret() } = {}) {
   const fingerprint = (kind, who) => createHmac('sha256', secret).update(JSON.stringify([kind, who])).digest('hex');
 
   // Compte un essai, puis dit s'il y en a trop : if (await tooMany('register', network(req.ip))) ...

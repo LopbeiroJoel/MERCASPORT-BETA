@@ -22,10 +22,11 @@ const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 
 // La démo locale et l'aperçu Vercel utilisent des données fictives.
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
-function createApp(pool, { app = express(), demo = false, sendMail, preview = false } = {}) {
+function createApp(pool, { app = express(), demo = false, sendMail, preview = false, previewPersistent = false } = {}) {
   const sendLink = createMailer(preview ? async () => {} : sendMail ?? (demo ? printMail : undefined));
-  const limits = createLimits(pool, { temporary: preview });
-  const sessions = preview ? require('./preview').previewSessions() : auth;
+  const { sessions, limits } = preview
+    ? require('./preview').previewAuth(pool)
+    : { sessions: auth, limits: createLimits(pool) };
   app.disable('x-powered-by');
   if (process.env.VERCEL) app.set('trust proxy', 1);
 
@@ -41,7 +42,9 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
-  app.get('/site', (req, res) => res.json({ demo: demo || preview, preview, contact: CONTACT_EMAIL }));
+  app.get('/site', (req, res) => res.json({
+    demo: demo || preview, preview, previewPersistent: preview && previewPersistent, contact: CONTACT_EMAIL,
+  }));
   if (preview) {
     // Les comptes fictifs sont partagés. Pas d'inscription ni de changement des accès.
     const unavailable = (req, res) => res.status(403).json({
@@ -51,6 +54,11 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
       '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'], unavailable);
     app.patch(['/auth/email', '/auth/password'], unavailable);
     app.delete('/account', unavailable);
+    if (previewPersistent) {
+      app.patch('/profile', unavailable);
+      app.put('/onboarding', unavailable);
+      app.get('/my/data', unavailable);
+    }
   }
   app.use(registrationRoutes(pool, sendLink, limits));
   app.use(accountRoutes(pool, sendLink, limits, sessions));
@@ -77,7 +85,8 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON invalide.' });
     if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Texte trop long.' });
     // On garde le détail pour nous : le visiteur ne doit pas voir une erreur SQL.
-    console.error('Erreur API :', error.code || '', error.message);
+    if (preview) console.error('Erreur API de démonstration.', error.code || '');
+    else console.error('Erreur API :', error.code || '', error.message);
     res.status(500).json({ error: 'Le serveur a rencontré un problème. Réessaie dans un instant.' });
   });
 

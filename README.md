@@ -73,7 +73,9 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
 
-Sur cette branche et dans l’environnement Preview uniquement, chaque instance recrée les données fictives en mémoire. Les changements peuvent disparaître ou varier entre instances. Ouvrir « Connexion » et choisir le joueur, l’entraîneur ou le club. Les comptes sont partagés. Utiliser uniquement des données fictives. Les e-mails et les modifications des accès sont désactivés.
+Sur cette branche et dans l’environnement Preview uniquement, le serveur lit le secret `MERCASPORT_PREVIEW_DATABASE_URL`. Celui-ci vise la base Neon isolée `mercasport_chat_test` du projet `MercaSport-v2-chat-test`. Deux instances Vercel retrouvent les mêmes messages. Les données persistent après un déploiement, qui demande de se reconnecter. Les comptes sont partagés. Utiliser uniquement des données fictives. Les e-mails, la création de comptes, les modifications de profil et l’export personnel sont désactivés sur cette démo partagée.
+
+Le compte de service `mercasport_chat_app` reçoit les droits de [preview-access.sql](database/preview-access.sql) après installation du schéma et des deux jeux de données fictives. Ce script est réservé au projet de test et n’est jamais lancé par le serveur. La connexion passe par le pool Neon avec vérification du certificat TLS. Le serveur refuse une cible différente ou la présence du secret en dehors de cette prévisualisation. En l’absence du secret, le mode de démonstration local en mémoire reste disponible. Le champ `previewPersistent` de `GET /site` permet de distinguer les deux modes.
 
 Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
 

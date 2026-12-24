@@ -212,6 +212,17 @@ document.querySelectorAll("[data-contact]").forEach(link => {
 // En démo seulement, prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));
 
+// Les rôles de démonstration sont partagés par les visiteurs du même aperçu.
+const privacyHint = t("Les messages sont conservés. Toute personne ayant le lien peut utiliser ces comptes. Utilise uniquement des données fictives.");
+if (site.previewPersistent && account) {
+  const coach = account.email === "joel@mercasport.example";
+  const person = account.role === "club" ? t("Club") : coach ? t("Entraîneur") : t("Joueur");
+  drawNotice(el("strong", {}, t("Démo partagée"), " · ", person), " — ",
+    coach ? null : el("a", { href: "messages.html" }, t("Messagerie privée")),
+    coach ? null : " · ", el("a", { href: "equipes.html#groupe" }, t("Discussion de groupe")),
+    ["messages.html", "equipes.html", "candidatures.html", "club.html"].includes(page) ? " " + privacyHint : null);
+}
+
 // L'aperçu partagé ne doit jamais demander de vrais identifiants.
 if (site.preview && !account) {
   if (page === "connexion.html") {
@@ -221,7 +232,9 @@ if (site.preview && !account) {
       form.elements.password.value = "mercasport";
       form.requestSubmit();
     } }, label);
-    form.before(el("p", {}, t("Démo partagée. Utilise uniquement des données fictives. Les essais sont temporaires.")),
+    const hint = site.previewPersistent ? privacyHint : t("Démo partagée. Utilise uniquement des données fictives. Les essais sont temporaires.");
+    form.before(el("p", {}, hint),
+      ...(site.previewPersistent ? [el("p", {}, t("Pour tester le chat privé à deux, choisissez un joueur et un club sur deux appareils ou dans deux navigateurs distincts."))] : []),
       el("p", {}, choose(t("Essayer comme joueur"), "thomas"), " ",
         choose(t("Essayer comme entraîneur"), "joel"), " ", choose(t("Essayer comme club"), "reveil")));
   } else if (["inscription.html", "mot-de-passe-oublie.html"].includes(page)) {

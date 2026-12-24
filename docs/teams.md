@@ -4,7 +4,9 @@
 
 Sur l’aperçu Vercel, ouvrir **Connexion**, choisir un rôle fictif, puis rechercher « équipe ». Les trois comptes de démonstration partagent le même club fictif. Le joueur et le club ont déjà une candidature acceptée. Une composition en 4-3-3 est visible dans le groupe.
 
-L’aperçu est accessible aux détenteurs du lien. Les données changent selon l’instance Vercel. Pour reproduire un échange complet, utiliser deux profils de navigateur distincts sur le même serveur local lancé avec `npm run demo`. Les identifiants fictifs s’affichent au démarrage. La base disparaît à l’arrêt du processus. Ne jamais utiliser de coordonnées ou de messages réels avec ces comptes.
+L’aperçu est accessible aux détenteurs du lien. Sur deux appareils ou dans deux profils de navigateur distincts, choisir « Essayer comme joueur » pour le premier et « Essayer comme club » pour le second. Ouvrir **Messagerie privée** sur les deux appareils puis **Discuter** sur la même candidature. Pour le groupe, l’entraîneur et le joueur partagent déjà la même équipe. Les messages sont conservés dans le projet Neon de test. Chaque détenteur du lien peut reprendre ces rôles. Ne jamais utiliser de coordonnées ou de messages réels avec ces comptes.
+
+Pour un essai local indépendant, utiliser `npm run demo`. Les identifiants fictifs s’affichent au démarrage. Cette base locale disparaît à l’arrêt du processus.
 
 1. Comme club, ouvrir **Mon espace équipe** puis **Invitations**. L’adresse saisie désigne un compte existant. L’invitation apparaît dans l’application sans envoyer de courriel.
 2. Comme entraîneur, ouvrir **Calendrier**, créer un match et le partager avec le groupe. Voir le [guide du calendrier et des résultats](calendar.md) pour l’import, les reports et les scores.

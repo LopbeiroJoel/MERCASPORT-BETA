@@ -4,6 +4,9 @@
 //
 // Vocabulaire : offre et annonce = opening, candidature = application, chasuble = bib.
 export const EN = {
+  "Les messages sont conservés. Toute personne ayant le lien peut utiliser ces comptes. Utilise uniquement des données fictives.": "Messages are saved. Anyone with the link can use these accounts. Only enter fictional data.",
+  "Démo partagée": "Shared demo",
+  "Pour tester le chat privé à deux, choisissez un joueur et un club sur deux appareils ou dans deux navigateurs distincts.": "To try private chat together, choose one player and one club on two devices or in separate browsers.",
   "Messages privés chat conversations": "Private messages chat conversations",
   "Agenda matchs entraînements présences scores résultats buteurs passes FFF": "Schedule games training attendance scores results goals assists FFF",
   "Line-up tactiques titulaires remplaçants convocations": "Line-up lineup tactics starters substitutes squad",

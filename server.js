@@ -7,8 +7,12 @@ const { createApp } = require('./backend/app');
 const app = express();
 const preview = process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/integration-mercasport-v2';
-const pool = preview ? require('./backend/preview').createPreviewPool() : require('./backend/db');
-createApp(pool, { app, preview });
+const previewURL = process.env.MERCASPORT_PREVIEW_DATABASE_URL;
+if (!preview && previewURL !== undefined) {
+  throw new Error('MERCASPORT_PREVIEW_DATABASE_URL est réservée à l’aperçu de la branche d’intégration.');
+}
+const pool = preview ? require('./backend/preview').createPreviewPool(previewURL) : require('./backend/db');
+createApp(pool, { app, preview, previewPersistent: previewURL !== undefined });
 module.exports = app;
 
 // Vrai seulement quand on lance ce fichier directement (pas quand Vercel l'importe).
