@@ -1,8 +1,9 @@
 // Détail d'une offre et candidature.
 import { api } from "./api.js";
-import { account } from "./layout.js";
-import { t, tPosition } from "./i18n.js";
-import { el, since, onSubmit, STATUS, REASONS } from "./ui.js";
+import { account, sports } from "./layout.js";
+import { lang, t, tPosition } from "./i18n.js";
+import { el, bib, since, onSubmit, STATUS, REASONS } from "./ui.js";
+import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 import { signUpWall } from "./wall.js";
 
@@ -18,17 +19,90 @@ function showStatus(value) {
     el("a", { href: "candidatures.html" }, t("Voir mes candidatures")));
 }
 
-function showForm() {
+// Le joueur tel que le club le verra : la même forme que GET /ads/:id/applications.
+async function myCandidate(ad) {
+  const { profile: cv } = await api("GET", "/onboarding?sport=" + ad.sport_code);
+  const { profile } = account;
+  const positions = sports.find(sport => sport.code === ad.sport_code)?.positions ?? [];
+  const label = code => positions.find(position => position.code === code)?.label;
+  const person = { sport: ad.sport, sport_code: ad.sport_code, first_name: profile.first_name, last_name: profile.last_name, city: profile.city };
+  if (cv) {
+    const extras = cv.additional_positions ?? [];
+    return {
+      ...person, position_code: cv.position_code, position: label(cv.position_code), foot: cv.foot, bio: cv.bio,
+      fits: [cv.position_code, ...extras].includes(ad.position_code),
+      cv: { ...cv, additional_positions: extras.map(label) },
+    };
+  }
+  // Un compte d'avant les CV : le club voit sa fiche, si elle est dans le même sport.
+  if (profile.sport_code !== ad.sport_code) return person;
+  return { ...person, position_code: profile.position_code, position: label(profile.position_code), foot: profile.foot, bio: profile.bio };
+}
+
+// Le début du message, écrit avec le CV. Le joueur le change comme il veut.
+function firstWords(person, ad) {
+  const position = person.fits ? tPosition(ad.sport_code, ad.position) : person.position;
+  const days = person.cv ? availableDays(person.cv) : "";
+  return [
+    t("Bonjour, je m’appelle {name}.", { name: person.first_name }),
+    // « à Le Havre » se dit « au Havre », et « à Les Sables » « aux Sables ».
+    person.city && t("J’habite à {city}.", { city: person.city }).replace(/ à Le /, " au ").replace(/ à Les /, " aux "),
+    position && t("Mon poste : {position}.", { position: position.toLowerCase() }),
+    days && t("Mes jours disponibles : {days}.", { days: lang === "fr" ? days.toLowerCase() : days }),
+    t("Votre annonce m’intéresse."),
+  ].filter(Boolean).join(" ");
+}
+
+function showCandidate(person, ad) {
+  const href = `mon-parcours.html?sport=${ad.sport_code}&retour=${encodeURIComponent("offre.html?id=" + ad.id)}`;
+  return el("section", { class: "candidate", "aria-labelledby": "candidate-title" },
+    el("h3", { id: "candidate-title" }, t("Ce que le club recevra")),
+    el("div", { class: "candidate-name" },
+      person.position_code ? bib(person.position_code, ad.sport_code) : null,
+      el("p", {}, el("strong", {}, `${person.first_name} ${person.last_name}`), el("span", {}, applicantLine(person)))),
+    person.bio ? el("p", { class: "prose" }, person.bio) : null,
+    sportCV(person),
+    el("a", { href }, person.cv ? t("Modifier mon CV") : t("Compléter mon CV")));
+}
+
+// Un message commencé reste là si le joueur va corriger son CV, jusqu'à la fermeture de l'onglet.
+// On garde aussi le début écrit avec l'ancien CV : au retour, il est remplacé par le nouveau, et la suite ne bouge pas.
+const draftKey = `message-${account?.profile?.id}-${id}`;
+function readDraft(start) {
+  try {
+    const [oldStart, text] = JSON.parse(sessionStorage.getItem(draftKey));
+    return text.startsWith(oldStart) ? start + text.slice(oldStart.length) : text;
+  } catch { return start; }                            // rien de gardé, ou stockage bloqué
+}
+function keepDraft(start, text) {
+  try {
+    if (text === start || !text.trim()) sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, JSON.stringify([start, text]));
+  } catch { /* stockage bloqué */ }
+}
+
+async function showForm(ad) {
+  apply.replaceChildren(el("p", { role: "status" }, t("Chargement de ton CV…")));
+  // Sans réponse du serveur, on peut quand même postuler : le message est seulement à écrire en entier.
+  const person = await myCandidate(ad).catch(() => null);
+  const start = person ? firstWords(person, ad) : "";
+  const message = el("textarea", { id: "message", name: "message", rows: 7, minlength: 20, maxlength: 2000, required: "", "aria-describedby": "message-hint" });
+  message.value = readDraft(start);
+  message.addEventListener("input", () => keepDraft(start, message.value));
   const form = el("form", { method: "post", novalidate: "" },
     el("h2", {}, t("Postuler")),
+    person ? showCandidate(person, ad) : null,
     el("p", { class: "form-error", role: "alert", hidden: "" }),
     el("div", { class: "field" },
       el("label", { for: "message" }, t("Message au club")),
-      el("textarea", { id: "message", name: "message", rows: 6, minlength: 20, maxlength: 2000, required: "", "aria-describedby": "message-hint" }),
-      el("small", { id: "message-hint" }, t("Indique ton niveau et tes disponibilités. Si le club accepte ta candidature, vous pourrez discuter en privé."))),
+      message,
+      el("small", { id: "message-hint" }, person
+        ? t("Ce début vient de ton CV : change-le comme tu veux. Si le club accepte ta candidature, vous pourrez discuter en privé.")
+        : t("Indique ton niveau et tes disponibilités. Si le club accepte ta candidature, vous pourrez discuter en privé."))),
     el("button", { class: "button", type: "submit" }, t("Envoyer ma candidature")));
   onSubmit(form, async data => {
     const created = await api("POST", `/ads/${id}/applications`, data);
+    keepDraft(start, start);                           // parti : plus rien à garder
     showStatus(created.status);
   });
   apply.replaceChildren(form);
@@ -90,7 +164,7 @@ function showApply(ad) {
       return apply.replaceChildren(el("a", { class: "button", href: "mon-parcours.html?" + query },
         account.incomplete ? t("Terminer mon profil") : t("Complète ton CV dans ce sport pour postuler.")));
     }
-    return showForm();
+    return showForm(ad);
   }
   apply.replaceChildren(account.profile?.id === ad.club_id
     ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))

@@ -21,7 +21,7 @@ La modération et l'administration étaient aussi écartées au départ ; l'éta
 3. Repartir avec un framework comme React : plus d'outils à apprendre, sans besoin réel ici.
 
 **Règles**
-- 12 tables SQL, sans doublon (`tokens` garde les liens envoyés par e-mail, `reports` les signalements, `attempts` les essais récents).
+- Une seule base : les comptes, les clubs, les équipes et les CV sont dans le schéma `mercasport_v2`, préparé par Joel ; les annonces, les candidatures et les limites sont dans `public`.
 - Les adresses principales de l'API ne changent pas : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
 - Le menu et le pied de page sont écrits une seule fois (`frontend/js/layout.js`).
 - La V2 utilise une base neuve : elle ne modifie jamais la base de la V1.

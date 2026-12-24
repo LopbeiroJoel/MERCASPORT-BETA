@@ -341,4 +341,10 @@ test('la candidature montre au club les libellés complets dans l’ordre du CV 
   assert.deepEqual(person.cv.available_days, project.available_days);
   assert.deepEqual(person.cv.motivations, project.motivations);
   assert.deepEqual(person.cv.honours, project.honours);
+  // Avant de postuler, le joueur lit son CV sur la page de l'annonce : il doit y trouver ce que le club recevra.
+  const { profile: mine } = await member.get('?sport=football');
+  for (const key of ['first_name', 'last_name', 'city', 'foot', 'bio']) assert.equal(mine[key], person[key], key);
+  const { secondary_position: _, additional_positions: codes, ...same } = person.cv;
+  assert.deepEqual(codes.length, mine.additional_positions.length);
+  for (const [key, value] of Object.entries(same)) assert.deepEqual(mine[key], value, key);
 });

@@ -1,11 +1,11 @@
-# Pour Joel : tout ce qui a changé le 22 décembre 2026
+# Pour Joel : tout ce qui a changé du 22 au 24 décembre 2026
 
-MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche `v2`. Elle a une base de données neuve.
+MercaSport a été refait de zéro le 22 décembre : c'est la **V2**, sur la branche `v2`. Elle a une base de données neuve.
 **La V1 est intacte** sur la branche `main` : rien n'y a été modifié ni effacé.
 
 **Où on en est :** les étapes 1 à 6 de `A-FAIRE.md` sont faites. L'étape 7 (compléter le site) est commencée. L'étape 8 sera la mise en ligne.
 
-## La journée, dans l'ordre
+## Dans l'ordre
 
 | Ce qui a été fait | En bref | Commit |
 |---|---|---|
@@ -24,12 +24,14 @@ MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche
 | Les formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page (détail plus bas) | `ea7005e` |
 | Étape 6 | sécurité et volume (détail plus bas) | `4ac6c60` |
 | Étape 7, premier point | **il faut un compte pour voir les annonces** : un visiteur ne voit que le nombre d'offres, et revient sur l'annonce après son inscription | « Étape 7 : il faut un compte pour voir les annonces » |
+| **Ta branche d'intégration, reprise dans `v2`** | `codex/integration-mercasport-v2` (jusqu'à `398b640`) : inscription, CV par sport, menu, discussion, Gmail (détail plus bas) | « Fusion : la version de Joel devient la base commune » |
+| Le design de l'inscription | une action en trois passes sur un terrain (`docs/style.md`) | « Inscription : une action en trois passes » |
+| **Postuler avec son CV** | le joueur voit ce que le club recevra, et son message est déjà commencé (détail plus bas) | « Postuler plus vite » |
 
 Pour voir le détail d'un commit : `git show 81900ac`. Pour comprendre comment le site est construit, lis `README.md` ;
 pour savoir pourquoi on a fait ces choix, lis `docs/conception-v2.md`.
 
-**Ce qui était dans la V1 et n'est pas dans la V2 :** la messagerie privée, les annonces de joueurs, le CV sportif et la page À propos.
-La messagerie et les annonces de joueurs sont notées « plus tard » dans `A-FAIRE.md`. Leur code est toujours sur `main`.
+**Ce qui était dans la V1 et n'est pas dans la V2 :** les annonces de joueurs et la page À propos. Leur code est toujours sur `main`.
 
 ## Lancer le site chez toi
 
@@ -42,18 +44,18 @@ npm run demo     # lance le site, avec des clubs et des annonces inventés
 ```
 
 Ouvre http://localhost:3000. Les comptes de démo sont dans `README.md`, avec le mot de passe `mercasport`.
-`npm test` lance les 66 tests.
+`npm test` lance les 93 tests.
 
-Si tu avais créé une base PostgreSQL pour la V2, recrée-la : `database/schema.sql` a changé.
+Si tu as déjà une base PostgreSQL, suis tes instructions dans `README.md` : `npm run db:setup -- --after-009` ou `--after-010`, selon la dernière migration installée.
 
 ## Créer un compte : où est l'e-mail de confirmation ?
 
-Sans adresse confirmée, on peut lire les annonces, mais pas postuler ni publier. L'e-mail de confirmation existe,
+On donne son adresse, puis on ouvre le lien reçu pour choisir son mot de passe. Cet e-mail existe,
 mais **en démo, rien ne part vers une boîte mail : le message s'affiche dans le terminal**, là où tu as lancé `npm run demo`.
 
-1. Crée ton compte sur le site.
-2. Dans le terminal, trouve la ligne qui commence par `http://localhost:3000/verifier-email.html#`.
-3. Ouvre ce lien : `Cmd + clic` sur Mac, `Ctrl + clic` sur Windows. Ton adresse est confirmée.
+1. Sur le site, donne ton adresse e-mail.
+2. Dans le terminal, trouve la ligne qui commence par `http://localhost:3000/verifier-email.html?inscription=1#`.
+3. Ouvre ce lien dans les 30 minutes : `Cmd + clic` sur Mac, `Ctrl + clic` sur Windows. Choisis ton mot de passe, puis remplis ton profil.
 
 Ne coupe pas la démo entre-temps : `Ctrl + C` efface tout ce que tu as créé, et le lien ne marche plus.
 C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le terminal.
@@ -64,9 +66,22 @@ C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le te
 
 Le code d'envoi est prêt, mais il n'a pas encore été essayé avec Brevo.
 
+## Ta branche d'intégration dans `v2`
+
+Le 22 décembre au soir, on a fait la même fusion chacun de notre côté. Pour n'en garder qu'une, `v2` **reprend la tienne** :
+tes migrations 010 et 011, ton menu, la discussion après acceptation, l'envoi par Gmail et tes tests. Rien n'a été retiré.
+Continue à partir de `v2`.
+
+Ce que Thomas a ajouté par-dessus :
+
+- **Le design de l'inscription.** Seules les pages changent (`inscription.html`, `verifier-email.html`, la fin de `mon-parcours.html`). Le lien de 30 minutes, les contrôles et l'API sont les tiens.
+- **Postuler avec son CV.** Sur une annonce, le joueur voit « Ce que le club recevra ». Le message est commencé avec son prénom, sa ville, son poste et ses jours. Il peut l'envoyer tel quel ou le changer. L'API n'a pas changé.
+- **Un seul affichage du CV.** `sportCV` est passée de `club.js` à `cv.js` : la page de l'annonce et l'espace club utilisent la même fonction. Si tu ajoutes un champ au CV, ajoute-le là, et les deux le montrent.
+- **La page confidentialité** dit, dans les deux langues, que le message commencé reste dans le navigateur jusqu'à la fermeture de l'onglet.
+
 ## L'étape 6 : sécurité et volume
 
-**Les essais sont limités.** Par exemple : 10 mauvais mots de passe en 15 minutes, 20 inscriptions par heure depuis la même connexion,
+**Les essais sont limités.** Par exemple : 10 mauvais mots de passe en 15 minutes, 50 demandes d'inscription depuis la même connexion,
 20 candidatures et 10 signalements en 24 heures. Le comptage se fait dans la base, donc il est commun à tous les serveurs de Vercel (l'hébergeur prévu).
 L'adresse IP (le numéro qui identifie une connexion à Internet) n'est jamais enregistrée en clair : on garde seulement une empreinte,
 qui ne permet pas de la lire. La page confidentialité l'explique. La liste complète est dans `README.md`, partie « Sécurité ».
@@ -76,7 +91,7 @@ qui ne vienne pas de MercaSport. Conséquence pour nous : pas de `<script>` écr
 prise sur un autre site, sinon le navigateur les bloque.
 
 **Les annonces ont une fin.** Une annonce se ferme après 60 jours. Le club la voit toujours dans « Mes annonces » et peut la rouvrir.
-Un club a 20 annonces ouvertes au plus.
+Un club a 20 annonces ouvertes au plus par sport.
 
 **Les offres arrivent par pages de 20**, avec « Précédente » et « Suivante ». Les filtres restent d'une page à l'autre.
 Attention si tu utilises l'API : `GET /ads` renvoie maintenant `{ total, page, pages, ads }`, et non plus une simple liste.
@@ -102,7 +117,7 @@ avec un vrai PostgreSQL et deux serveurs en même temps.
 - **Qui valide les clubs**, et comment on vérifie qu'un club est bien celui qu'il dit être (appel, e-mail officiel...).
 - La phrase **« Gratuit · Clubs vérifiés »** sur l'accueil : « Gratuit » nous engage. (« Sans compte », proposé avant, n'est plus vrai.)
 - **Les annonces réservées aux inscrits** : Thomas l'a demandé pour pousser à créer un compte. En échange, Google ne voit pas les annonces, et un lien partagé demande d'abord de s'inscrire. Es-tu d'accord ?
-- Les chiffres de l'étape 6 : 60 jours par annonce et 20 annonces par club, est-ce que ça te va ?
+- Les chiffres de l'étape 6 : 60 jours par annonce et 20 annonces par club et par sport, est-ce que ça te va ?
 
 Le reste de la liste est à la fin de `A-FAIRE.md`.
 

@@ -1,0 +1,71 @@
+/* L'inscription : le formulaire d'un côté, l'action sur le terrain de l'autre (dessinée par js/passe.js). */
+.signup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); min-height: max(39rem, 100vh - 7rem); padding-left: max(1.25rem, calc((100% - 70rem) / 2)); }
+.signup > .play { grid-area: 1 / 2; }                 /* à droite sur ordinateur, au-dessus sur téléphone */
+.signup-side { grid-area: 1 / 1; align-self: center; max-width: 32rem; padding-block: clamp(2.5rem, 6vw, 4.5rem); padding-right: clamp(2rem, 4vw, 4rem); }
+.signup h1 { margin-bottom: 1rem; font-size: clamp(2.4rem, 4.6vw, 3.9rem); }
+.signup h1:focus { outline: none; }                    /* le titre prend la main après l'envoi, sans cadre */
+.signup-lead { margin-bottom: 2rem; font-size: 1.15rem; }
+.signup .actions { align-items: center; gap: 0.75rem 1.5rem; margin-top: 1.5rem; }
+.signup .actions .button { min-height: 3.25rem; padding-inline: 1.6rem; font-size: 1.05rem; }
+.signup .button { display: inline-grid; place-items: center; }
+/* L'adresse déjà donnée : on la relit, on ne la tape plus. */
+.signup input[readonly] { border-color: transparent; background: var(--fond-doux); font-weight: 620; }
+
+/* ----- Le terrain ----- */
+.play { position: relative; overflow: hidden; background: var(--sol); color: var(--texte-sol); }
+.play[data-sport="football"] { background: repeating-linear-gradient(0deg, #1c734a 0 12.5%, #196843 12.5% 25%); }
+.play-court { position: absolute; inset: 2rem 2rem 0; background: var(--terrain); }   /* le bas sort de l'image, comme si le terrain continuait */
+.play .court-flat, .play .flat { display: none; }
+.passes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.passes line { stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 0.1 13; vector-effect: non-scaling-stroke; opacity: 0.4; transition: opacity 0.4s; }
+.passes .played { opacity: 1; }
+.shirt { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); display: grid; justify-items: center; gap: 0.5rem; width: 9rem; transform: translate(-50%, -50%); text-align: center; line-height: 1.15; }
+.shirt .bib { width: 5.6rem; height: 5.8rem; padding-top: 1.1rem; font-size: 1.6rem; transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.4s; }
+.shirt-label { font-size: 1.1rem; font-weight: 680; }
+.shirt:not(.now) .bib { transform: scale(0.74); transform-origin: 50% 100%; }
+/* Les étapes à venir : une chasuble vide, de la couleur des lignes. */
+.shirt.later .bib { background: color-mix(in srgb, var(--texte-sol) 30%, transparent); color: var(--texte-sol); }
+.shirt.later .shirt-label { font-weight: 500; }
+/* Le ballon est aux pieds de la chasuble, puis suit la passe. */
+.ball {
+  position: absolute; left: calc(var(--x) * 1% + 3.1rem); top: calc(var(--y) * 1% + 1.1rem);
+  width: 1.35rem; height: 1.35rem; border: 3px solid var(--encre); border-radius: 50%; background: #fff;
+  transform: translate(-50%, -50%); transition: left 0.75s cubic-bezier(0.45, 0, 0.3, 1), top 0.75s cubic-bezier(0.45, 0, 0.3, 1);
+}
+.ball.scored { left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); }
+
+/* ----- Joueur ou club : une chasuble, ou toute l'équipe ----- */
+.role-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.5rem; }
+.role-cards legend { grid-column: 1 / -1; padding: 0; }
+.role-cards label { display: grid; gap: 0.6rem; padding: 1.1rem 1.1rem 0.9rem; border: 1.5px solid #7f958a; border-radius: var(--rayon); font-size: 1.1rem; font-weight: 680; cursor: pointer; }
+.role-cards label:hover { border-color: var(--encre); }
+.role-cards label:has(:checked) { border-color: var(--gazon); background: var(--gazon); color: #fff; }
+.role-cards label:has(:focus-visible) { outline: 3px solid var(--encre); outline-offset: 3px; }
+.role-art { display: flex; gap: 0.15rem; }
+.role-art .bib { width: 2.5rem; height: 2.6rem; background: #a9bcb2; transition: background-color 0.2s; }
+.role-cards :checked ~ .role-art .bib { background: var(--chasuble); }
+
+/* ----- Les règles du mot de passe : une chasuble s'allume pour chaque règle respectée ----- */
+.rules { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin: 0.6rem 0 0; color: var(--encre-douce); font-size: 0.95rem; }
+.rules li { display: flex; align-items: center; gap: 0.45rem; }
+.rules .bib { width: 1.1rem; height: 1.15rem; padding: 0; background: #a9bcb2; }
+.rules .ok { color: var(--encre); font-weight: 620; }
+.rules .ok .bib { background: var(--chasuble); }
+
+/* ----- Tablette et téléphone : le terrain se couche au-dessus du formulaire ----- */
+@media (max-width: 56rem) {
+  .signup { display: block; min-height: 0; padding-left: 0; }
+  .signup-side { max-width: 36.5rem; margin-inline: auto; padding: 1.75rem 1.25rem 3rem; }
+  .signup-lead { margin-bottom: 1.5rem; }
+  .play { height: 12.5rem; }
+  .play[data-sport="football"] { background: repeating-linear-gradient(90deg, #1c734a 0 12.5%, #196843 12.5% 25%); }
+  .play-court { inset: 0.75rem; max-width: 40rem; margin-inline: auto; }
+  .play .court-flat, .play .flat { display: block; }
+  .play .court-turned, .play .tall { display: none; }
+  .shirt { left: calc(var(--flat-x) * 1%); top: calc(var(--flat-y) * 1%); gap: 0.3rem; width: 6.5rem; }
+  .shirt .bib { width: 3.7rem; height: 3.8rem; padding-top: 0.7rem; font-size: 1.1rem; }
+  .shirt-label { font-size: 0.95rem; }
+  .ball { left: calc(var(--flat-x) * 1% + 2.1rem); top: calc(var(--flat-y) * 1% + 0.55rem); width: 1.05rem; height: 1.05rem; border-width: 2.5px; }
+  .ball.scored { left: calc(var(--flat-x) * 1%); top: calc(var(--flat-y) * 1%); }
+}
+@media (prefers-reduced-motion: reduce) { .ball, .shirt, .shirt .bib, .passes line, .role-art .bib { transition: none; } }

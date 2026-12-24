@@ -10,6 +10,7 @@
   <script src="js/lang.js"></script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/inscription.css">
   <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
@@ -17,32 +18,42 @@
   <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
-    <div class="wrap section narrow">
+    <!-- Pendant une inscription, js/verifier-email.js en fait une page « signup », avec le terrain. -->
+    <div id="layout" class="wrap section narrow">
+    <div class="play" id="play" aria-hidden="true" hidden></div>
+    <div id="side">
       <h1 id="title">Confirmer mon e-mail</h1>
       <p id="status" role="status">Vérification du lien…</p>
       <form id="form" method="post" novalidate hidden>
+        <p class="signup-lead">Passe reçue : ton adresse est confirmée. Dis-nous qui tu es et choisis ton mot de passe.</p>
         <p class="form-error" role="alert" hidden></p>
         <div class="field">
           <label for="email">Adresse e-mail confirmée</label>
           <input id="email" type="email" name="email" autocomplete="username" readonly>
         </div>
+        <fieldset class="role-cards">
+          <legend>Je suis</legend>
+          <label><input type="radio" class="visually-hidden" name="role" value="player" checked>
+            <span class="role-art" aria-hidden="true"><i class="bib"></i></span> <span>un joueur</span></label>
+          <label><input type="radio" class="visually-hidden" name="role" value="club">
+            <span class="role-art" aria-hidden="true"><i class="bib"></i><i class="bib"></i><i class="bib"></i></span> <span>un club</span></label>
+        </fieldset>
         <div class="field">
           <label for="password">Mot de passe</label>
           <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint" required>
-          <small id="password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
+          <small id="password-hint" class="visually-hidden">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
+          <ul class="rules" id="rules" aria-hidden="true"></ul> <!-- la même règle, en images : rempli par js/verifier-email.js -->
         </div>
         <div class="field">
           <label for="confirm_password">Confirme ton mot de passe</label>
           <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
         </div>
-        <fieldset class="role-choice">
-          <legend>Je suis</legend>
-          <label><input type="radio" name="role" value="player" checked> <span>un joueur</span></label>
-          <label><input type="radio" name="role" value="club"> <span>un club</span></label>
-        </fieldset>
+        <div class="actions">
         <button class="button" type="submit">Continuer vers mon profil</button>
+        </div>
       </form>
       <p id="next" hidden></p>
+    </div>
     </div>
   </main>
 

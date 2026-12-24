@@ -2,8 +2,8 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { chatButton } from "./messages.js";
-import { stats, availableDays, appendProject } from "./cv.js";
-import { t, tPosition } from "./i18n.js";
+import { applicantLine, sportCV } from "./cv.js";
+import { t } from "./i18n.js";
 import { el, bib, plural, since, longDate, STATUS, positionForReaders, showFailure } from "./ui.js";
 
 const status = document.getElementById("status");
@@ -16,52 +16,15 @@ async function run(action) {
   catch (error) { status.textContent = error.message; status.scrollIntoView({ block: "center" }); }
 }
 
-function sportCV({ cv, sport_code }) {
-  if (!cv) return null;
-  const availability = { now: t("Dès maintenant"), next_season: t("Saison prochaine"), discuss: t("À discuter") };
-  const extras = cv.additional_positions ?? (cv.secondary_position ? [cv.secondary_position] : []);
-  const details = el("details", { class: "prose" }, el("summary", {}, t("CV sportif")));
-  function addFacts(pairs) {
-    const list = el("dl", { class: "facts" });
-    for (const [label, value] of pairs) {
-      if (value || value === 0) list.append(el("dt", {}, label), el("dd", {}, value));
-    }
-    if (list.childElementCount) details.append(list);
-  }
-  addFacts([
-    [t("Autres postes"), extras.map(position => tPosition(sport_code, position)).join(", ")],
-    [t("Main dominante"), cv.hand && t(cv.hand)],
-    [t("Taille (cm)"), cv.height_cm],
-    [t("Niveau recherché"), cv.division],
-    [t("Disponibilité"), availability[cv.availability]],
-    [t("Jours disponibles"), availableDays(cv)],
-    [t("Rayon de recherche (km)"), cv.radius_km],
-  ]);
-  appendProject(details, cv, "h4");
-  for (const season of cv.seasons) {
-    const period = season.year + "–" + (season.year + 1);
-    details.append(el("h4", {}, [period, season.club, season.division].filter(Boolean).join(", ")));
-    addFacts(Object.entries(stats).map(([key, label]) => [label, season.stats[key]]));
-  }
-  return details.childElementCount > 1 ? details : null;
-}
-
 function applicantItem(person, ad) {
   const name = `${person.first_name} ${person.last_name}`;
   const answer = (value, text, style) => el("button", {
     type: "button", class: style,
     onclick: () => run(() => api("PATCH", `/applications/${person.id}`, { status: value })),
   }, text);
-  const details = [
-    person.sport && t(person.sport),
-    person.position && tPosition(person.sport_code, person.position),
-    person.foot && t("pied fort : {foot}", { foot: t(person.foot).toLowerCase() }),
-    person.city,
-  ].filter(Boolean).join(", ");
-
   return el("li", {},
     el("h3", {}, name),
-    el("p", {}, t("{details}. Candidature reçue {date}.", { details, date: since(person.created_at) })),
+    el("p", {}, t("{details}. Candidature reçue {date}.", { details: applicantLine(person), date: since(person.created_at) })),
     el("p", { class: "prose" }, person.message),
     person.bio ? el("p", { class: "prose" }, t("Son profil : {bio}", { bio: person.bio })) : null,
     sportCV(person),

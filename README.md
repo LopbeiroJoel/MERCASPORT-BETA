@@ -44,13 +44,15 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `011_ads_limits.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
+| Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
+| Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
-| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/schema.sql` |
+| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
 | Les transitions, et les favoris gardés dans le navigateur | `frontend/js/motion.js`, `frontend/js/favoris.js`, `frontend/css/motion.css`, règles dans `docs/style.md` |
@@ -122,6 +124,13 @@ Le blocage est sur le serveur (`requireLogin` dans `backend/routes/ads.js`), pas
 d'appeler l'API pour lire les annonces. L’inscription confirme l’adresse avant la création du compte.
 
 Conséquence à connaître : les moteurs de recherche ne voient pas les annonces, et un lien partagé mène d'abord à l'inscription.
+
+## Postuler avec son CV
+
+Sur la page d'une annonce, un joueur voit « Ce que le club recevra » : c'est son CV dans ce sport, affiché par les mêmes fonctions que
+l'espace club (`frontend/js/cv.js`). Le message est déjà commencé avec son prénom, sa ville, son poste et ses jours disponibles.
+Il peut l'envoyer tel quel ou le changer. « Modifier mon CV » le ramène ensuite sur l'annonce, avec le message qu'il avait commencé :
+ce message reste dans son navigateur (`sessionStorage`) jusqu'à la fermeture de l'onglet.
 
 ## Discuter après acceptation
 

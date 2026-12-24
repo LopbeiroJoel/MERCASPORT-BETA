@@ -1,4 +1,4 @@
-import { lang, t } from "./i18n.js";
+import { lang, t, tPosition } from "./i18n.js";
 import { el } from "./ui.js";
 
 // Le joueur et le club lisent les mêmes libellés, quelle que soit la langue du site.
@@ -49,4 +49,46 @@ export function appendProject(container, cv, heading) {
     }
     container.append(el(heading, {}, t("Palmarès")), list);
   }
+}
+
+// ----- Ce que le club voit d'un joueur qui postule -----
+// Le joueur voit exactement la même chose avant d'envoyer (offre.js) : garder ces deux fonctions communes.
+
+// « Basket, Meneur, Colmar »
+export const applicantLine = person => [
+  person.sport && t(person.sport),
+  person.position && tPosition(person.sport_code, person.position),
+  person.foot && t("pied fort : {foot}", { foot: t(person.foot).toLowerCase() }),
+  person.city,
+].filter(Boolean).join(", ");
+
+// Le reste du CV, à déplier.
+export function sportCV({ cv, sport_code }) {
+  if (!cv) return null;
+  const availability = { now: t("Dès maintenant"), next_season: t("Saison prochaine"), discuss: t("À discuter") };
+  const extras = cv.additional_positions ?? (cv.secondary_position ? [cv.secondary_position] : []);
+  const details = el("details", { class: "prose" }, el("summary", {}, t("CV sportif")));
+  function addFacts(pairs) {
+    const list = el("dl", { class: "facts" });
+    for (const [label, value] of pairs) {
+      if (value || value === 0) list.append(el("dt", {}, label), el("dd", {}, value));
+    }
+    if (list.childElementCount) details.append(list);
+  }
+  addFacts([
+    [t("Autres postes"), extras.map(position => tPosition(sport_code, position)).join(", ")],
+    [t("Main dominante"), cv.hand && t(cv.hand)],
+    [t("Taille (cm)"), cv.height_cm],
+    [t("Niveau recherché"), cv.division],
+    [t("Disponibilité"), availability[cv.availability]],
+    [t("Jours disponibles"), availableDays(cv)],
+    [t("Rayon de recherche (km)"), cv.radius_km],
+  ]);
+  appendProject(details, cv, "h4");
+  for (const season of cv.seasons) {
+    const period = season.year + "–" + (season.year + 1);
+    details.append(el("h4", {}, [period, season.club, season.division].filter(Boolean).join(", ")));
+    addFacts(Object.entries(stats).map(([key, label]) => [label, season.stats[key]]));
+  }
+  return details.childElementCount > 1 ? details : null;
 }

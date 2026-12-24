@@ -45,9 +45,23 @@ Le code est dans `frontend/js/motion.js` et `frontend/js/favoris.js`, les styles
 | La recherche qui s'ouvre | la loupe du menu | `unfoldSearch` |
 | La bulle qui penche selon la vitesse | le terrain d'un sport, à la souris | `tiltBubble` |
 | Le cœur liquide | garder une annonce en favori | `heartButton` |
+| Le ballon qui fait la passe | l'inscription, d'une étape à l'autre | `drawPlay`, dans `frontend/js/passe.js` |
 
 **Règles**
 - Un mouvement répond à une action de la personne. Rien ne bouge tout seul.
 - Tout marche aussi au clavier et au doigt.
 - Si la personne a demandé moins d'animations dans son système (`prefers-reduced-motion`), rien ne bouge.
 - `npm run demo:lent` ralentit les réponses, pour voir le chargement et le bouton qui devient une barre.
+
+## L'inscription : une action en trois passes
+
+Les pages d'inscription racontent une action de jeu, vue d'en haut comme les autres terrains du site :
+la chasuble **@** (l'e-mail) passe à la chasuble **\*\*\*** (le mot de passe), qui passe à la chasuble **CV** (le profil). Le profil enregistré, c'est le but.
+
+- Le ballon est sur l'étape en cours. Il part quand la personne envoie quelque chose, et revient à l'e-mail si le lien a expiré.
+- Le terrain est celui du sport d'où l'on vient (l'annonce ou l'onglet regardé). Sinon, c'est le football.
+- Sur ordinateur, le terrain est debout, à droite du formulaire. Sur téléphone, il est couché, au-dessus.
+- C'est un dessin (`aria-hidden`) : les textes de la page doivent toujours suffire à comprendre où l'on en est.
+- « Joueur » est une chasuble, « club » en est trois. Une chasuble s'allume aussi pour chaque règle du mot de passe respectée.
+
+Le code est dans `frontend/js/passe.js`, les styles dans `frontend/css/inscription.css`.
