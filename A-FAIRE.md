@@ -22,6 +22,7 @@ Lire `README.md` avant de commencer : il explique les fichiers, les tables et l'
 
 - **Une étape à la fois**, dans l'ordre. À la fin de chacune : résumer ce qui a changé, dire comment l'essayer, puis attendre l'accord de Thomas.
 - Travailler sur la branche `v2`, un commit par étape. Ne pas toucher à `main`. Ne rien envoyer sur GitHub sans accord.
+- **À chaque étape et à chaque changement, mettre à jour `README.md` dans le même commit** : une entrée en haut de « Journal des étapes » (ce qui change, comment l'essayer, où c'est dans le code), et les parties du README que le changement rend fausses. Une étape sans son entrée n'est pas terminée.
 - Garder les mêmes outils : JavaScript simple, Express, PostgreSQL. Pas de framework. Demander avant d'ajouter une bibliothèque.
 - Garder le design : couleurs et boutons de `frontend/css/base.css`, menu dans `frontend/js/layout.js`. Vérifier chaque page sur téléphone (375 px).
 - Lire `docs/style.md` avant de toucher à une page : ce qu'on évite, et les transitions déjà en place.

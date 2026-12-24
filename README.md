@@ -28,6 +28,52 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Club en attente | `trois-ponts@mercasport.example` | `mercasport` |
 | Admin | `admin@mercasport.example` | `mercasport` |
 
+## Journal des étapes
+
+Chaque étape et chaque changement a son entrée ici, **la plus récente en haut** : ce qui change, comment l'essayer, où c'est dans le code.
+Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
+Ce qu'il reste à faire est dans `A-FAIRE.md`.
+
+### 24 décembre 2026 : postuler avec son CV
+
+- **Ce qui change :** sur une annonce, le joueur voit « Ce que le club recevra », et son message est déjà commencé avec son prénom, sa ville, son poste et ses jours. Il peut l'envoyer tel quel. « Modifier mon CV » le ramène ensuite sur l'annonce, sans perdre son message.
+- **Pour essayer :** compte joueur, « Voir les offres », cherche « piston » et ouvre l'annonce de l'US Cerf-Volant. Puis compte « Club de football », « Mes annonces » dans le menu, pour lire la candidature.
+- **Dans le code :** `frontend/js/offre.js` (le formulaire), `frontend/js/cv.js` (le CV, affiché pareil au joueur et au club). Plus de détails dans « Postuler avec son CV ».
+
+### 24 décembre 2026 : le travail de Joel rejoint `v2`
+
+- **Ce qui change :** un nouveau menu, un chat entre le joueur et le club après une candidature acceptée, et l'envoi du lien d'inscription par Gmail (prêt, pas activé). Le club ne reçoit plus l'e-mail ni le téléphone du joueur. La limite de 20 annonces ouvertes compte maintenant pour chaque sport d'un club.
+- **Pour essayer :** compte joueur, « Mes candidatures », bouton « Discuter » sur la candidature acceptée.
+- **Dans le code :** `frontend/js/messages.js`, `backend/routes/messages.js`, `backend/gmail.js`, et les fichiers SQL `010_messages.sql` et `011_ads_limits.sql` de `database/v2/`.
+- **Si tu as déjà une base de données :** suis « Avec une vraie base PostgreSQL », plus bas.
+
+### 22 décembre 2026 : l'inscription en trois passes
+
+- **Ce qui change :** on donne son e-mail, on ouvre le lien reçu (valable 30 minutes), on choisit son mot de passe, puis on remplit son CV ou la fiche du club. Un ballon avance sur un terrain à chaque étape. Joel a fait le parcours et les CV par sport, puis Thomas a demandé le nouveau design.
+- **Pour essayer :** sans être connecté, « Inscription ». Le lien s'affiche dans le terminal.
+- **Dans le code :** `frontend/inscription.html`, `frontend/verifier-email.html`, `frontend/mon-parcours.html`, `frontend/js/passe.js` (le terrain et le ballon).
+
+### 22 décembre 2026 : de la V2 à l'étape 7
+
+| Étape | Ce qui a changé | Pour essayer |
+|---|---|---|
+| Étape 7, premier point | il faut un compte pour voir les annonces | sans être connecté, « Voir les offres » |
+| Étape 6 : sécurité et volume | essais limités, annonces fermées après 60 jours, offres par pages de 20 | tape 11 fois un mauvais mot de passe |
+| Formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page | connecte-toi et regarde l'adresse |
+| Accueil | 10 corrections après une relecture : chargement, pannes, clavier, recherche par ville | `npm run demo:lent` : le même site, avec un serveur ralenti |
+| Transitions et favoris | 10 transitions, un cœur pour garder une annonce | le cœur d'une annonce, puis « Mes favoris » dans le menu |
+| Logo | le M en points lumineux | l'onglet du navigateur |
+| Étape 5 : alertes | un e-mail au club pour une candidature, au joueur pour une réponse | réponds à une candidature, puis regarde le terminal |
+| Étape 4 : données personnelles | pages légales, télécharger ses données, supprimer son compte, joueurs dès 18 ans | « Profil », en bas de la page |
+| Étape 3 : vérifier les clubs | un admin valide les clubs, lit les signalements, retire une annonce, bloque un compte | compte admin, « Administration » |
+| Anglais | tout le site en deux langues | le bouton « English » |
+| Étape 2 : e-mails et compte | confirmer son adresse, mot de passe oublié, changer d'e-mail ou de mot de passe | « Mot de passe oublié » : le lien est dans le terminal |
+| Étape 1 | plus de mentions de l'école, des clubs inventés dans la démo | le bas de page |
+| Multisport | football, basket, volley, handball, avec un terrain par sport | les onglets du haut |
+| V2 | le site repris de zéro, avec les chasubles sur le terrain | l'onglet « Football » |
+
+Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accueil.md`.
+
 ## Le trajet d'une demande
 
 1. Tu es connecté et tu ouvres `offres.html`. Le navigateur lit `frontend/js/offres.js`.

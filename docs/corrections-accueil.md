@@ -5,6 +5,8 @@ MercaSport a été refait de zéro le 22 décembre : c'est la **V2**, sur la bra
 
 **Où on en est :** les étapes 1 à 6 de `A-FAIRE.md` sont faites. L'étape 7 (compléter le site) est commencée. L'étape 8 sera la mise en ligne.
 
+Depuis le 24 décembre, chaque changement est noté dans `README.md`, partie « Journal des étapes ». Ce document garde le détail de ce qui a été fait avant.
+
 ## Dans l'ordre
 
 | Ce qui a été fait | En bref | Commit |
