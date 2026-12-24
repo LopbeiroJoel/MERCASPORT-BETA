@@ -68,6 +68,12 @@ test('base et serveur : postes, divisions et messages d’erreur sont traduits',
   assert.deepEqual(messages.filter(message => !translated(message)), []);
 });
 
+test('un texte n’est traduit qu’une fois : deux lignes pour le même texte se contrediraient en silence', () => {
+  const keys = matches(read('frontend/js/en.js'), /^ {2}"((?:[^"\\]|\\.)*)": /gm);
+  assert.ok(keys.length > 500);
+  assert.deepEqual(keys.filter((key, i) => keys.indexOf(key) !== i), []);
+});
+
 test('les mots entre accolades sont les mêmes dans les deux langues', () => {
   const names = text => matches(text, /\{(\w+)\}/g).sort();
   for (const [french, english] of Object.entries(EN)) assert.deepEqual(names(english), names(french), french);

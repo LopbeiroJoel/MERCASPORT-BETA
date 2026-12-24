@@ -1,4 +1,4 @@
--- À appliquer après 011. Une annonce dit si l'équipe est féminine, masculine ou mixte.
+-- À appliquer après 015. Une annonce dit si l'équipe est féminine, masculine ou mixte.
 -- Les annonces déjà publiées gardent NULL (« non précisé ») : on ne devine pas à la place du club.
 -- Pour les nouvelles, le serveur demande toujours une réponse (POST /ads).
 BEGIN;

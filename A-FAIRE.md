@@ -1,12 +1,13 @@
 # MercaSport : ce qu'il reste à faire avant d'ouvrir le site
 
-## Avant de modifier main
+## Où en sont les branches
 
-Sur la branche d’intégration, le CV par sport, le menu et la discussion privée après acceptation sont raccordés. La liste de Thomas ci-dessous décrit son travail sur `v2` et garde son ordre de travail.
+Depuis le 24 décembre, `main` contient la V2 de Joel avec les équipes. La branche `v2` contient tout cela, et les étapes de Thomas en plus. Fusionner `v2` dans `main` n'a donc rien à raccorder, tant que personne n'écrit dans `main` entre-temps.
 
-- [ ] Finaliser la publication d’annonces par les joueurs et les écrans de la V1 encore absents, dont « À propos ».
+- [ ] Fusionner `v2` dans `main`, à deux, puis repartir de là chacun.
+- [ ] Mettre à jour la base de l'aperçu en ligne avant d'y publier cette version (voir « Prévisualisation Vercel » dans le [README](README.md)).
+- [ ] Finaliser la publication d’annonces par les joueurs.
 - [ ] Une fois Gmail autorisé par Joel, tester un envoi réel depuis la boîte MercaSport vers elle-même. Vérifier la réception et le passage au choix du mot de passe.
-- [ ] Reprendre les derniers changements de Joel et Thomas et vérifier les parcours ensemble avant la fusion dans `main`.
 
 Pour mettre à niveau une base déjà créée, suivre les migrations du [README](README.md). Ne jamais réinitialiser une base existante avec le script de démo.
 
@@ -105,6 +106,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] Postuler plus vite : le joueur voit le CV que le club recevra, et son message est déjà commencé.
 - [x] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche.
 - [x] Modifier une annonce : un club corrige l'équipe, le poste, la division, le titre ou la description sans la clôturer.
+- [x] Les équipes de Joel (effectif, calendrier, compositions, résultats, groupe), sa messagerie et sa recherche, dans le menu de `v2`.
 - [x] Retirer sa candidature : un joueur annule, et le club ne la voit plus. S'il l'avait acceptée, il est prévenu.
 - [ ] Une page par club : sa présentation (écrite dans le profil, jamais montrée aujourd'hui) et ses annonces ouvertes. Le nom du club y mène.
 - [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.

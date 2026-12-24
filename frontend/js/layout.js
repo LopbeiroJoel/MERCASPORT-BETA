@@ -2,7 +2,9 @@
 import { api } from "./api.js";
 import { el, showFailure, readMember, remember } from "./ui.js";
 import { t, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
-import { startMagnets, slideTab, menuFrom, unfoldSearch } from "./motion.js";
+import { startMagnets, slideTab, menuFrom } from "./motion.js";
+import { siteLinks } from "./search.js";
+import { createSearch } from "./search-box.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
 
@@ -18,6 +20,11 @@ addEventListener("pageshow", event => {
 });
 const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
 
+// L'adresse de cette page, pour y revenir après la connexion. L'espace équipe garde aussi son onglet (« #calendrier »).
+// Un lien d'invitation a un secret après le « # » : il n'est jamais recopié ici (voir js/teams.js).
+const teamTab = page === "equipes.html" && /^#(effectif|invitations|calendrier|composition|groupe)$/.test(location.hash) ? location.hash : "";
+const backHere = "?retour=" + encodeURIComponent(page + location.search + teamTab);
+
 function link(href, text, className) {
   const here = new URLSearchParams(location.search);
   const editing = page === "publier.html" && here.has("id");     // « Modifier l'annonce » n'est pas « Poster une offre »
@@ -25,27 +32,19 @@ function link(href, text, className) {
   return el("a", { href, class: className, "aria-current": current ? "page" : null }, text);
 }
 
-async function logout(event) {
-  const button = event.currentTarget;
-  button.disabled = true;
+let signingOut = false, logoutFailure;
+async function logout() {
+  if (signingOut) return;
+  signingOut = true;
+  logoutFailure?.remove();
   try {
     await api("POST", "/auth/logout");
     remember(false);
     location.href = "index.html";
   } catch (error) {
-    button.disabled = false;
-    menuError.textContent = error.message;
-    menuError.hidden = false;
+    signingOut = false;
+    logoutFailure = drawNotice(error.message);
   }
-}
-
-// La loupe du menu : elle mène à la page des offres, avec les mots cherchés dans l'adresse.
-function drawSearch() {
-  const input = el("input", { type: "search", name: "q", placeholder: t("Club, mot-clé"), "aria-label": t("Rechercher une offre"), maxlength: 100 });
-  const button = el("button", { type: "submit", "aria-label": t("Rechercher une offre") }, el("img", { src: "img/loupe.svg", alt: "" }));
-  const form = el("form", { class: "menu-search", role: "search", action: "offres.html" }, button, input);
-  unfoldSearch(form, button, input);
-  return form;
 }
 
 // Un visiteur n'a que le logo et le choix de langue : le reste porte la classe « members-only ».
@@ -53,13 +52,14 @@ const menuSports = el("ul", { class: "menu-sports" });
 const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
 const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
 const accountLink = el("div", { class: "account-link members-only" });
-const offersLink = link("offres.html", t("Voir les offres"));
-const actions = el("div", { class: "header-actions members-only" }, offersLink);
+const actions = el("div", { class: "header-actions members-only" }, link("offres.html", t("Voir les offres")));
 const tabList = el("ul", {});
+// La recherche : une loupe au bout des onglets sur ordinateur, un champ en haut du menu sur téléphone.
+const small = matchMedia("(max-width: 56rem)");        // la même taille que dans base.css
+const search = createSearch({ language: switchLanguage, logout }, small);
 
 function drawHeader() {
-  const menu = el("div", { class: "menu", id: "menu" },
-    menuSports, menuLinks, page !== "offres.html" ? drawSearch() : null, menuError);
+  const menu = el("div", { class: "menu", id: "menu" }, menuSports, menuLinks, menuError);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
     "aria-label": t("Menu principal"),
@@ -71,6 +71,8 @@ function drawHeader() {
   const languageButton = el("button", { type: "button", class: "link-button language", onclick: switchLanguage,
     lang: lang === "fr" ? "en" : "fr", "aria-label": language },
     el("span", {}, language), el("span", { class: "short" }, lang === "fr" ? "EN" : "FR"));
+  const sportsLine = el("div", { class: "wrap header-sports members-only" },
+    el("nav", { class: "tabs", "aria-label": "Sports" }, tabList));
   document.getElementById("site-header").replaceChildren(
     el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
       el("div", { class: "header-brand" },
@@ -79,38 +81,34 @@ function drawHeader() {
           el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport"))),
       actions,
       el("div", { class: "header-account" }, languageButton, accountLink)),
-    el("nav", { class: "wrap tabs members-only", "aria-label": "Sports" }, tabList));
+    sportsLine);
+
+  const placeSearch = () => (small.matches ? menu.prepend(search.form) : sportsLine.append(search.form));
+  small.addEventListener("change", placeSearch);
+  placeSearch();
 }
 
-// Une seule action principale pour chaque rôle : un joueur peut suivre ses candidatures,
-// un club peut publier. L'API contrôle ces droits à chaque demande.
-function drawAccountLinks(account) {
+// Une seule liste de liens (js/search.js) pour le bouton orange, le menu et la recherche, avec les droits du compte.
+// Le profil terminé, on revient où l'on était : la page est écrite dans le lien (« ?retour=offre.html?id=12 »).
+const keepReturn = href => ["offres.html", "offre.html", "sport.html"].includes(page) ? href + backHere : href;
+const navigation = () => siteLinks({ account: accountError ? undefined : account, sports, currentSport, keepReturn }, t);
+
+function drawAccountLinks() {
+  const links = navigation();
+  search.update(links);
   if (accountError) {
     showFailure(menuError, accountError, () => location.reload());
     menuLinks.replaceChildren();
     return;
   }
   if (!account) return;                                // un visiteur n'a pas de menu
-  const links = [];
-  const sport = currentSport ? "?sport=" + encodeURIComponent(currentSport) : "";
-  let primary = link("publier.html" + sport, t("Poster une offre"), "button");
-  accountLink.replaceChildren(link("profil.html", t("Profil"), "button quiet"));
-  if (account.incomplete) {
-    // Le profil terminé, on revient où l'on était : la page est écrite dans le lien (« ?retour=offre.html?id=12 »).
-    const back = ["offres.html", "offre.html", "sport.html"].includes(page) ? "?retour=" + encodeURIComponent(page + location.search) : "";
-    primary = link("mon-parcours.html" + back, t("Terminer mon profil"), "button");
-  } else if (account.role === "player") {
-    primary = link("candidatures.html", t("Mes candidatures"), "button");
-    links.push(link("mon-parcours.html", t("Mon CV sportif")));
-  } else if (account.role === "admin") {
-    primary = link("admin.html", t("Administration"), "button");
-  } else if (account.role === "club") {
-    links.push(link("club.html", t("Mes annonces")));
-  }
-  links.push(link("offres.html?favoris=1", t("Mes favoris")),
-    el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
-  actions.replaceChildren(primary, offersLink);
-  menuLinks.replaceChildren(...links);
+  const group = name => links.filter(item => item.slot === name);
+  actions.replaceChildren(...group("main").map(item => link(item.href, item.label, "button")),
+    ...group("offers").map(item => link(item.href, item.label)));
+  accountLink.replaceChildren(...group("account").map(item => link(item.href, item.label, "button quiet")));
+  menuLinks.replaceChildren(...group("menu").map(item => item.action === "logout"
+    ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
+    : link(item.href, item.label)));
   menuError.hidden = true;
 }
 
@@ -129,13 +127,12 @@ function drawTabs() {
   if (sports.length) slideTab(tabList);
 }
 
-drawHeader();
-
 const footer = el("div", { class: "wrap footer-inner" },
   el("div", {},
     el("p", { class: "wordmark" }, el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), "MercaSport"),
     el("p", {}, t("Le mercato du sport amateur."))),
   el("p", { class: "footer-links" },
+    el("a", { href: "a-propos.html" }, t("Qui sommes-nous ?")),
     el("a", { href: "confidentialite.html" }, t("Confidentialité")),
     el("a", { href: "mentions-legales.html" }, t("Mentions légales"))));
 document.getElementById("site-footer").append(footer);
@@ -163,6 +160,7 @@ export async function loadSports() {
     sportsError = error.message;
   }
   drawTabs();
+  search.update(navigation());
   return sports;
 }
 
@@ -181,8 +179,11 @@ export function whenSportsReady(box, start) {
 
 // Le message, si le serveur n'a pas pu dire qui est connecté. Sinon, « account » vide veut bien dire « visiteur ».
 export let accountError = null;
+// Qui est connecté : undefined tant que le serveur n'a pas répondu, null pour un visiteur.
+export let account;
+drawHeader();
 
-// Les pages attendent « account » (qui est connecté, null = visiteur) et « sports ».
+// Les pages attendent « account » et « sports ».
 // Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
 // La liste des sports est réservée aux comptes : on ne la demande pas pour un visiteur.
 const [me, , site] = await Promise.all([
@@ -190,13 +191,13 @@ const [me, , site] = await Promise.all([
   known ? loadSports() : null,
   api("GET", "/site").catch(() => ({ demo: false, contact: "" })),
 ]);
-export let account = me;
+account = me;
 if (!accountError) {
   root.classList.toggle("member", Boolean(account));
   remember(Boolean(account));
 }
 if (account && !known) await loadSports();
-drawAccountLinks(account);
+drawAccountLinks();
 startMagnets();
 if (!account && !root.classList.contains("open")) await closePage();
 
@@ -212,7 +213,7 @@ function closePage() {
   } else {
     // Déjà connecté ici un jour : la personne a un compte, elle va tout droit à la connexion. Sinon, à la page d'entrée.
     // Dans les deux cas, elle arrive ensuite sur la page qu'elle voulait ouvrir.
-    location.replace(`${known ? "connexion" : "index"}.html?retour=${encodeURIComponent(page + location.search)}`);
+    location.replace((known ? "connexion.html" : "index.html") + backHere);
   }
   return new Promise(() => {});                        // jamais finie : le script de la page, qui l'attend, ne démarre pas
 }
@@ -223,7 +224,7 @@ export async function refreshAccount() {
   const updated = await api("GET", "/auth/me").catch(() => null);
   if (!updated) return;
   account = updated;
-  drawAccountLinks(account);
+  drawAccountLinks();
 }
 
 // Une suppression de compte reste sur la page de confirmation, avec le menu d'un visiteur.
@@ -237,8 +238,9 @@ export function clearAccount() {
 
 // Un bandeau en haut de chaque page, quand il reste quelque chose à faire sur le compte.
 function drawNotice(...content) {
-  document.getElementById("main").prepend(
-    el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, el("p", {}, ...content))));
+  const notice = el("div", { class: "notice", role: "status" }, el("div", { class: "wrap" }, el("p", {}, ...content)));
+  document.getElementById("main").prepend(notice);
+  return notice;
 }
 
 // Tant que le club n'est pas validé par un admin : ses annonces sont invisibles, il doit le savoir.
@@ -259,14 +261,44 @@ document.querySelectorAll("[data-contact]").forEach(link => {
   link.textContent = site.contact;
 });
 
-// En démo seulement (« npm run demo ») : prévenir que rien n'est réel.
+// En démo seulement, prévenir que rien n'est réel.
 if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs et les annonces sont fictifs.")));
+
+// L'aperçu en ligne (backend/preview.js) : les comptes sont fictifs, et partagés par tous ceux qui ont le lien.
+const privacyHint = t("Les messages sont conservés. Toute personne ayant le lien peut utiliser ces comptes. Utilise uniquement des données fictives.");
+if (site.previewPersistent && account) {
+  const coach = account.email === "joel@mercasport.example";
+  const person = account.role === "club" ? t("Club") : coach ? t("Entraîneur") : t("Joueur");
+  drawNotice(el("strong", {}, t("Démo partagée"), ", ", person, ". "),
+    ...(coach ? [] : [el("a", { href: "messages.html" }, t("Messagerie privée")), ", "]),
+    el("a", { href: "equipes.html#groupe" }, t("Discussion de groupe")),
+    ["messages.html", "equipes.html", "candidatures.html", "club.html"].includes(page) ? ". " + privacyHint : null);
+}
+
+// L'aperçu partagé ne doit jamais demander de vrais identifiants.
+if (site.preview && !account) {
+  if (page === "connexion.html") {
+    const form = document.getElementById("form");
+    const choose = (label, user) => el("button", { type: "button", class: "button quiet", onclick: () => {
+      form.elements.email.value = user + "@mercasport.example";
+      form.elements.password.value = "mercasport";
+      form.requestSubmit();
+    } }, label);
+    const hint = site.previewPersistent ? privacyHint : t("Démo partagée. Utilise uniquement des données fictives. Les essais sont temporaires.");
+    form.before(el("p", {}, hint),
+      ...(site.previewPersistent ? [el("p", {}, t("Pour tester le chat privé à deux, choisissez un joueur et un club sur deux appareils ou dans deux navigateurs distincts."))] : []),
+      el("p", {}, choose(t("Essayer comme joueur"), "thomas"), " ",
+        choose(t("Essayer comme entraîneur"), "joel"), " ", choose(t("Essayer comme club"), "reveil")));
+  } else if (["inscription.html", "mot-de-passe-oublie.html"].includes(page)) {
+    drawNotice(t("Aucun e-mail ne part de cette démo. "), link("connexion.html" + location.search, t("Essayer avec un compte fictif")));
+  }
+}
 
 // À appeler en haut d'une page réservée à un rôle, ou qui a besoin d'un profil complet : renvoie false et redirige si besoin.
 // Être connecté est déjà vérifié plus haut, pour toutes les pages.
 export function requireAccount(role) {
   if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) {
-    location.replace("mon-parcours.html?retour=" + encodeURIComponent(page + location.search));
+    location.replace("mon-parcours.html" + backHere);
   } else if (role && account.role !== role) location.replace("index.html");
   else return true;
   return false;

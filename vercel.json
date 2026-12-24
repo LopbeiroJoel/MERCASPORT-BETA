@@ -1,6 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/mercasport.js": {
+      "includeFiles": "{backend/preview.key,database/**/*.sql,node_modules/@electric-sql/pglite/dist/*.{data,wasm}}",
+      "excludeFiles": "frontend/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/(.*)", "destination": "/api/mercasport" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

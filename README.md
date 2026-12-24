@@ -22,7 +22,9 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Compte de démo | E-mail | Mot de passe |
 |---|---|---|
-| Joueur | `thomas@mercasport.example` | `mercasport` |
+| Joueur, dans une équipe | `thomas@mercasport.example` | `mercasport` |
+| Entraîneur de cette équipe | `joel@mercasport.example` | `mercasport` |
+| Club de cette équipe | `reveil@mercasport.example` | `mercasport` |
 | Club de football | `cerf-volant@mercasport.example` | `mercasport` |
 | Club multisport | `ill@mercasport.example` | `mercasport` |
 | Club en attente | `trois-ponts@mercasport.example` | `mercasport` |
@@ -33,6 +35,14 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 Chaque étape et chaque changement a son entrée ici, **la plus récente en haut** : ce qui change, comment l'essayer, où c'est dans le code.
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
+
+### 24 décembre 2026 : les équipes de Joel rejoignent `v2`
+
+- **Ce qui change :** chaque équipe a son espace : l'effectif, les invitations, un calendrier, les compositions, les résultats et une discussion de groupe. S'ajoutent une messagerie privée, une recherche sur tout le site et la page « Qui sommes-nous ? ». Le menu reste celui de `v2`, avec ces pages dedans. La recherche est une loupe au bout des onglets des sports sur ordinateur, et un champ en haut du menu sur téléphone.
+- **Toujours fermé sans compte :** toutes ces pages demandent d'être connecté, sauf « Qui sommes-nous ? ». Un lien d'invitation ouvert sans compte mène à l'inscription, puis à l'onglet « Invitations ».
+- **Pour essayer :** compte « Entraîneur », les trois traits, « Mon espace équipe ». Puis compte joueur, « Messagerie privée ». Et la loupe : tape « compo ».
+- **Dans le code :** le [guide des équipes](docs/teams.md), le [guide du calendrier](docs/calendar.md) et le [vocabulaire](GLOSSARY.md). Le bouton orange, le menu et la recherche lisent la même liste de liens, dans `frontend/js/search.js`.
+- **Si tu as déjà une base de données :** Joel et Thomas avaient chacun une migration 012 et une 013. Celles de Joel gardent leur numéro (012 à 015). Celles de Thomas s'appellent maintenant 016 et 017. Suis « Avec une vraie base PostgreSQL », plus bas. La base de l'aperçu en ligne est à mettre à jour aussi : voir « Prévisualisation Vercel ».
 
 ### 24 décembre 2026 : retirer sa candidature
 
@@ -58,15 +68,15 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
 - **Ce qui change :** un club corrige une annonce déjà publiée (équipe, poste, division, pied fort, titre, description) sans la fermer. L'annonce affiche alors « Modifiée ». Les joueurs qui avaient déjà postulé le voient dans « Mes candidatures », et un admin le voit sur un signalement. Sur téléphone, les liens sous chaque annonce du club sont plus grands. Dans le formulaire, le nom des divisions n'est plus coupé.
 - **Pour essayer :** compte « Club de football », « Mes annonces » dans le menu, puis « Modifier l'annonce » sous « On cherche un buteur en D4 ». Ensuite, compte joueur, « Mes candidatures ».
-- **Dans le code :** le même formulaire sert à publier et à modifier (`frontend/publier.html`, `frontend/js/publier.js`) ; `PUT /ads/:id` dans `backend/routes/ads.js` ; la date dans `ads.edited_at` (`database/v2/013_ad_edits.sql`). Les règles sont dans « Modifier une annonce ».
-- **Si tu as déjà une base de données :** il lui manque la migration 013, voir « Avec une vraie base PostgreSQL », plus bas.
+- **Dans le code :** le même formulaire sert à publier et à modifier (`frontend/publier.html`, `frontend/js/publier.js`) ; `PUT /ads/:id` dans `backend/routes/ads.js` ; la date dans `ads.edited_at` (`database/v2/017_ad_edits.sql`). Les règles sont dans « Modifier une annonce ».
+- **Si tu as déjà une base de données :** il lui manque la migration 017, voir « Avec une vraie base PostgreSQL », plus bas.
 
 ### 24 décembre 2026 : équipe féminine, masculine ou mixte
 
 - **Ce qui change :** un club dit pour quelle équipe il recrute quand il publie, c'est obligatoire. Les listes, le détail d'une annonce et la bulle du terrain l'affichent, et la page des offres a un filtre « Équipe ». Les filtres sont maintenant sur deux lignes sur ordinateur.
 - **Pour essayer :** compte joueur, « Voir les offres », filtre « Équipe » sur « Féminine ». Puis compte « Club de football », « Poster une offre ».
-- **Dans le code :** la colonne `ads.team_kind` (`database/v2/012_team_kind.sql`), qui vaut `women`, `men` ou `mixed` ; la règle et le filtre `team` dans `backend/routes/ads.js` ; les mots affichés dans `frontend/js/ui.js` (`TEAMS` et `teamLevel`).
-- **Si tu as déjà une base de données :** il lui manque la migration 012, voir « Avec une vraie base PostgreSQL », plus bas. Les annonces déjà publiées restent sans réponse : le site n'affiche rien, et elles n'apparaissent dans aucun des trois filtres, jusqu'à ce que le club les modifie.
+- **Dans le code :** la colonne `ads.team_kind` (`database/v2/016_team_kind.sql`), qui vaut `women`, `men` ou `mixed` ; la règle et le filtre `team` dans `backend/routes/ads.js` ; les mots affichés dans `frontend/js/ui.js` (`TEAMS` et `teamLevel`).
+- **Si tu as déjà une base de données :** il lui manque la migration 016, voir « Avec une vraie base PostgreSQL », plus bas. Les annonces déjà publiées restent sans réponse : le site n'affiche rien, et elles n'apparaissent dans aucun des trois filtres, jusqu'à ce que le club les modifie.
 
 ### 24 décembre 2026 : postuler avec son CV
 
@@ -121,7 +131,10 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `013_ad_edits.sql` |
+| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `017_ad_edits.sql` |
+| Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
+| Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
+| Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
@@ -133,7 +146,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
 | Publier ou modifier une annonce (un seul formulaire) | `frontend/publier.html`, `frontend/js/publier.js`, `backend/routes/ads.js` |
-| Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/012_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
+| Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/016_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
 | La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
@@ -144,6 +157,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les adresses de l'API | `backend/routes/` |
 | L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
+| Les liens du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
 | La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
@@ -151,6 +165,21 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | La page d'entrée, pour une personne sans compte | la première partie de `frontend/index.html`, `frontend/js/accueil.js` |
 | La fermeture du site aux visiteurs | `closePage` dans `frontend/js/layout.js`, `requireLogin` dans `backend/auth.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
+
+## Prévisualisation Vercel
+
+Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
+
+Sur cette branche et dans l’environnement Preview uniquement, le serveur lit le secret `MERCASPORT_PREVIEW_DATABASE_URL`. Celui-ci vise la base Neon isolée `mercasport_chat_test` du projet `MercaSport-v2-chat-test`. Deux instances Vercel retrouvent les mêmes messages. Les données persistent après un déploiement, qui demande de se reconnecter. Les comptes sont partagés. Utiliser uniquement des données fictives. Les e-mails, la création de comptes, les modifications de profil et l’export personnel sont désactivés sur cette démo partagée.
+
+Le compte de service `mercasport_chat_app` reçoit les droits de [preview-access.sql](database/preview-access.sql) après installation du schéma et des deux jeux de données fictives. Ce script est réservé au projet de test et n’est jamais lancé par le serveur. La connexion passe par le pool Neon avec vérification du certificat TLS. Le serveur refuse une cible différente ou la présence du secret en dehors de cette prévisualisation. En l’absence du secret, le mode de démonstration local en mémoire reste disponible. Le champ `previewPersistent` de `GET /site` permet de distinguer les deux modes.
+
+**Avant d'y publier cette version, la base `mercasport_chat_test` est à mettre à jour.** Elle s'arrête à la migration 015 : sans la suite, la page des offres répond par une erreur. Deux étapes, avec le propriétaire de la base :
+
+1. `npm run db:setup -- --after-015`, avec l'adresse de cette base dans `DATABASE_URL_V2` le temps de la commande ;
+2. relancer [preview-access.sql](database/preview-access.sql), qui ajoute les droits pour modifier une annonce et retirer une candidature.
+
+Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
 
 ## Les tables
 
@@ -200,10 +229,11 @@ de joueurs non bloqués. Pour afficher une annonce, utiliser `visible_club_sport
 ## Le site est fermé aux visiteurs
 
 **Il faut un compte pour tout.** Sans être connecté, on voit seulement la page d'entrée (`index.html`), l'inscription, la connexion,
-le mot de passe oublié et les pages légales. Le menu disparaît aussi : il ne reste que le logo et le choix de langue.
+le mot de passe oublié, « Qui sommes-nous ? » et les pages légales. Le menu disparaît aussi : il ne reste que le logo et le choix de langue.
 
 - **Une page est fermée d'office.** Pour l'ouvrir à tous, il faut écrire `<html lang="fr" class="open">` dans son HTML. `tests/pages.test.js` garde la liste des pages ouvertes : en ajouter une par erreur fait échouer `npm test`.
-- **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse). C'est `closePage`, dans `frontend/js/layout.js`.
+- **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse) et le même onglet de l'espace équipe. C'est `closePage`, dans `frontend/js/layout.js`.
+- **Un lien d'invitation dans une équipe** contient un secret après le `#`. `frontend/js/teams.js` le garde dans l'onglet, 15 minutes au plus, le temps de se connecter. Il n'est jamais recopié dans l'adresse de retour.
 - **Le serveur refuse aussi** (`requireLogin` et `requireRole`, dans `backend/auth.js`) : cacher une page ne suffirait pas, car on peut interroger l'API sans passer par le site. Un test essaie toutes les adresses de l'API sans compte.
 - **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide.
 
@@ -275,6 +305,8 @@ et une phrase pour l'admin qui lit un signalement, car le texte signalé n'est p
 | Signalements | 10 en 24 heures | compte |
 | E-mails « le club a répondu » | 2 en 24 heures | candidature |
 | E-mails « nouvelle candidature » | 2 en 24 heures | joueur et annonce |
+| Messages, privés ou de groupe | 90 par minute | compte |
+| Invitations et demandes pour rejoindre une équipe | 60 par heure | compte |
 
 Le compteur est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
 écrite : on garde son **empreinte**, calculée avec la clé secrète `LIMIT_SECRET`. Les empreintes qui ne servent plus sont
@@ -379,6 +411,8 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `POST /auth/login`, `/auth/logout` | tous | ouvrir ou fermer la session |
 | `GET /onboarding?sport=football`, `PUT /onboarding` | joueur ou club | lire ou enregistrer un CV, inscrire le club et sa première équipe |
 | `GET /applications/:id/messages`, `POST /applications/:id/messages` | joueur et club concernés | discuter après acceptation de la candidature |
+| `GET /my/conversations` | joueur ou club | ses discussions privées, avec les messages non lus |
+| `GET /my/teams`, `/teams/...` | membres de l'équipe | l'effectif, les invitations, le calendrier, les compositions, les résultats et le groupe : voir le [guide des équipes](docs/teams.md) et le [guide du calendrier](docs/calendar.md) |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
 | `POST /auth/verify-email` | détenteur du lien | confirmer un changement d'adresse |
 | `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
@@ -410,7 +444,10 @@ Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas
 
 `npm test` crée une base temporaire et vérifie l'API, y compris qu'un club ne peut pas lire
 les candidatures d'un autre. Aucun e-mail ne part : les tests lisent les liens dans une liste.
-Il vérifie aussi que chaque texte existe en anglais.
+Il vérifie aussi que chaque texte existe en anglais, et que chaque adresse de l'API refuse un visiteur.
+
+`npm run test:postgres` lance quelques demandes en même temps sur un vrai PostgreSQL. Il faut Docker, un programme
+qui fait tourner une base jetable sur ton ordinateur.
 
 ## Avec une vraie base PostgreSQL
 
@@ -419,20 +456,37 @@ Une **migration** est un fichier SQL numéroté qui ajoute une nouveauté à une
 Une seule commande suffit : elle installe toutes les migrations qui suivent celle que tu indiques.
 
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
-2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
-   et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010, 011, 012 puis 013, en une transaction.
-   Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
-   Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
-   La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
-   Pour les installations déjà en 009, 010, 011 ou 012, indique respectivement `--after-009`, `--after-010`, `--after-011` ou `--after-012`. La migration 010 relie les messages aux candidatures du site, la 011 gère les échéances et quotas par sport, la 012 ajoute l'équipe (féminine, masculine ou mixte) aux annonces, et la 013 la date de modification d'une annonce.
-   La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
-   Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
-   du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
-   Les comptes préexistants sans identifiants de connexion ne reçoivent aucun mot de passe automatique.
+2. Choisis la commande qui correspond à ta base :
+
+   | Ta base | Commande |
+   |---|---|
+   | vide | `npm run db:setup` |
+   | déjà installée ; la dernière migration est par exemple la 011 | `npm run db:setup -- --after-011` (de `007` à `016`) |
+   | une V2 qui a seulement les migrations 001 à 005, avec un schéma public disponible | `npm run db:setup -- --existing-v2` |
+
+   Tout s'installe en une seule **transaction** : si une étape échoue, rien n'est modifié. Fais une sauvegarde
+   avant de toucher à une base partagée.
 3. `npm start`.
 
 Pour tester avec des données fictives, utilise `npm run demo` sur ton ordinateur. Aucun accès à ta base distante n'est nécessaire.
+
+| Migration | Ce qu'elle ajoute |
+|---|---|
+| 007 | un CV par sport |
+| 008 | tous les postes d'un joueur ; le poste secondaire déjà choisi est repris |
+| 009 | les jours disponibles, les motivations et le palmarès, vides au départ |
+| 010 | la discussion après une candidature acceptée |
+| 011 | la durée des annonces, et la limite par sport |
+| 012 | les équipes : invitations, discussion de groupe, réponses et blocages |
+| 013 | le calendrier |
+| 014 | les compositions |
+| 015 | les résultats |
+| 016 | l'équipe d'une annonce : féminine, masculine ou mixte |
+| 017 | la date de modification d'une annonce |
+
+Pour les trois champs de la migration 009 (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
+du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
+Les comptes préexistants sans identifiants de connexion ne reçoivent aucun mot de passe automatique.
 
 Sur Vercel, ajoute `DATABASE_URL_V2` et `LIMIT_SECRET` dans les variables du projet. Sans elles, la V2 ne démarre pas.
 `LIMIT_SECRET` est une clé à créer toi-même : la commande est dans `.env.example`. Sur ton ordinateur, elle est facultative.
@@ -507,4 +561,5 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 - L'e-mail « un joueur a retiré sa candidature » ne dit pas lequel, car nos e-mails ne donnent jamais de nom. Un club qui avait accepté plusieurs joueurs doit regarder qui reste dans sa liste.
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
-- La messagerie privée est accessible depuis une candidature acceptée. Les conversations de groupe restent à développer.
+- Une personne invitée dans une équipe par un lien, et qui crée son compte, doit rouvrir ce lien après son inscription : le secret du lien ne quitte pas l'onglet où elle l'a ouvert.
+- La messagerie privée s'ouvre seulement après une candidature acceptée.

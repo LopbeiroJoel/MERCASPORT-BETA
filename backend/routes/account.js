@@ -1,7 +1,7 @@
 // Compte : connexion, déconnexion, profil, e-mail et mot de passe.
 const express = require('express');
 const {
-  hashPassword, checkPassword, openSession, closeSession, closeSessions, requireRole, requireLogin,
+  hashPassword, checkPassword, closeSessions, requireRole, requireLogin,
   createToken, linkToken, LINK_EXPIRED,
 } = require('../auth');
 const { HttpError, text, email, password, website, sportFields } = require('../validate');
@@ -12,7 +12,7 @@ const { network } = require('../limits');
 const langOf = req => req.acceptsLanguages('fr', 'en') || 'fr';
 
 // sendLink envoie un e-mail avec un lien : voir backend/mail.js. limits compte les essais : voir backend/limits.js.
-module.exports = (pool, sendLink, limits) => {
+module.exports = (pool, sendLink, limits, { openSession, closeSession }) => {
   const router = express.Router();
   let fakeHash; // sert à répondre aussi lentement quand l'e-mail n'existe pas
 

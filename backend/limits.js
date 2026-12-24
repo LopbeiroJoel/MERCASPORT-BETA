@@ -10,6 +10,8 @@ const DAY = 24 * HOUR;
 // max : les essais autorisés. minutes : la durée comptée, à partir du premier essai.
 // Si une durée change, changer aussi le message de la route et la page confidentialite.html.
 const LIMITS = {
+  teamInvite:        { max: 60, minutes: HOUR },
+  chat:              { max: 90, minutes: 1 },
   login:             { max: 10, minutes: 15 },     // mauvais mot de passe : une adresse IP sur un e-mail
   loginAddress:      { max: 50, minutes: 15 },     // mauvais mot de passe : une adresse IP sur tous les e-mails
   password:          { max: 10, minutes: 15 },     // « mot de passe actuel », dans le profil
@@ -47,8 +49,7 @@ function network(ip = '') {
   return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(':');
 }
 
-function createLimits(pool) {
-  const secret = readSecret();
+function createLimits(pool, { secret = readSecret() } = {}) {
   const fingerprint = (kind, who) => createHmac('sha256', secret).update(JSON.stringify([kind, who])).digest('hex');
 
   // Compte un essai, puis dit s'il y en a trop : if (await tooMany('register', network(req.ip))) ...

@@ -187,6 +187,12 @@ export function onSubmit(form, send) {
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
   const allowed = ["index", "offre", "offres", "sport", "profil"];
+  if (role === "club" || role === "player") {
+    allowed.push("messages");
+    // Les liens d'invitation contiennent un secret. Seuls les onglets publics
+    // de l'espace équipe peuvent apparaître dans l'adresse de retour.
+    if (/^equipes\.html(?:\?[^#\s]*)?(?:#(?:effectif|invitations|calendrier|composition|groupe))?$/.test(wanted)) return wanted;
+  }
   if (role === "club") allowed.push("club", "publier", "mon-parcours");
   if (role === "player") allowed.push("candidatures", "mon-parcours");
   if (role === "admin") allowed.push("admin");

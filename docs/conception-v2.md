@@ -12,7 +12,7 @@ Document initial validé par Thomas le 22 décembre 2026.
 - Joueur : inscription, recherche d'offres avec filtres, détail d'une offre, profil, candidature, suivi et retrait de ses candidatures.
 - Club : publication et modification d'une annonce, lecture des candidatures, accepter ou refuser, clôturer une annonce.
 
-**Hors V2** : messagerie, annonces de joueurs, CV sportif, page À propos.
+**Évolution du périmètre**. La branche d’intégration inclut désormais le CV sportif, la page Qui sommes-nous, les discussions et les [outils d’équipe](teams.md). La publication d’offres par les joueurs reste à finaliser.
 La modération et l'administration étaient aussi écartées au départ ; l'étape 3 les a ajoutées.
 
 **Approches envisagées**

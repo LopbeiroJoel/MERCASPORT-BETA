@@ -6,7 +6,7 @@ const { OPEN_DAYS, IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads')
 
 const PAGE_SIZE = 20;          // le nombre d'offres par page
 const MAX_FAVORITES = 500;     // le nombre de favoris qu'on accepte de chercher d'un coup
-const TEAM_KINDS = ['women', 'men', 'mixed'];   // équipe féminine, masculine ou mixte : les mêmes valeurs que dans 012_team_kind.sql
+const TEAM_KINDS = ['women', 'men', 'mixed'];   // équipe féminine, masculine ou mixte : les mêmes valeurs que dans 016_team_kind.sql
 
 // Le même début de requête sert à la liste et au détail.
 // Le détail conserve les annonces clôturées ou expirées. Le retrait par

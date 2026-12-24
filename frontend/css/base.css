@@ -157,7 +157,7 @@ form + p { margin-top: 1.5rem; }
 .form-success { margin-top: 1rem; color: var(--gazon); font-weight: 620; }
 
 /* ----- Menu ----- */
-#site-header { min-height: 6.95rem; border-bottom: 1px solid var(--ligne); }
+#site-header { min-height: calc(7rem + 1px); border-bottom: 1px solid var(--ligne); }
 html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visiteur n'a ni onglets ni menu : une seule ligne */
 .header-inner {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
@@ -238,7 +238,9 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
   .header-actions { font-size: 0.875rem; gap: 0.75rem; }
 }
 
-/* ----- Onglets des sports ----- */
+/* ----- La ligne des sports : les onglets, et la loupe au bout sur ordinateur ----- */
+.header-sports { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.header-sports .tabs { min-width: 0; }
 /* Les marges négatives alignent le premier mot sur le logo et recouvrent le trait du menu. */
 /* min-height : la place des onglets est gardée pendant qu'ils arrivent du serveur. */
 .tabs ul { display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -1.1rem -1px; min-height: 2.65rem; }
@@ -252,6 +254,37 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
 /* L'onglet ouvert prend la couleur du sol : il se prolonge dans le terrain juste en dessous. */
 .tabs a[aria-current="page"] { background: var(--sol); color: var(--texte-sol); }
 @media (max-width: 40rem) { .tabs a { padding-inline: 0.55rem; font-size: 0.97rem; } .tabs ul { gap: 0; margin-inline: -0.55rem; } }
+
+/* ----- La recherche du site : les rubriques, les actions et les offres (js/search-box.js) ----- */
+/* Sur ordinateur, une loupe se déroule en champ de texte vers la gauche (js/motion.js). */
+.site-search { position: relative; flex: none; width: 2.75rem; height: 2.75rem; }
+.site-search button {
+  position: absolute; z-index: 2; top: 0; right: 0; width: 2.75rem; height: 2.75rem;
+  padding: 0.75rem; border: 0; border-radius: var(--rayon); background: none; cursor: pointer;
+}
+.site-search button:hover { background: var(--fond-doux); }
+.site-search.open button:hover { background: none; }
+.site-search img { display: block; width: 100%; height: 100%; }
+.site-search input[role="combobox"] {
+  position: absolute; z-index: 1; top: 0; right: 0; width: 18rem; height: 2.75rem; padding-right: 2.9rem;
+  clip-path: inset(0 0 0 calc(100% - 2.75rem) round var(--rayon)); opacity: 0; pointer-events: none;
+}
+.site-search.open input[role="combobox"] { clip-path: inset(0 round var(--rayon)); opacity: 1; pointer-events: auto; }
+.site-search.open input:focus-visible { outline-offset: -3px; }
+#site-options {
+  position: absolute; z-index: 8; top: calc(100% + 0.5rem); right: 0;
+  width: 23rem; max-height: min(24rem, 60dvh); overflow-y: auto; padding: 0.375rem;
+  border: 1px solid var(--ligne); border-radius: var(--rayon); background: var(--fond);
+  box-shadow: 0 0.5rem 1.5rem rgb(18 50 38 / 0.12);
+}
+#site-options li { min-height: 2.75rem; padding: 0.6rem 0.75rem; border-radius: var(--rayon); cursor: pointer; }
+#site-options li:hover { background: var(--fond-doux); }
+#site-options li[aria-selected="true"] { color: var(--fond); background: var(--gazon); }
+/* Dans le menu du téléphone, le champ est déjà ouvert, et ses réponses prennent la place des liens. */
+.menu .site-search { width: 100%; height: auto; }
+.menu .site-search input[role="combobox"] { position: static; width: 100%; }
+.menu #site-options { position: static; width: auto; max-height: none; margin-top: 0.5rem; padding: 0; border: 0; box-shadow: none; }
+.menu:has(#site-options:not([hidden])) :is(.menu-sports, .menu-links) { display: none; }
 
 /* ----- Bandeau : adresse e-mail à confirmer ----- */
 .notice { background: var(--fond-doux); border-bottom: 3px solid var(--chasuble); }

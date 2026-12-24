@@ -218,13 +218,19 @@ const OPEN_ROUTES = [
 ];
 
 test('site fermé : sans compte, toutes les autres adresses du serveur refusent', async () => {
-  // Les adresses sont lues dans le code : une nouvelle route oubliée fait échouer ce test.
+  // Les adresses sont lues dans les routeurs d'Express : une nouvelle route oubliée fait échouer ce test.
   const folder = path.join(__dirname, '../backend/routes');
-  const routes = fs.readdirSync(folder).flatMap(file =>
-    [...fs.readFileSync(path.join(folder, file), 'utf8').matchAll(/router\.(get|post|put|patch|delete)\('([^']+)'/g)]
-      .map(([, method, url]) => [method.toUpperCase(), (file === 'admin.js' ? '/admin' : '') + url]));
+  const routes = fs.readdirSync(folder).flatMap(file => {
+    const router = require(path.join(folder, file))(db, async () => {}, {}, {});
+    return router.stack.filter(layer => layer.route).flatMap(({ route }) =>
+      Object.keys(route.methods).flatMap(method => [route.path].flat()
+        .map(url => [method.toUpperCase(), (file === 'admin.js' ? '/admin' : '') + url])));
+  });
   const names = routes.map(route => route.join(' '));
-  assert.ok(names.length > 35);
+  assert.ok(names.length > 60);
+  for (const name of ['GET /teams/:teamId/messages', 'PUT /teams/:teamId/events/:eventId/score', 'DELETE /applications/:id', 'PATCH /admin/ads/:id']) {
+    assert.ok(names.includes(name), name);
+  }
   assert.deepEqual(OPEN_ROUTES.filter(name => !names.includes(name)), []);
   for (const [method, url] of routes) {
     if (OPEN_ROUTES.includes(`${method} ${url}`)) continue;
@@ -1267,13 +1273,19 @@ test('retirer une candidature acceptée : le club est prévenu, et la discussion
     return id;
   };
   const appId = await applyAccepted();
-  const chat = (who, id, body) => call(body ? 'POST' : 'GET', `/applications/${id}/messages`, { who, body: body && { body } });
-  assert.equal((await chat('club', appId, 'Rendez-vous mardi à 19 h.')).status, 201);
-  assert.equal((await chat('undecided', appId, 'Entendu, à mardi.')).status, 201);
+  const chat = (who, id, body, reply_to) => call(body ? 'POST' : 'GET', `/applications/${id}/messages`, { who, body: body && { body, reply_to } });
+  const inbox = async who => (await call('GET', '/my/conversations', { who })).body.conversations.filter(item => item.application_id === appId);
+  // Chacun répond à l'autre : les messages se citent dans les deux sens.
+  const first = await chat('club', appId, 'Rendez-vous mardi à 19 h.');
+  assert.equal(first.status, 201);
+  const answer = await chat('undecided', appId, 'Entendu, à mardi.', first.body.id);
+  assert.equal(answer.status, 201);
+  assert.equal((await chat('club', appId, 'Parfait.', answer.body.id)).status, 201);
+  for (const who of ['club', 'undecided']) assert.equal((await inbox(who)).length, 1);
   const threads = async () => (await db.query(`SELECT count(DISTINCT c.id)::int AS threads, count(m.id)::int AS messages
     FROM mercasport_v2.conversations c LEFT JOIN mercasport_v2.messages m ON m.conversation_id = c.id
     WHERE c.site_application_id = $1`, [appId])).rows[0];
-  assert.deepEqual(await threads(), { threads: 1, messages: 2 });
+  assert.deepEqual(await threads(), { threads: 1, messages: 3 });
 
   const mails = await mailsDuring(async () => assert.equal((await call('DELETE', '/applications/' + appId, { who: 'undecided' })).status, 200));
   assert.deepEqual(mails.map(mail => mail.to), ['club@test.fr']);
@@ -1284,6 +1296,7 @@ test('retirer une candidature acceptée : le club est prévenu, et la discussion
 
   assert.deepEqual(await threads(), { threads: 0, messages: 0 });
   for (const who of ['undecided', 'club']) {
+    assert.deepEqual(await inbox(who), []);
     assert.equal((await chat(who, appId)).status, 404);
     assert.equal((await chat(who, appId, 'Tu es là ?')).status, 404);
   }

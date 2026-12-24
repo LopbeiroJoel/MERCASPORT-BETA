@@ -3,24 +3,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const pool = require('../backend/db');
-const { installSite } = require('./site-database');
+const { installSite, RESUME } = require('./site-database');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
 
 async function main() {
-  const steps = {
-    '--existing-v2': 'existingV2', '--after-007': 'after007', '--after-008': 'after008',
-    '--after-009': 'after009', '--after-010': 'after010', '--after-011': 'after011',
-    '--after-012': 'after012',
-  };
+  // Sans option : une base vide. --existing-v2 : une base qui a les migrations 001 à 005.
+  // --after-011 : une base qui a déjà tout jusqu'à la 011, on installe la suite.
   const args = process.argv.slice(2);
-  if (args.length > 1 || args.some(arg => arg !== '--demo' && !Object.hasOwn(steps, arg))) {
+  const after = args[0]?.match(/^--after-(\d{3})$/)?.[1];
+  const known = arg => ['--demo', '--existing-v2'].includes(arg) || RESUME.includes(after);
+  if (args.length > 1 || !args.every(known)) {
     throw new Error('Choisis une seule option correspondant à la dernière migration installée.');
   }
-  const step = steps[args[0]];
   const client = await pool.connect();
   try {
-    await installSite(client, step ? { [step]: true } : {});
+    await installSite(client, { existingV2: args.includes('--existing-v2'), after });
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

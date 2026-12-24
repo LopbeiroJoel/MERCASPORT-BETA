@@ -8,8 +8,10 @@ const { network } = require('../limits');
 
 const digest = value => createHash('sha256').update(value).digest();
 
+// La page à ouvrir après l'inscription. Une invitation d'équipe mène à son onglet : le secret du lien n'est jamais dans l'adresse.
 function returnPage(value) {
   if (typeof value !== 'string' || value.length > 1500) return null;
+  if (value === 'equipes.html#invitations') return value;
   if (/^(index|offres|publier|sport)\.html(?:\?[^#\s]*)?$/.test(value)) return value;
   return /^offre\.html\?id=\d+$/.test(value) ? value : null;
 }

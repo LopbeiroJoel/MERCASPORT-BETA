@@ -131,9 +131,8 @@ export function menuFrom(toggle, menu) {
 }
 
 // ----- La recherche qui s'ouvre : la loupe se déroule en champ de texte -----
-// Dans le menu du téléphone, il y a la place : le champ est déjà ouvert.
-export function unfoldSearch(form, button, input) {
-  const roomy = matchMedia("(max-width: 70rem)");
+// Dans le menu du téléphone, il y a la place : le champ est déjà ouvert (roomy).
+export function unfoldSearch(form, button, input, roomy) {
   const set = wanted => {
     const open = wanted || roomy.matches;
     form.classList.toggle("open", open);

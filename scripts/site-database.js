@@ -3,30 +3,31 @@ const path = require('node:path');
 
 const read = file => fs.readFileSync(path.join(__dirname, '../database', file), 'utf8');
 
-// La démo, les tests et l'installation utilisent les mêmes migrations.
+// La démo, les tests et l'installation utilisent les mêmes migrations, dans cet ordre.
 const migrations = [
   'v2/001_schema.sql', 'v2/002_catalog.sql', 'v2/003_email.sql',
   'v2/004_clubs.sql', 'v2/005_handball.sql', 'v2/006_registration.sql',
   'schema.sql', 'v2/007_sport_cv.sql', 'v2/008_player_positions.sql',
   'v2/009_player_cv_details.sql', 'v2/010_messages.sql', 'v2/011_ads_limits.sql',
-  'v2/012_team_kind.sql', 'v2/013_ad_edits.sql',
+  'v2/012_teams.sql', 'v2/013_calendar.sql', 'v2/014_lineups.sql',
+  'v2/015_scores.sql', 'v2/016_team_kind.sql', 'v2/017_ad_edits.sql',
 ];
 
-async function installSite(db, options = {}) {
-  const { existingV2, after007, after008, after009, after010, after011, after012 } = options;
-  // schema.sql s’insère entre les migrations 006 et 007.
-  let start = 0;
-  if (existingV2) start = 5;
-  if (after007) start = 8;
-  if (after008) start = 9;
-  if (after009) start = 10;
-  if (after010) start = 11;
-  if (after011) start = 12;
-  if (after012) start = 13;
+// Les migrations d'où l'on peut reprendre : '007' à l'avant-dernière.
+const RESUME = migrations.slice(migrations.indexOf('schema.sql') + 1, -1).map(file => file.slice(3, 6));
+
+// existingV2 : la base a déjà les migrations 001 à 005.
+// after: '011' : la base a déjà tout jusqu'à la 011. On installe seulement la suite.
+async function installSite(db, { existingV2 = false, after } = {}) {
+  let start = existingV2 ? migrations.indexOf('v2/006_registration.sql') : 0;
+  if (after) {
+    if (!RESUME.includes(after)) throw new Error('Migration inconnue : ' + after);
+    start = migrations.findIndex(file => file.startsWith(`v2/${after}_`)) + 1;
+  }
   const scripts = migrations.slice(start).map(file => read(file).replace(/^BEGIN;\s*$/m, '').replace(/^COMMIT;\s*$/m, ''));
   const sql = ['BEGIN;', ...scripts, 'COMMIT;'].join('\nSET LOCAL search_path = public, pg_catalog;\n');
   if (db.exec) await db.exec(sql);
   else await db.query(sql);
 }
 
-module.exports = { installSite };
+module.exports = { installSite, RESUME };

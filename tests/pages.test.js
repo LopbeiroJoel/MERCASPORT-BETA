@@ -8,10 +8,10 @@ const folder = path.join(__dirname, '../frontend');
 const read = file => fs.readFileSync(path.join(folder, file), 'utf8');
 const pages = fs.readdirSync(folder).filter(name => name.endsWith('.html'));
 
-test('pages ouvertes sans compte : l’entrée, l’inscription, la connexion et les pages légales', () => {
+test('pages ouvertes sans compte : l’entrée, l’inscription, la connexion, « Qui sommes-nous ? » et les pages légales', () => {
   const open = pages.filter(page => /<html lang="fr" class="open">/.test(read(page)));
   assert.deepEqual(open.sort(), [
-    'confidentialite.html', 'connexion.html', 'index.html', 'inscription.html', 'mentions-legales.html',
+    'a-propos.html', 'confidentialite.html', 'connexion.html', 'index.html', 'inscription.html', 'mentions-legales.html',
     'mot-de-passe-oublie.html', 'nouveau-mot-de-passe.html', 'verifier-email.html',
   ]);
 });

@@ -42,7 +42,7 @@ Le code est dans `frontend/js/motion.js` et `frontend/js/favoris.js`, les styles
 | Le chargement qui passe le relais | les listes d'annonces, si la réponse tarde | `loadingList` |
 | Le bouton qui devient une barre | tous les formulaires, si l'envoi tarde | `showSending` |
 | Le menu qui sait d'où il vient | le menu du téléphone | `menuFrom` |
-| La recherche qui s'ouvre | la loupe du menu | `unfoldSearch` |
+| La recherche qui s'ouvre | la loupe, au bout des onglets des sports | `unfoldSearch` |
 | La bulle qui penche selon la vitesse | le terrain d'un sport, à la souris | `tiltBubble` |
 | Le cœur liquide | garder une annonce en favori | `heartButton` |
 | Le ballon qui fait la passe | l'inscription, d'une étape à l'autre | `drawPlay`, dans `frontend/js/passe.js` |

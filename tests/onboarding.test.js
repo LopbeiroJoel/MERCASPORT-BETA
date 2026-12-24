@@ -27,7 +27,7 @@ before(async () => {
   }
   await db.exec(`UPDATE mercasport_v2.player_profiles SET secondary_position_code = 'LEFT_WINGER'
     WHERE account_id = (SELECT id FROM mercasport_v2.accounts WHERE email = 'avant@example.fr')`);
-  await installSite(db, { after007: true });
+  await installSite(db, { after: '007' });
   const app = createApp(db, { sendMail: async message => mail.set(message.to, message.text) });
   server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));

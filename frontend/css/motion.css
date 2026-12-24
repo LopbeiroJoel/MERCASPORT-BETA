@@ -29,23 +29,6 @@ input[type="checkbox"].switch {
 .tab-slide { position: absolute; top: 0; bottom: 0; border-radius: var(--rayon) var(--rayon) 0 0; background: var(--sol); pointer-events: none; }
 .tabs a[aria-current="page"], .tabs a[aria-current="page"]:hover { background: none; }
 
-/* ----- La recherche du menu ----- */
-.menu-search { position: relative; display: flex; width: 2.75rem; height: 2.75rem; }
-.menu-search button { position: relative; z-index: 2; width: 2.75rem; height: 2.75rem; padding: 0.7rem; border: 0; border-radius: var(--rayon); background: none; cursor: pointer; }
-.menu-search button:hover { background: var(--fond-doux); }
-.menu-search img { display: block; width: 100%; height: 100%; }
-.menu-search input[type="search"] {
-  position: absolute; z-index: 1; left: 0; top: 0; width: 17rem; height: 2.75rem; padding-left: 2.9rem;
-  clip-path: inset(0 calc(100% - 2.75rem) 0 0 round var(--rayon)); opacity: 0; pointer-events: none;
-}
-.menu-search.open input[type="search"] { clip-path: inset(0 0 0 0 round var(--rayon)); opacity: 1; pointer-events: auto; }
-.menu-search.open button:hover { background: none; }
-.menu-search.open input:focus-visible { outline-offset: -3px; }
-/* Sur téléphone, il y a la place : la recherche du menu est déjà ouverte. */
-@media (max-width: 70rem) {
-  .menu-search, .menu-search input[type="search"] { width: 100%; max-width: 24rem; }
-}
-
 /* ----- Le bouton qui devient une barre ----- */
 .button.sending { position: relative; color: transparent; opacity: 1; background: var(--ligne); border-color: var(--ligne); clip-path: inset(calc(50% - 0.25rem) 0 round 0.25rem); }
 .button.sending::after { content: ""; position: absolute; inset: -2px; background: var(--chasuble); transform: scaleX(0.6); transform-origin: left; }
@@ -107,8 +90,8 @@ input[type="checkbox"].switch {
   @keyframes menu-out { from { clip-path: circle(0 at var(--from-x) -1.5rem); } to { clip-path: circle(140% at var(--from-x) -1.5rem); } }
   @keyframes menu-in { from { clip-path: circle(110% at var(--from-x) -1.5rem); } to { clip-path: circle(0 at var(--from-x) -1.5rem); } }
 
-  .menu-search input[type="search"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s 0.2s; }
-  .menu-search.open input[type="search"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.08s; }
+  .site-search input[role="combobox"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s 0.2s; }
+  .site-search.open input[role="combobox"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.08s; }
 
   .button.sending { animation: to-bar 0.24s ease-out; }
   .button.sending::after { transform: scaleX(0.94); animation: bar-fill 4s cubic-bezier(0.1, 0.7, 0.3, 1); }

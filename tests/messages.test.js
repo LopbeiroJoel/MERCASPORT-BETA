@@ -64,6 +64,38 @@ async function denied(id, actor, status = 404) {
   await request(id, actor, { status, body: { body: 'Essai' } });
 }
 
+test('boîte privée, renvoi réseau, réponses cloisonnées, lectures et blocage', async () => {
+  const { id, player, club } = await pair();
+  const other = await pair();
+  const foreign = await request(other.id, other.player, { body: { body: 'Autre conversation' } });
+  const url = '/applications/' + id + '/messages';
+  const call = (actor, method, path, body) => fetch(base + path, {
+    method, headers: { Cookie: actor.cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const inbox = async actor => (await (await call(actor, 'GET', '/my/conversations')).json()).conversations;
+  const body = { body: 'Bien reçu', client_id: require('node:crypto').randomUUID() };
+  const first = await request(id, player, { body });
+  assert.deepEqual(await request(id, player, { body }), first);
+  assert.equal((await inbox(club))[0].unread, 1);
+  assert.doesNotMatch(JSON.stringify(await inbox(club)), /@|phone|mot de passe/);
+  await request(id, club, { status: 400, body: { body: 'Erreur', reply_to: foreign.id } });
+  const reply = await request(id, club, { body: { body: 'Merci', reply_to: first.id } });
+  assert.equal(reply.reply_to, first.id);
+  assert.equal((await call(club, 'POST', url + '/read', { id: first.id })).status, 204);
+  assert.equal((await inbox(club))[0].unread, 0);
+  assert.equal((await call(player, 'PUT', url + '/block', { blocked: true })).status, 204);
+  const second = await one(`WITH other_ad AS (
+      INSERT INTO ads(club_id,sport_code,position_code,division,title,description)
+      SELECT id,'football','BU','R1','Renfort','Essai' FROM clubs WHERE user_id=$1 RETURNING id
+    ) INSERT INTO applications(ad_id,player_id,status,message)
+      SELECT other_ad.id,p.id,'accepted','Bonjour' FROM other_ad,players p WHERE p.user_id=$2 RETURNING id`, [club.id,player.id]);
+  await request(second.id, club, { body: { body: 'Autre candidature' }, status: 403 });
+  await request(id, club, { body: { body: 'Envoi interdit' }, status: 403 });
+  assert.equal((await request(id, player)).blocked_by_me, true);
+  assert.equal((await call(player, 'PUT', url + '/block', { blocked: false })).status, 204);
+  assert.equal((await request(id, club)).messages.length, 2);
+});
+
 test('seuls le candidat et son club ont accès après acceptation, y compris au premier envoi', async () => {
   const { id, player, club, adId } = await pair('pending');
   const others = await pair();
