@@ -22,7 +22,8 @@ test('aperçu de la V2 : accueil, sports, connexion fictive et offres sans accè
     VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: branch, LIMIT_SECRET: '',
     DATABASE_URL_V2: '', NODE_ENV: 'production',
   });
-  const app = require('../server');
+  const app = require('../api/mercasport');
+  assert.equal(app, require('../server'));
   const server = await new Promise(resolve => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
