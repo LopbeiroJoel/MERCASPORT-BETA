@@ -1,10 +1,6 @@
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { onSubmit, nextPage } from "./ui.js";
-import { drawPlay, sportOfOrigin } from "./passe.js";
-
-// Le terrain, tout de suite : il n'a pas besoin du serveur.
-const goTo = drawPlay(document.getElementById("play"), sportOfOrigin(), 1);
+import { onSubmit, afterLogin } from "./ui.js";
 
 const form = document.getElementById("form");
 const address = form.elements.email;
@@ -15,8 +11,7 @@ const retour = new URLSearchParams(location.search).get("retour");
 document.getElementById("other").search = location.search;
 
 function showRequest(sent) {
-  goTo(sent ? 2 : 1);                                  // le lien est parti : le ballon fait la première passe
-  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Crée ton compte");
+  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Créer un compte");
   document.getElementById("intro").hidden = sent;
   form.querySelector(".form-note").hidden = sent;
   document.getElementById("email-hint").textContent = sent
@@ -56,7 +51,4 @@ onSubmit(form, async ({ email }) => {
 });
 
 const { account } = await import("./layout.js");
-if (account) {
-  const incomplete = account.role !== "admin" && !account.profile;
-  location.replace(incomplete ? "mon-parcours.html" + location.search : nextPage(account.role));
-}
+if (account) location.replace(afterLogin(account));

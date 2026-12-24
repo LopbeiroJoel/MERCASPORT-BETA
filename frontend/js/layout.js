@@ -10,12 +10,21 @@ const page = location.pathname.split("/").pop() || "index.html";
 const currentSport = page === "sport.html" ? new URLSearchParams(location.search).get("sport") : null;
 
 function link(href, text, className) {
-  return el("a", { href, class: className, "aria-current": href.split("?")[0] === page ? "page" : null }, text);
+  const current = href.split("?")[0] === page && href.includes("favoris=") === new URLSearchParams(location.search).has("favoris");
+  return el("a", { href, class: className, "aria-current": current ? "page" : null }, text);
 }
 
-async function logout() {
-  await api("POST", "/auth/logout");
-  location.href = "index.html";
+async function logout(event) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api("POST", "/auth/logout");
+    location.href = "index.html";
+  } catch (error) {
+    button.disabled = false;
+    menuError.textContent = error.message;
+    menuError.hidden = false;
+  }
 }
 
 // La loupe du menu : elle mène à la page des offres, avec les mots cherchés dans l'adresse.
@@ -27,63 +36,78 @@ function drawSearch() {
   return form;
 }
 
-// Le menu est dessiné en deux fois. D'abord, sans attendre le serveur : le logo, les liens fixes
-// et le bouton de langue. Puis, quand on sait qui est connecté : les liens du compte et les onglets.
-// Les places sont prévues dès le départ : rien ne bouge quand ils arrivent, et un visiteur déjà
-// connecté ne voit jamais « Se connecter ».
-const accountStart = el("span", { hidden: true });       // repère : les liens du compte se placent ici
-// Le bouton est écrit dans l'autre langue, pour être compris de ceux qui en ont besoin.
-const languageButton = el("button", { type: "button", class: "link-button push", lang: lang === "fr" ? "en" : "fr", onclick: switchLanguage },
-  lang === "fr" ? "English" : "Français");
+// Le logo, la recherche, les offres et le choix de langue fonctionnent sans attendre la session.
+const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
+const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
+const accountLink = el("div", { class: "account-link" });
+const offersLink = link("offres.html", t("Voir les offres"));
+const actions = el("div", { class: "header-actions" }, offersLink);
 const tabList = el("ul", {});
 
 function drawHeader() {
-  const links = [link("offres.html", t("Toutes les offres"))];
-  if (page !== "offres.html") links.push(drawSearch());  // la page des offres a déjà sa recherche
-  const menu = el("nav", { class: "menu", id: "menu", "aria-label": t("Menu principal") }, ...links, accountStart, languageButton);
+  const menu = el("div", { class: "menu", id: "menu" },
+    menuLinks, page !== "offres.html" ? drawSearch() : null, menuError);
   const toggle = el("button", {
     type: "button", class: "button quiet menu-toggle", "aria-expanded": "false", "aria-controls": "menu",
-  }, "Menu");
+    "aria-label": t("Menu principal"),
+  }, el("span", { "aria-hidden": "true" }));
   menuFrom(toggle, menu);
 
+  // Le bouton est écrit dans la langue proposée.
+  const language = lang === "fr" ? "English" : "Français";
+  const languageButton = el("button", { type: "button", class: "link-button language", onclick: switchLanguage,
+    lang: lang === "fr" ? "en" : "fr", "aria-label": language },
+    el("span", {}, language), el("span", { class: "short" }, lang === "fr" ? "EN" : "FR"));
   document.getElementById("site-header").replaceChildren(
-    el("div", { class: "wrap header-inner" },
-      // alt vide : le nom est écrit juste à côté, un lecteur d'écran ne le dit donc qu'une fois.
-      el("a", { href: "index.html", class: "wordmark" }, el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), "MercaSport"),
-      toggle, menu),
+    el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
+      el("div", { class: "header-brand" },
+        el("div", { class: "menu-anchor" }, toggle, menu),
+        el("a", { href: "index.html", class: "wordmark", "aria-label": "MercaSport" },
+          el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport"))),
+      actions,
+      el("div", { class: "header-account" }, languageButton, accountLink)),
     el("nav", { class: "wrap tabs", "aria-label": "Sports" }, tabList));
 }
 
 // Une fois connecté, on revient où l'on était : la page de retour est écrite dans le lien (« ?retour=publier.html »).
 function keepReturn(href) {
   if (["connexion.html", "inscription.html"].includes(page)) return href + location.search;
-  if (["offres.html", "offre.html", "sport.html"].includes(page)) return `${href}?retour=${encodeURIComponent(page + location.search)}`;
+  if (["offres.html", "offre.html", "sport.html", "publier.html"].includes(page)) return `${href}?retour=${encodeURIComponent(page + location.search)}`;
   return href;
 }
 
-// Les liens du compte. Ceux de gauche se placent après la recherche ; ceux de droite avant le
-// bouton de langue, qui reste au bout du menu.
+// Une seule action principale pour chaque rôle : un joueur peut suivre ses candidatures,
+// un club peut publier. L'API contrôle ces droits à chaque demande.
 function drawAccountLinks(account) {
-  while (accountStart.nextElementSibling && accountStart.nextElementSibling !== languageButton) {
-    accountStart.nextElementSibling.remove();
+  if (accountError) {
+    showFailure(menuError, accountError, () => location.reload());
+    menuLinks.replaceChildren();
+    return;
   }
-  const left = [], right = [];
+  const links = [];
+  const sport = currentSport ? "?sport=" + encodeURIComponent(currentSport) : "";
+  let primary = link("publier.html" + sport, t("Poster une offre"), "button");
   if (!account) {
-    right.push(link(keepReturn("connexion.html"), t("Se connecter")), link(keepReturn("inscription.html"), t("Créer un compte"), "button"));
+    accountLink.replaceChildren(link(keepReturn("inscription.html"), t("Inscription"), "button quiet"));
+    links.push(link(keepReturn("connexion.html"), t("Se connecter")));
   } else {
-    if (account.incomplete) left.push(link("mon-parcours.html", t("Terminer mon profil")));
-    else if (account.role === "player") left.push(link("candidatures.html", t("Mes candidatures")));
-    else if (account.role === "club") left.push(link("club.html", t("Mes annonces")));
-    if (account.role === "admin") left.push(link("admin.html", t("Administration")));
-    left.push(link("profil.html", t("Mon profil")));
-    right.push(el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
-    if (account.role === "club" && !account.incomplete && page !== "club.html") right.push(link("publier.html", t("Publier une annonce"), "button"));
+    accountLink.replaceChildren(link("profil.html", t("Profil"), "button quiet"));
+    if (account.incomplete) {
+      primary = link(keepReturn("mon-parcours.html"), t("Terminer mon profil"), "button");
+    } else if (account.role === "player") {
+      primary = link("candidatures.html", t("Mes candidatures"), "button");
+      links.push(link("mon-parcours.html", t("Mon CV sportif")));
+    } else if (account.role === "admin") {
+      primary = link("admin.html", t("Administration"), "button");
+    } else if (account.role === "club") {
+      links.push(link("club.html", t("Mes annonces")));
+    }
+    links.push(link("offres.html?favoris=1", t("Mes favoris")),
+      el("button", { type: "button", class: "link-button", onclick: logout }, t("Se déconnecter")));
   }
-  accountStart.after(...left);
-  languageButton.before(...right);
-  // « push » colle le groupe de droite au bord : il passe au premier lien de ce groupe.
-  languageButton.classList.remove("push");
-  right[0].classList.add("push");
+  actions.replaceChildren(primary, offersLink);
+  menuLinks.replaceChildren(...links);
+  menuError.hidden = true;
 }
 
 // Les onglets. Un nouveau sport dans la base apparaît ici tout seul.
@@ -170,6 +194,13 @@ export async function refreshAccount() {
   drawAccountLinks(account);
 }
 
+// Une suppression de compte reste sur la page de confirmation, avec un menu de visiteur.
+export function clearAccount() {
+  account = null;
+  drawAccountLinks(account);
+  document.querySelectorAll(".notice").forEach(node => node.remove());
+}
+
 // Un bandeau en haut de chaque page, quand il reste quelque chose à faire sur le compte.
 function drawNotice(...content) {
   document.getElementById("main").prepend(
@@ -199,8 +230,13 @@ if (site.demo) footer.append(el("p", {}, t("Site de démonstration : les clubs e
 
 // À appeler en haut d'une page réservée : renvoie false et redirige si besoin.
 export function requireAccount(role) {
-  if (!account) location.replace(`connexion.html?retour=${encodeURIComponent(page)}`);
-  else if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) location.replace("mon-parcours.html");
+  const query = "?retour=" + encodeURIComponent(page + location.search);
+  if (accountError) {
+    const error = el("p", { role: "alert" });
+    document.getElementById("main").replaceChildren(el("div", { class: "wrap section" }, error));
+    showFailure(error, accountError, () => location.reload());
+  } else if (!account) location.replace("connexion.html" + query);
+  else if (account.incomplete && !["mon-parcours.html", "profil.html"].includes(page)) location.replace("mon-parcours.html" + query);
   else if (role && account.role !== role) location.replace("index.html");
   else return true;
   return false;

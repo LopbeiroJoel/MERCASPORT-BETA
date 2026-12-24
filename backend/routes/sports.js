@@ -14,7 +14,7 @@ module.exports = pool => {
       FROM positions
       LEFT JOIN (
         SELECT ads.id, ads.sport_code, ads.position_code
-        FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id
+        FROM ads JOIN visible_club_sports clubs ON clubs.id = ads.club_id AND clubs.sport_code = ads.sport_code
         WHERE ${IS_OPEN}
       ) AS ads ON ads.sport_code = positions.sport_code AND ads.position_code = positions.code
       GROUP BY positions.sport_code, positions.code

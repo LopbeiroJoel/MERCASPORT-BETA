@@ -1,22 +1,25 @@
 // Annonces : chercher, lire, publier, clôturer.
 const express = require('express');
 const { requireRole, requireLogin, requireVerified } = require('../auth');
-const { HttpError, text, choice, id, sportFields } = require('../validate');
+const { HttpError, text, choice, id, bigId, sportFields } = require('../validate');
 const { OPEN_DAYS, IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads');
 
 const PAGE_SIZE = 20;          // le nombre d'offres par page
 const MAX_FAVORITES = 500;     // le nombre de favoris qu'on accepte de chercher d'un coup
 
 // Le même début de requête sert à la liste et au détail.
-// Par défaut, il lit « visible_clubs » : seulement les clubs validés et non bloqués.
-const selectAd = (clubs = 'visible_clubs') => `
+// Le détail conserve les annonces clôturées ou expirées. Le retrait par
+// l'administration les réserve au club concerné et aux administrateurs.
+const visibleClub = `JOIN visible_club_sports AS clubs ON clubs.id = ads.club_id
+  AND clubs.sport_code = ads.sport_code AND NOT ads.closed_by_admin`;
+const selectAd = (clubJoin = visibleClub) => `
   SELECT ads.id, ads.title, ads.description, ads.division, ads.foot, ads.closed_by_admin, ads.created_at,
          ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
          ads.sport_code, sports.label AS sport,
          ads.position_code, positions.label AS position, divisions.label AS division_label,
          clubs.id AS club_id, clubs.name AS club, clubs.city
   FROM ads
-  JOIN ${clubs} AS clubs ON clubs.id = ads.club_id
+  ${clubJoin}
   JOIN sports    ON sports.code = ads.sport_code
   JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
   JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division`;
@@ -56,7 +59,7 @@ module.exports = (pool, limits) => {
     const where = conditions.join(' AND ');
 
     const { rows: [{ total }] } = await pool.query(
-      `SELECT count(*)::int AS total FROM ads JOIN visible_clubs AS clubs ON clubs.id = ads.club_id WHERE ${where}`, values);
+      `SELECT count(*)::int AS total FROM ads ${visibleClub} WHERE ${where}`, values);
     // Une page qui n'existe pas (page=0, page=abc, page=999) mène à la plus proche.
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const page = Math.min(Math.max(1, Math.trunc(Number(read('page'))) || 1), pages);
@@ -84,7 +87,7 @@ module.exports = (pool, limits) => {
     const isVisible = Boolean(rows[0]);
     // Le club relit ses propres annonces avant d'être validé, et un admin voit tout.
     if (!isVisible && ['club', 'admin'].includes(req.user?.role)) {
-      ({ rows } = await pool.query(`${selectAd('clubs')} WHERE ads.id = $1 AND ($2 OR ads.club_id = $3)`,
+      ({ rows } = await pool.query(`${selectAd('JOIN clubs ON clubs.id = ads.club_id')} WHERE ads.id = $1 AND ($2 OR ads.club_id = $3)`,
         [adId, req.user.role === 'admin', req.user.club_id ?? null]));
     }
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
@@ -97,7 +100,7 @@ module.exports = (pool, limits) => {
   });
 
   router.get('/clubs/:id/ads', requireLogin, async (req, res) => {
-    const clubId = id(req.params.id);
+    const clubId = bigId(req.params.id);
     const club = await pool.query('SELECT id FROM visible_clubs WHERE id = $1', [clubId]);
     if (!club.rows[0]) throw new HttpError(404, 'Ce club n’existe pas.');
     const { rows } = await pool.query(
@@ -118,20 +121,22 @@ module.exports = (pool, limits) => {
       JOIN sports    ON sports.code = ads.sport_code
       JOIN positions ON positions.sport_code = ads.sport_code AND positions.code = ads.position_code
       JOIN divisions ON divisions.sport_code = ads.sport_code AND divisions.code = ads.division
-      LEFT JOIN visible_applications AS applications ON applications.ad_id = ads.id
+      LEFT JOIN visible_club_sports c ON c.id = ads.club_id AND c.sport_code = ads.sport_code
+        AND NOT ads.closed_by_admin
+      LEFT JOIN visible_applications AS applications ON applications.ad_id = ads.id AND c.id IS NOT NULL
       WHERE ads.club_id = $1
       GROUP BY ads.id, sports.label, positions.label, divisions.label
       ORDER BY ${IS_OPEN} DESC, ads.created_at DESC, ads.id DESC`, [req.user.club_id]);
     res.json(rows);
   });
 
-  // Lance une requête qui ouvre une annonce. La base la refuse si le club en a déjà 20 ouvertes.
+  // La base refuse la 21e annonce ouverte d'un club dans le même sport.
   async function openAd(query) {
     try {
       return await query;
     } catch (error) {
       if (error.code === TOO_MANY_OPEN) {
-        throw new HttpError(409, 'Tu as déjà 20 annonces ouvertes, le maximum. Clôture une annonce pour en ouvrir une autre.');
+        throw new HttpError(409, 'Tu as déjà 20 annonces ouvertes dans ce sport. Clôture une annonce pour en ouvrir une autre.');
       }
       throw error;
     }
@@ -139,18 +144,17 @@ module.exports = (pool, limits) => {
 
   router.post('/ads', requireRole('club'), requireVerified, async (req, res) => {
     const { sport, position, division, foot } = await sportFields(pool, req.body);
-    const team = await pool.query('SELECT catalog_sport FROM mercasport_v2.teams WHERE club_id=$1 ORDER BY id LIMIT 1', [req.user.club_id]);
-    if (team.rows.length && team.rows[0].catalog_sport !== sport) {
-      throw new HttpError(403, 'Choisis le sport de l’équipe inscrite.', 'sport_code');
-    }
     const { rows } = await openAd(pool.query(`
       INSERT INTO ads (club_id, sport_code, position_code, division, foot, title, description)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [
+      SELECT id, sport_code, $3, $4, $5, $6, $7
+      FROM club_ad_sports WHERE id = $1 AND sport_code = $2 AND user_id = $8 RETURNING id`, [
       req.user.club_id, // vient de la session : un club ne peut pas publier au nom d'un autre
       sport, position, division, foot,
       text(req.body, 'title', 'Titre', { min: 5, max: 120 }),
       text(req.body, 'description', 'Description', { min: 30, max: 3000 }),
+      req.user.id,
     ]));
+    if (!rows[0]) throw new HttpError(403, 'Choisis le sport de l’équipe inscrite.', 'sport_code');
     res.status(201).json({ id: rows[0].id }); // 201 = créé
   });
 
@@ -162,11 +166,15 @@ module.exports = (pool, limits) => {
     if (!mine.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas dans ton club.');
     if (mine.rows[0].closed_by_admin) throw new HttpError(403, 'Cette annonce a été retirée par l’équipe de MercaSport.');
     const { rows } = await openAd(pool.query(`
-      UPDATE ads SET is_open = $1, open_until = CASE WHEN $1 THEN now() + make_interval(days => $4::int) ELSE open_until END
-      WHERE id = $2 AND club_id = $3 AND NOT closed_by_admin RETURNING id, is_open`,
-    [req.body.is_open, id(req.params.id), req.user.club_id, OPEN_DAYS]));
-    // Vide si un admin vient de la retirer, entre les deux requêtes.
-    if (!rows[0]) throw new HttpError(403, 'Cette annonce a été retirée par l’équipe de MercaSport.');
+      UPDATE ads SET is_open = $1, open_until = CASE
+        WHEN $1 AND NOT ${IS_OPEN} THEN statement_timestamp() + make_interval(days => $4::int)
+        ELSE open_until END
+      WHERE id = $2 AND club_id = $3 AND NOT closed_by_admin
+        AND (NOT $1 OR EXISTS (SELECT 1 FROM club_ad_sports c
+             WHERE c.id = ads.club_id AND c.sport_code = ads.sport_code AND c.user_id = $5))
+      RETURNING id, ${IS_OPEN} AS is_open`,
+    [req.body.is_open, id(req.params.id), req.user.club_id, OPEN_DAYS, req.user.id]));
+    if (!rows[0]) throw new HttpError(403, 'Tu ne peux pas rouvrir cette annonce.');
     res.json(rows[0]);
   });
 

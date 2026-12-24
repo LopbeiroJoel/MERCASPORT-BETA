@@ -1,14 +1,14 @@
-// Le seul endroit qui envoie des e-mails.
-// Avec BREVO_API_KEY, l'e-mail part par Brevo (un service qui envoie des e-mails pour nous).
-// Sans clé (démo, tests, ordinateur perso), il est affiché dans le terminal : rien ne part.
+// Les routes passent toutes par ce fichier. Seule l'inscription peut choisir Gmail.
+const { createGmailSender } = require('./gmail');
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const MAIL_TIMEOUT = 3000;     // 3 secondes : la personne attend devant la page pendant l'envoi
 
 // L'adresse du site, pour fabriquer les liens. On ne la lit jamais dans la demande du visiteur :
 // sinon un pirate pourrait faire pointer le lien vers son propre site et voler le jeton.
+const localUrl = () => `http://localhost:${process.env.PORT || 3000}`;
 function siteUrl() {
-  return (process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  return (process.env.APP_URL || localUrl()).replace(/\/+$/, '');
 }
 
 // ----- Les façons d'envoyer un e-mail -----
@@ -22,6 +22,7 @@ async function sendWithBrevo({ to, subject, text }) {
   if (!process.env.MAIL_FROM) throw new Error('MAIL_FROM est vide : impossible d’envoyer un e-mail.');
   const response = await fetch(BREVO_URL, {
     method: 'POST',
+    redirect: 'error',
     headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       sender: { name: 'MercaSport', email: process.env.MAIL_FROM },
@@ -37,12 +38,31 @@ async function sendWithBrevo({ to, subject, text }) {
 // En ligne sans clé, on refuse d'afficher l'e-mail : les liens finiraient dans les journaux
 // du serveur, et quiconque les lit pourrait prendre un compte.
 function refuseToSend() {
-  throw new Error('BREVO_API_KEY est vide : e-mail non envoyé.');
+  throw new Error('Transport non configuré.');
 }
 
 function chooseSender() {
   if (process.env.BREVO_API_KEY) return sendWithBrevo;
   return process.env.VERCEL || process.env.NODE_ENV === 'production' ? refuseToSend : printMail;
+}
+
+function registrationSender(defaultSender) {
+  switch (process.env.REGISTRATION_MAIL_PROVIDER?.trim() || 'auto') {
+    case 'auto': return defaultSender;
+    case 'brevo': return process.env.BREVO_API_KEY ? sendWithBrevo : refuseToSend;
+    case 'gmail': return createGmailSender();
+    default: return refuseToSend;
+  }
+}
+
+// Un lien destiné à une boîte réelle doit renvoyer vers le site configuré.
+function registrationOrigin() {
+  const url = new URL(process.env.APP_URL);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+      url.pathname !== '/' || /(^|\.)localhost\.?$|^127\.|^\[::1\]$/i.test(url.hostname)) {
+    throw new Error('APP_URL doit être l’origine HTTPS du site.');
+  }
+  return url.origin;
 }
 
 // ----- Les messages -----
@@ -155,7 +175,7 @@ ${ALERT_END.en(v.settings)}`,
 
 Bonne nouvelle : ${v.club} a accepté ta candidature pour « ${v.title} ».
 
-Pour voir comment contacter le club, ouvre tes candidatures :
+Ouvre tes candidatures pour discuter avec le club :
 ${link}
 
 ${ALERT_END.fr(v.settings)}`,
@@ -166,7 +186,7 @@ ${ALERT_END.fr(v.settings)}`,
 
 Good news: ${v.club} has accepted your application for “${v.title}”.
 
-To see how to contact the club, open your applications:
+Open your applications to chat with the club:
 ${link}
 
 ${ALERT_END.en(v.settings)}`,
@@ -280,20 +300,28 @@ If you no longer want it, you do not need to do anything.`,
 // Elle renvoie true si l'e-mail est parti, false sinon. Le jeton peut être null (lien sans jeton).
 // Le jeton est placé après « # » : le navigateur n'envoie jamais cette partie au serveur,
 // elle ne finit donc pas dans les journaux de l'hébergeur.
-// Si l'envoi échoue, l'erreur est notée ici et l'action du site réussit quand même.
-function createMailer(send = chooseSender()) {
+// La fonction injectée pour la démo ou les tests prime toujours sur les services externes.
+function createMailer(injected) {
+  const regular = injected ?? chooseSender();
+  const registration = injected ?? registrationSender(regular);
+  // La démo en terminal doit rester sur son port local, même avec APP_URL en production.
+  const defaultOrigin = injected === printMail ? localUrl : siteUrl;
+  const registrationUrl = injected || registration === printMail ? defaultOrigin : registrationOrigin;
   return async function sendLink(kind, to, token, lang, values = {}) {
     const { page, ...versions } = MESSAGES[kind];
     const message = versions[lang] || versions.fr;
+    const send = kind === 'registration' ? registration : regular;
     try {
-      const target = new URL(page, siteUrl() + '/');
+      const origin = kind === 'registration' ? registrationUrl() : defaultOrigin();
+      const target = new URL(page, origin + '/');
       if (kind === 'registration' && values.retour) target.searchParams.set('retour', values.retour);
       if (token) target.hash = token;
       const link = target.href;
-      await send({ to, subject: message.subject, text: message.text(link, { ...values, settings: `${siteUrl()}/profil.html` }) });
+      await send({ to, subject: message.subject, text: message.text(link, { ...values, settings: `${origin}/profil.html` }) });
       return true;
     } catch (error) {
-      console.error('E-mail non envoyé :', error.message);
+      // Une exception réseau peut contenir le lien, la réponse distante ou des identifiants.
+      console.error('E-mail non envoyé', kind, error?.name === 'TimeoutError' ? 'délai dépassé' : 'vérifier le transport');
       return false;
     }
   };

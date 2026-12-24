@@ -102,10 +102,8 @@ input[type="checkbox"].switch {
   .tab-slide.to-right { transition: right 0.22s ease-out, left 0.46s cubic-bezier(0.5, 0, 0.2, 1), background 0.46s; }
   .tab-slide.to-left { transition: left 0.22s ease-out, right 0.46s cubic-bezier(0.5, 0, 0.2, 1), background 0.46s; }
 
-  @media (max-width: 70rem) {
-    .menu.open { animation: menu-out 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); }
-    .menu.closing { animation: menu-in 0.2s ease-in forwards; }
-  }
+  .menu.open { animation: menu-out 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .menu.closing { animation: menu-in 0.2s ease-in forwards; }
   @keyframes menu-out { from { clip-path: circle(0 at var(--from-x) -1.5rem); } to { clip-path: circle(140% at var(--from-x) -1.5rem); } }
   @keyframes menu-in { from { clip-path: circle(110% at var(--from-x) -1.5rem); } to { clip-path: circle(0 at var(--from-x) -1.5rem); } }
 

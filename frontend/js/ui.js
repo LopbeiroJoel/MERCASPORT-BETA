@@ -175,10 +175,23 @@ export function onSubmit(form, send) {
   });
 }
 
-// Après connexion, on revient à la page de départ. On n'accepte qu'une page
-// de notre site : sinon un lien piégé pourrait envoyer ailleurs.
+// On garde les filtres de la recherche. Une adresse extérieure, une page de connexion
+// ou une page réservée à un autre rôle ne peut pas servir de destination.
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
-  if (/^[a-z]+\.html(\?[\w%&=+*.-]*)?$/.test(wanted)) return wanted;   // ex. offres.html?sport=basket&city=Colmar
+  const allowed = ["index", "offre", "offres", "sport", "profil"];
+  if (role === "club") allowed.push("club", "publier", "mon-parcours");
+  if (role === "player") allowed.push("candidatures", "mon-parcours");
+  if (role === "admin") allowed.push("admin");
+  const match = wanted.match(/^([a-z-]+)\.html(?:\?[^#\s]*)?$/);
+  if (match && allowed.includes(match[1])) return wanted;
   return { club: "club.html", admin: "admin.html" }[role] || "offres.html";
+}
+
+// Le compte existe déjà mais sa fiche manque encore. On conserve la destination
+// demandée jusqu'à la fin du parcours, y compris si c'est le CV lui-même.
+export function afterLogin({ role, incomplete }) {
+  const next = nextPage(role);
+  if (!incomplete || next.split("?")[0] === "mon-parcours.html") return next;
+  return "mon-parcours.html" + location.search;
 }

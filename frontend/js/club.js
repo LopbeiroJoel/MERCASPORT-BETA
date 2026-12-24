@@ -1,6 +1,7 @@
 // Espace club : ses annonces et les candidatures reçues.
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
+import { chatButton } from "./messages.js";
 import { stats, availableDays, appendProject } from "./cv.js";
 import { t, tPosition } from "./i18n.js";
 import { el, bib, plural, since, longDate, STATUS, positionForReaders, showFailure } from "./ui.js";
@@ -45,7 +46,8 @@ function sportCV({ cv, sport_code }) {
   return details.childElementCount > 1 ? details : null;
 }
 
-function applicantItem(person) {
+function applicantItem(person, ad) {
+  const name = `${person.first_name} ${person.last_name}`;
   const answer = (value, text, style) => el("button", {
     type: "button", class: style,
     onclick: () => run(() => api("PATCH", `/applications/${person.id}`, { status: value })),
@@ -58,15 +60,15 @@ function applicantItem(person) {
   ].filter(Boolean).join(", ");
 
   return el("li", {},
-    el("h3", {}, `${person.first_name} ${person.last_name}`),
+    el("h3", {}, name),
     el("p", {}, t("{details}. Candidature reçue {date}.", { details, date: since(person.created_at) })),
     el("p", { class: "prose" }, person.message),
     person.bio ? el("p", { class: "prose" }, t("Son profil : {bio}", { bio: person.bio })) : null,
     sportCV(person),
-    el("p", {}, el("a", { href: "mailto:" + person.email }, person.email), person.phone ? `, ${person.phone}` : null),
     person.status === "pending"
       ? el("div", { class: "actions" }, answer("accepted", t("Accepter"), "button"), answer("rejected", t("Refuser"), "button quiet"))
       : el("div", { class: "actions" }, el("span", { class: `status ${person.status}` }, STATUS[person.status]),
+        person.status === "accepted" && !ad.closed_by_admin ? chatButton(person.id, name, ad) : null,
         answer("pending", t("Annuler cette réponse"), "link-button")));
 }
 
@@ -99,7 +101,7 @@ async function adItem(ad) {
         type: "button", class: "link-button",
         onclick: () => run(() => api("PATCH", `/ads/${ad.id}`, { is_open: !ad.is_open })),
       }, ad.is_open ? t("Clôturer l’annonce") : t("Rouvrir l’annonce"))),
-    people.length ? el("ul", { class: "applicants" }, ...people.map(applicantItem)) : null);
+    people.length ? el("ul", { class: "applicants" }, ...people.map(person => applicantItem(person, ad))) : null);
 }
 
 async function showAds() {

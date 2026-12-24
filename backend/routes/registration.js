@@ -3,9 +3,16 @@ const { randomBytes, createHash } = require('node:crypto');
 const { hashPassword, createSession, setSessionCookie, linkToken, LINK_EXPIRED } = require('../auth');
 const { HttpError, email, password, choice } = require('../validate');
 const { transaction } = require('../transaction');
+
 const { network } = require('../limits');
 
 const digest = value => createHash('sha256').update(value).digest();
+
+function returnPage(value) {
+  if (typeof value !== 'string' || value.length > 1500) return null;
+  if (/^(index|offres|publier|sport)\.html(?:\?[^#\s]*)?$/.test(value)) return value;
+  return /^offre\.html\?id=\d+$/.test(value) ? value : null;
+}
 
 async function pending(pool, body) {
   const hash = Buffer.from(linkToken(body), 'hex');
@@ -14,24 +21,18 @@ async function pending(pool, body) {
   return { hash, address: rows[0].email };
 }
 
-// limits compte les essais dans la base, sans garder l'adresse IP ni l'e-mail en clair : voir backend/limits.js.
 module.exports = (pool, sendLink, limits) => {
   const router = express.Router();
-
-  async function limit(kind, who) {
-    if (await limits.tooMany(kind, who)) throw new HttpError(429, 'Trop de demandes. Réessaie dans 15 minutes.');
-  }
 
   router.post('/auth/register', async (req, res) => {
     const address = email(req.body);
     if (Buffer.byteLength(address) > 254 || Object.keys(req.body).some(k => !['email', 'retour'].includes(k))) {
       throw new HttpError(400, 'Indique uniquement ton adresse e-mail.', 'email');
     }
-    // Après l'inscription, on revient à la page demandée : une page de notre site seulement (même règle que nextPage, dans js/ui.js).
-    const retour = typeof req.body.retour === 'string' && req.body.retour.length <= 300
-      && /^[a-z]+\.html(\?[\w%&=+*.-]*)?$/.test(req.body.retour) ? req.body.retour : null;
-    await limit('register', network(req.ip));
-    await limit('registerEmail', address);
+    const retour = returnPage(req.body.retour);
+    if (await limits.tooMany('register', network(req.ip)) || await limits.tooMany('registerEmail', address)) {
+      throw new HttpError(429, 'Trop de demandes. Réessaie dans 15 minutes.');
+    }
     const token = randomBytes(32).toString('hex');
     const { rows } = await pool.query('SELECT mercasport_v2.request_email_registration($1, $2) AS issued',
       [address, digest(token)]);
@@ -51,7 +52,9 @@ module.exports = (pool, sendLink, limits) => {
     const { hash } = await pending(pool, req.body);
     const role = choice(req.body, 'role', 'Type de compte', ['player', 'club']);
     const secret = await password(req.body);
-    await limit('registerFinish', hash.toString('hex'));
+    if (await limits.tooMany('registerFinish', hash.toString('hex'))) {
+      throw new HttpError(429, 'Trop de demandes. Réessaie dans 15 minutes.');
+    }
     const passwordHash = await hashPassword(secret);
     const lang = req.acceptsLanguages('fr', 'en') || 'fr';
     const session = await transaction(pool, async client => {

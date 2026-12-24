@@ -24,8 +24,6 @@ MercaSport a été refait de zéro aujourd'hui : c'est la **V2**, sur la branche
 | Les formulaires | un e-mail ou un mot de passe ne passe plus jamais dans l'adresse de la page (détail plus bas) | `ea7005e` |
 | Étape 6 | sécurité et volume (détail plus bas) | `4ac6c60` |
 | Étape 7, premier point | **il faut un compte pour voir les annonces** : un visiteur ne voit que le nombre d'offres, et revient sur l'annonce après son inscription | « Étape 7 : il faut un compte pour voir les annonces » |
-| **Ton inscription, fusionnée dans `v2`** | ta branche `feature/inscription-connexion` (jusqu'à `51c50ee`), avec les étapes 6 et 7 (détail plus bas) | « Fusion : l'inscription et les CV par sport de Joel » |
-| Le design de l'inscription | une action en trois passes sur un terrain (`docs/style.md`) | « Inscription : une action en trois passes » |
 
 Pour voir le détail d'un commit : `git show 81900ac`. Pour comprendre comment le site est construit, lis `README.md` ;
 pour savoir pourquoi on a fait ces choix, lis `docs/conception-v2.md`.
@@ -44,18 +42,18 @@ npm run demo     # lance le site, avec des clubs et des annonces inventés
 ```
 
 Ouvre http://localhost:3000. Les comptes de démo sont dans `README.md`, avec le mot de passe `mercasport`.
-`npm test` lance les 80 tests.
+`npm test` lance les 66 tests.
 
-Si tu as déjà une base PostgreSQL avec tes migrations 001 à 009, lance seulement `npm run db:setup -- --after-009` : cela ajoute la 010.
+Si tu avais créé une base PostgreSQL pour la V2, recrée-la : `database/schema.sql` a changé.
 
 ## Créer un compte : où est l'e-mail de confirmation ?
 
-On donne son adresse, puis on ouvre le lien reçu pour choisir son mot de passe. Cet e-mail existe,
+Sans adresse confirmée, on peut lire les annonces, mais pas postuler ni publier. L'e-mail de confirmation existe,
 mais **en démo, rien ne part vers une boîte mail : le message s'affiche dans le terminal**, là où tu as lancé `npm run demo`.
 
-1. Sur le site, donne ton adresse e-mail.
-2. Dans le terminal, trouve la ligne qui commence par `http://localhost:3000/verifier-email.html?inscription=1#`.
-3. Ouvre ce lien dans les 30 minutes : `Cmd + clic` sur Mac, `Ctrl + clic` sur Windows. Choisis ton mot de passe, puis remplis ton profil.
+1. Crée ton compte sur le site.
+2. Dans le terminal, trouve la ligne qui commence par `http://localhost:3000/verifier-email.html#`.
+3. Ouvre ce lien : `Cmd + clic` sur Mac, `Ctrl + clic` sur Windows. Ton adresse est confirmée.
 
 Ne coupe pas la démo entre-temps : `Ctrl + C` efface tout ce que tu as créé, et le lien ne marche plus.
 C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le terminal.
@@ -66,19 +64,9 @@ C'est pareil pour « mot de passe oublié » et pour les alertes : regarde le te
 
 Le code d'envoi est prêt, mais il n'a pas encore été essayé avec Brevo.
 
-## Ton inscription dans `v2` : ce qui a changé pour que tout marche ensemble
-
-Tout ton travail est gardé : le lien de 30 minutes, les CV par sport, la vérification des clubs, tes migrations et tes tests.
-Continue à partir de `v2`, qui contient maintenant ta branche.
-
-- **Une migration de plus, `database/v2/010_limits.sql`** : elle ajoute la date de fin des annonces, la limite de 20 par club et la table `attempts`. Tes fichiers 001 à 009 ne sont pas modifiés.
-- **Un seul système de limites.** Ton compteur `registration_limits` est remplacé par `backend/limits.js`, avec tes chiffres (50 demandes par adresse IP et 5 par e-mail en 15 minutes). La raison : une empreinte simple d'adresse IP se retrouve en essayant toutes les adresses. Celle-ci est calculée avec une clé secrète.
-- **Le retour après l'inscription** marche pour toutes les pages du site, avec leurs filtres, et plus seulement pour une annonce ou « Publier ».
-- **`mon-parcours.html`** : `method="post"` sur le formulaire, comme les autres (règle vérifiée par un test).
-
 ## L'étape 6 : sécurité et volume
 
-**Les essais sont limités.** Par exemple : 10 mauvais mots de passe en 15 minutes, 50 demandes d'inscription depuis la même connexion,
+**Les essais sont limités.** Par exemple : 10 mauvais mots de passe en 15 minutes, 20 inscriptions par heure depuis la même connexion,
 20 candidatures et 10 signalements en 24 heures. Le comptage se fait dans la base, donc il est commun à tous les serveurs de Vercel (l'hébergeur prévu).
 L'adresse IP (le numéro qui identifie une connexion à Internet) n'est jamais enregistrée en clair : on garde seulement une empreinte,
 qui ne permet pas de la lire. La page confidentialité l'explique. La liste complète est dans `README.md`, partie « Sécurité ».

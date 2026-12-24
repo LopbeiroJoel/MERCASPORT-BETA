@@ -41,18 +41,16 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `009_player_cv_details.sql` |
+| Les comptes, clubs et CV sportifs V2 | `database/v2/001_schema.sql` à `011_ads_limits.sql` |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
-| Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
-| Les limites : essais, durée et nombre des annonces | `database/v2/010_limits.sql` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
-| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/010_limits.sql` |
+| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/schema.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
 | Les transitions, et les favoris gardés dans le navigateur | `frontend/js/motion.js`, `frontend/js/favoris.js`, `frontend/css/motion.css`, règles dans `docs/style.md` |
@@ -80,7 +78,8 @@ users ─── sessions
 sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
 
-attempts   (les essais récents, sans lien avec un compte)
+applications ─── mercasport_v2.conversations ─── mercasport_v2.messages
+mercasport_v2.registration_limits (compteurs d’essais temporaires)
 ```
 
 Les vues modifiables `public.users` et `public.clubs` utilisent les identifiants de
@@ -109,9 +108,9 @@ Le changement d'adresse (24 h) et la récupération du mot de passe (1 h) garden
 Les sessions sont communes à tous les parcours. La commande `npm run accounts:cleanup` purge aussi les demandes
 expirées et les compteurs d'envoi.
 
-Deux « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
+Trois « vues » (des requêtes enregistrées, qu'on lit comme des tables) protègent les pages :
 `visible_clubs` ne contient que les clubs validés et non bloqués, et `visible_applications` que les candidatures
-de joueurs non bloqués. **Une page publique doit toujours lire `visible_clubs`, jamais `clubs`.**
+de joueurs non bloqués. Pour afficher une annonce, utiliser `visible_club_sports` avec l’identifiant du club et le sport de l’annonce.
 
 ## Qui voit les annonces
 
@@ -120,16 +119,22 @@ mais aucune annonce : ni la liste, ni la recherche, ni le détail. À la place, 
 Après l'inscription ou la connexion, il revient sur la page qu'il voulait, avec les mêmes filtres (`?retour=` dans l'adresse).
 
 Le blocage est sur le serveur (`requireLogin` dans `backend/routes/ads.js`), pas seulement dans les pages : sinon, il suffirait
-d'appeler l'API pour lire les annonces. Il n'est pas nécessaire d'avoir terminé son profil pour lire, seulement pour postuler ou publier.
+d'appeler l'API pour lire les annonces. L’inscription confirme l’adresse avant la création du compte.
 
 Conséquence à connaître : les moteurs de recherche ne voient pas les annonces, et un lien partagé mène d'abord à l'inscription.
+
+## Discuter après acceptation
+
+Depuis « Mes candidatures » côté joueur et « Mes annonces » côté club, le bouton de discussion ouvre un fil privé lié à la candidature acceptée. L’adresse e-mail de l’autre personne reste confidentielle. Une clôture ou une expiration ordinaire conserve le fil. L’accès est suspendu si la réponse change, si l’annonce est retirée par la modération, si un compte est bloqué ou si le club perd ses droits sur ce sport.
+
+La lecture renvoie jusqu’à 50 messages par page, par ordre chronologique. Les paramètres `before` et `after` utilisent l’identifiant d’un message et s’excluent mutuellement. Un envoi contient un champ `body` de 1 à 2 000 caractères.
 
 ## La durée et le nombre des annonces
 
 - **60 jours** : une annonce a une date de fin, `ads.open_until`. Passé cette date, elle disparaît des offres et n'accepte
   plus de candidature. Il n'y a pas de tâche programmée : chaque requête compare la date (`backend/open-ads.js`).
   Le club la voit toujours dans « Mes annonces », et la rouvrir la remet en ligne pour 60 jours.
-- **20 annonces ouvertes par club** : la règle est dans la base (déclencheur `limit_open_ads`), pour que publier, rouvrir
+- **20 annonces ouvertes par club et par sport** : la règle est dans la base (déclencheur `limit_open_ads`), pour que publier, rouvrir
   ou rétablir une annonce ne puisse pas l'oublier.
 - **20 offres par page** : `GET /ads` renvoie `{ total, page, pages, ads }`.
 
@@ -142,15 +147,14 @@ Conséquence à connaître : les moteurs de recherche ne voient pas les annonces
 | Mauvais mot de passe | 10 en 15 minutes | adresse IP et e-mail |
 | Mauvais mot de passe, tous e-mails confondus | 50 en 15 minutes | adresse IP |
 | « Mot de passe actuel », dans le profil | 10 en 15 minutes | compte |
-| Demandes d'inscription | 50 en 15 minutes, et 5 en 15 minutes | adresse IP, et e-mail |
-| Choix du mot de passe à l'inscription | 5 en 15 minutes | lien |
+| Inscriptions | 50 par réseau, 5 par e-mail et 5 finalisations par lien en 15 minutes | réseau, e-mail ou lien |
 | Mot de passe oublié | 3 par heure, et 10 par heure | e-mail, et adresse IP |
-| Changements d'adresse e-mail demandés | 5 par heure | compte |
+| Changement d’adresse e-mail | 5 par heure | compte |
 | Candidatures | 20 en 24 heures | compte |
 | Signalements | 10 en 24 heures | compte |
 | E-mails « le club a répondu » | 2 en 24 heures | candidature |
 
-Le comptage se fait dans la base (table `attempts`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
+Le compteur est dans la base (table `mercasport_v2.registration_limits`) : il est donc commun à tous les serveurs de Vercel. L'adresse IP n'y est jamais
 écrite : on garde son **empreinte**, calculée avec la clé secrète `LIMIT_SECRET`. Les empreintes qui ne servent plus sont
 effacées à chaque nouvel essai, et chaque jour par `npm run accounts:cleanup`.
 
@@ -162,7 +166,7 @@ ne passent pas par Express : la même liste est donc dans `vercel.json`. `npm te
 ## Vérifier les clubs
 
 1. L'inscription rattache un responsable à une première équipe et dépose une demande de vérification V2.
-   Le club peut préparer des annonces dans ce sport. Elles restent invisibles en attente de validation.
+   Le formulaire propose chaque sport du club une seule fois, selon les droits renvoyés dans `profile.ad_sports` par `GET /auth/me`. Le club peut préparer ses annonces en attente de validation. Seules celles d’un sport approuvé deviennent visibles.
 2. Dans `admin.html`, un administrateur habilité vérifie le contact, le site et le justificatif fédéral.
    Sa décision et son motif sont enregistrés dans l'historique V2. Une approbation valide également le mandat.
 3. Un club refusé corrige sa fiche dans son profil : cela renvoie une demande.
@@ -192,7 +196,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
 - **Télécharger mes données** (profil) : `GET /my/data` donne un fichier JSON avec les seules données de la personne connectée.
   Un club n'y trouve pas les candidatures reçues : ce sont les données des joueurs.
 - **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
-  les annonces, les candidatures (envoyées ou reçues), les sessions et les liens e-mail. Un signalement envoyé
+  les annonces, les candidatures (envoyées ou reçues), leurs discussions, les sessions et les liens e-mail. Un signalement envoyé
   par ce compte reste pour les admins (motif, date, annonce), sans lien avec la personne et sans son commentaire,
   qui pouvait contenir un nom ou un téléphone : un déclencheur (« trigger ») de `schema.sql` le vide à chaque
   suppression de compte, quelle qu'en soit la raison. Le dernier admin ne peut pas être supprimé.
@@ -249,6 +253,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `POST /auth/registration/finish` | détenteur du lien | transmettre `token`, `password` et `role` (`player` ou `club`) |
 | `POST /auth/login`, `/auth/logout` | tous | ouvrir ou fermer la session |
 | `GET /onboarding?sport=football`, `PUT /onboarding` | joueur ou club | lire ou enregistrer un CV, inscrire le club et sa première équipe |
+| `GET /applications/:id/messages`, `POST /applications/:id/messages` | joueur et club concernés | discuter après acceptation de la candidature |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
 | `POST /auth/verify-email` | détenteur du lien | confirmer un changement d'adresse |
 | `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
@@ -287,11 +292,11 @@ La connexion utilise `DATABASE_URL_V2`. Vérifie la cible et sauvegarde toute ba
 1. Copie `.env.example` sous le nom `.env` (ou ajoute les lignes à ton `.env` actuel) et remplis `DATABASE_URL_V2`.
 2. Sur une base vide, exécute `npm run db:setup`. Sur une V2 qui contient déjà les migrations 001 à 005
    et dont le schéma public est disponible, exécute uniquement `npm run db:setup -- --existing-v2`.
-   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009 puis 010, en une transaction.
+   L'installation applique dans l'ordre 006, le schéma du site, 007, 008, 009, 010 puis 011, en une transaction.
    Si le site est déjà installé jusqu’à la migration 007, utilise uniquement `npm run db:setup -- --after-007`.
    Si la migration 008 est déjà installée, utilise uniquement `npm run db:setup -- --after-008`.
-   Si la migration 009 est déjà installée, utilise uniquement `npm run db:setup -- --after-009`.
    La migration 008 transfère le poste secondaire de chaque CV dans la liste des postes supplémentaires.
+   Pour les installations déjà en 009 ou 010, indique respectivement `--after-009` ou `--after-010`. La migration 010 relie les messages aux candidatures du site et la 011 gère les échéances et quotas par sport.
    La migration 009 initialise les jours disponibles, les motivations et le palmarès avec des listes vides.
    Pour ces trois champs (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
    du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
@@ -305,24 +310,48 @@ Sur Vercel, ajoute `DATABASE_URL_V2` et `LIMIT_SECRET` dans les variables du pro
 
 ## Les e-mails
 
-`backend/mail.js` est le seul fichier qui envoie des e-mails. Il utilise trois variables :
+`backend/mail.js` construit le lien de confirmation en français ou en anglais. Le lien reste valable
+30 minutes. Le joueur ou le club confirme son adresse, choisit son mot de passe puis complète son profil.
+Un renvoi invalide le lien précédent. `npm run demo` garde les e-mails en local, même si les services d’envoi
+sont configurés. `npm test` utilise des données fictives et simule les services distants.
 
-| Variable | Rôle |
-|---|---|
-| `BREVO_API_KEY` | la clé du compte Brevo, le service qui envoie les e-mails |
-| `MAIL_FROM` | l'adresse d'expédition, validée dans Brevo |
-| `APP_URL` | l'adresse du site, pour fabriquer les liens (ex. `https://mercasport.fr`) |
+### Expéditeur Gmail de l’inscription
 
-Pour un essai d'envoi réel, [authentifie le domaine d'expédition dans Brevo](https://help.brevo.com/hc/fr/articles/12163873383186),
-puis valide l’expéditeur. Configure les trois variables côté serveur, redémarre avec `npm start` et utilise une boîte
-de test que tu contrôles. Vérifie que le lien ouvre bien le site depuis le téléphone du destinataire.
-`npm run demo` intercepte les messages localement, même si une clé existe.
+Pour afficher **MercaSport <mercasport.contact@gmail.com>**, utiliser l’API Gmail.
+[Brevo peut remplacer une adresse Gmail](https://help.brevo.com/hc/fr/articles/16045394674066)
+car le domaine gmail.com ne peut pas être authentifié par MercaSport.
 
-Sans `BREVO_API_KEY`, sur ton ordinateur, les e-mails s'affichent dans le terminal au lieu de partir.
-Sur Vercel, ils ne sont pas envoyés et l'erreur est notée dans les journaux : les trois variables sont obligatoires en ligne.
-Chaque message existe en français et en anglais : il part dans la langue de la page d'où vient la demande.
-Si Brevo ne répond pas en 3 secondes, on abandonne. Si le lien d'inscription ne peut pas être envoyé, le site propose un nouvel essai. Une alerte facultative
-qui échoue ne bloque pas la candidature.
+1. Activer l’API Gmail dans le projet Google Cloud de MercaSport et créer un client OAuth pour application Web.
+   Le titulaire de `mercasport.contact@gmail.com` doit autoriser uniquement
+   [l’envoi de messages](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
+   avec la permission `https://www.googleapis.com/auth/gmail.send`.
+2. Obtenir un [jeton de renouvellement hors ligne](https://developers.google.com/identity/protocols/oauth2/web-server#offline).
+   Une possibilité est le [Playground OAuth de Google](https://developers.google.com/oauthplayground/).
+   Déclarer temporairement `https://developers.google.com/oauthplayground` comme URI de redirection du client,
+   sélectionner « Use your own OAuth credentials » et « Offline », puis autoriser le compte expéditeur
+   et échanger le code. Retirer cette URI après configuration. Pour une application externe au statut
+   « Testing », [le jeton expire après sept jours](https://developers.google.com/identity/protocols/oauth2#expiration).
+3. Renseigner `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` et `GMAIL_REFRESH_TOKEN` dans les secrets du serveur.
+   En local, utiliser le fichier `.env` ignoré par Git. Ne jamais copier le mot de passe Gmail,
+   les jetons ou le secret dans le code, les captures ou le chat.
+4. Définir `GMAIL_FROM=mercasport.contact@gmail.com` et `APP_URL` avec l’origine HTTPS publique du site,
+   sans chemin, identifiants, paramètres ni fragment. Après validation de l’expéditeur, activer
+   `REGISTRATION_MAIL_PROVIDER=gmail` et redémarrer le serveur. Cette activation concerne uniquement
+   les inscriptions. Le serveur ne renvoie pas le message par Brevo en cas d’échec.
+5. Pour le premier essai réel, attendre l’autorisation Google, puis envoyer le lien à la boîte MercaSport elle-même.
+   Vérifier l’expéditeur reçu, le lien et le passage au mot de passe. En cas d’échec, le site propose
+   un nouvel essai sans créer de compte. Les journaux du serveur ne contiennent ni le lien ni la réponse de Google.
+
+### Brevo et autres messages
+
+Le changement d’adresse, la récupération du compte et les alertes gardent le transport habituel.
+Pour ces envois en ligne, configurer `BREVO_API_KEY`, `MAIL_FROM` sur un
+[domaine authentifié](https://help.brevo.com/hc/fr/articles/12163873383186) et `APP_URL`.
+Si `REGISTRATION_MAIL_PROVIDER` reste vide, les inscriptions utilisent aussi ce transport.
+La valeur `brevo` exige une clé pour les inscriptions, même en local.
+Sans clé pour le transport habituel, les messages restent dans le terminal en développement.
+Sur Vercel ou en production, cet envoi échoue sans imprimer le contenu du message.
+Brevo dispose de trois secondes pour répondre. Une alerte facultative qui échoue ne bloque pas la candidature.
 
 ### Les alertes
 
@@ -345,4 +374,4 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 - Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
 - « Mot de passe oublié » répond un peu plus lentement quand le compte existe, le temps d'envoyer l'e-mail.
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
-- Pas encore de messagerie.
+- La messagerie privée est accessible depuis une candidature acceptée. Les conversations de groupe restent à développer.

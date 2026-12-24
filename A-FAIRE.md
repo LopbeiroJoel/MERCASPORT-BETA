@@ -1,13 +1,22 @@
 # MercaSport : ce qu'il reste à faire avant d'ouvrir le site
 
-## Où on en est
+## Avant de modifier main
+
+Sur la branche d’intégration, le CV par sport, le menu et la discussion privée après acceptation sont raccordés. La liste de Thomas ci-dessous décrit son travail sur `v2` et garde son ordre de travail.
+
+- [ ] Finaliser la publication d’annonces par les joueurs et les écrans de la V1 encore absents, dont « À propos ».
+- [ ] Une fois Gmail autorisé par Joel, tester un envoi réel depuis la boîte MercaSport vers elle-même. Vérifier la réception et le passage au choix du mot de passe.
+- [ ] Reprendre les derniers changements de Joel et Thomas et vérifier les parcours ensemble avant la fusion dans `main`.
+
+Pour mettre à niveau une base déjà créée, suivre les migrations du [README](README.md). Ne jamais réinitialiser une base existante avec le script de démo.
+
+## Suivi initial de Thomas sur v2
 
 MercaSport met en relation des joueurs et des clubs amateurs (football, basket, volley, handball).
 C'est un projet personnel de Thomas et Joel. But : l'ouvrir à de vrais clubs.
 
 La V2 fonctionne en local : comptes joueur et club, recherche, publication, candidatures, réponses.
 Lire `README.md` avant de commencer : il explique les fichiers, les tables et l'API.
-Aucune base V2 n'existe en ligne : `database/schema.sql` peut donc encore être modifié directement.
 
 ## Règles de travail
 
@@ -90,8 +99,6 @@ Aujourd'hui, n'importe qui peut créer un compte au nom d'un club qui n'est pas 
 Dans l'ordre conseillé. Un commit par point.
 
 - [x] Annonces réservées aux personnes inscrites : un visiteur ne voit que le nombre d'offres (voir « Qui voit les annonces » dans `README.md`).
-- [x] L'inscription de Joel (lien par e-mail, CV par sport, équipe et justificatif du club) et son design en trois passes.
-- [ ] Postuler plus vite : montrer au joueur le CV que le club recevra, et préparer un début de message.
 - [ ] Équipe féminine, masculine ou mixte : à choisir en publiant, à montrer dans les listes et le détail, et à filtrer dans la recherche. À faire avant d'avoir de vraies annonces.
 - [ ] Modifier une annonce : un club corrige le titre, la description, la division ou le poste sans la clôturer.
 - [ ] Retirer sa candidature : un joueur annule, et le club ne la voit plus.

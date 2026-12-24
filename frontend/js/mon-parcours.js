@@ -4,7 +4,6 @@ import { COURTS, courtDrawing, placeStyle } from "./courts.js";
 import { stats, days, motivations, availableDays, appendProject } from "./cv.js";
 import { t } from "./i18n.js";
 import { el, bib, nextPage, onSubmit, showFailure } from "./ui.js";
-import { drawPlay } from "./passe.js";
 
 const byId = id => document.getElementById(id);
 const form = byId("form");
@@ -13,7 +12,6 @@ const honours = byId("honours");
 const status = byId("status");
 const params = new URLSearchParams(location.search);
 const player = account?.role === "player";
-const signingUp = Boolean(account?.incomplete);         // la première fois : c'est la fin de l'inscription
 const year = new Date().getFullYear();
 const currentSeason = new Date().getMonth() < 6 ? year - 1 : year;
 const limit = 15;
@@ -362,16 +360,7 @@ function finish(saved) {
     byId("continue").href = nextPage(account.role);
     byId("continue").textContent = t("Continuer");
   }
-  if (signingUp) {
-    byId("done").className = "signup";
-    byId("done-side").className = "signup-side";
-    byId("message").className = "signup-lead";
-    const goTo = drawPlay(byId("play"), sport.code, 3);
-    // Deux images d'attente : le terrain s'affiche d'abord, puis le tir part.
-    requestAnimationFrame(() => requestAnimationFrame(() => goTo(4)));
-  }
-  scrollTo({ top: 0 });
-  byId("done-title").focus({ preventScroll: true });
+  byId("done-title").focus();
 }
 
 function edit(profile) {

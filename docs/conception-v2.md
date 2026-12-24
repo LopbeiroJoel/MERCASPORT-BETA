@@ -1,6 +1,8 @@
 # MercaSport V2 : ce qu'on construit et pourquoi
 
-Validé par Thomas le 22 décembre 2026.
+Document initial validé par Thomas le 22 décembre 2026.
+
+> La branche d’intégration ajoute le CV par sport et la discussion privée après acceptation. Elle utilise les comptes et les vérifications de Joel. Les compteurs sont dans `mercasport_v2.registration_limits`. Le [README](../README.md) décrit le schéma intégré et les migrations.
 
 **But.** Repartir sur un site plus petit, que chaque membre de l'équipe sait expliquer ligne par ligne.
 
@@ -19,7 +21,7 @@ La modération et l'administration étaient aussi écartées au départ ; l'éta
 3. Repartir avec un framework comme React : plus d'outils à apprendre, sans besoin réel ici.
 
 **Règles**
-- Une seule base : les comptes, les clubs, les équipes et les CV sont dans le schéma `mercasport_v2`, préparé par Joel ; les annonces, les candidatures et les limites sont dans `public`.
+- 12 tables SQL, sans doublon (`tokens` garde les liens envoyés par e-mail, `reports` les signalements, `attempts` les essais récents).
 - Les adresses principales de l'API ne changent pas : `GET /clubs/:id/ads`, `GET /ads/:id`, `POST /ads`, `POST /ads/:id/applications`.
 - Le menu et le pied de page sont écrits une seule fois (`frontend/js/layout.js`).
 - La V2 utilise une base neuve : elle ne modifie jamais la base de la V1.

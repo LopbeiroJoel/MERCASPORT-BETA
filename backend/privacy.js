@@ -19,6 +19,10 @@ async function exportData(pool, user) {
       FROM users WHERE id = $1`, [user.id]),
     profile: null,
     sessions: await all('SELECT expires_at FROM sessions WHERE user_id = $1 ORDER BY expires_at', [user.id]),
+    messages: await all(`
+      SELECT c.site_application_id AS application_id, m.body, m.created_at
+      FROM mercasport_v2.messages m JOIN mercasport_v2.conversations c ON c.id = m.conversation_id
+      WHERE c.site_application_id IS NOT NULL AND m.sender_account_id = $1 ORDER BY m.id`, [user.id]),
     reports: await all(`
       SELECT reports.created_at, reports.reason, reports.details, reports.is_handled, ads.id AS ad_id, ads.title AS ad_title
       FROM reports JOIN ads ON ads.id = reports.ad_id

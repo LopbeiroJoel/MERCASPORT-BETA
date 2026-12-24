@@ -1,5 +1,5 @@
 // Les limites : combien de fois on peut essayer quelque chose, et en combien de temps.
-// Le compte est dans la base (table « attempts ») : Vercel fait tourner plusieurs serveurs,
+// Le compte est dans la base (table mercasport_v2.registration_limits) : Vercel fait tourner plusieurs serveurs,
 // et chacun aurait sinon son propre compte.
 const { createHmac, randomBytes } = require('node:crypto');
 const { isIPv6 } = require('node:net');
@@ -13,12 +13,12 @@ const LIMITS = {
   login:             { max: 10, minutes: 15 },     // mauvais mot de passe : une adresse IP sur un e-mail
   loginAddress:      { max: 50, minutes: 15 },     // mauvais mot de passe : une adresse IP sur tous les e-mails
   password:          { max: 10, minutes: 15 },     // « mot de passe actuel », dans le profil
-  register:          { max: 50, minutes: 15 },     // demandes d'inscription, par adresse IP : une équipe peut s'inscrire depuis le wifi du club
-  registerEmail:     { max: 5, minutes: 15 },      // demandes d'inscription, par e-mail
-  registerFinish:    { max: 5, minutes: 15 },      // choix du mot de passe, par lien d'inscription
+  register:          { max: 50, minutes: 15 },     // demandes d'inscription par réseau
+  registerEmail:     { max: 5, minutes: 15 },      // demandes par adresse
+  registerFinish:    { max: 5, minutes: 15 },      // finalisations par lien
   forgotAddress:     { max: 10, minutes: HOUR },   // mot de passe oublié, par adresse IP
   forgotEmail:       { max: 3, minutes: HOUR },    // mot de passe oublié, par e-mail : on ne remplit pas la boîte de quelqu'un
-  link:              { max: 5, minutes: HOUR },    // liens demandés depuis un compte (changer son e-mail)
+  link:              { max: 5, minutes: HOUR },    // liens demandés depuis un compte (confirmer ou changer son e-mail)
   application:       { max: 20, minutes: DAY },    // candidatures d'un joueur
   report:            { max: 10, minutes: DAY },    // signalements d'un compte
   answerAlert:       { max: 2, minutes: DAY },     // e-mails « le club a répondu », pour une même candidature
@@ -57,23 +57,23 @@ function createLimits(pool) {
   async function tooMany(kind, ...who) {
     const { max, minutes } = LIMITS[kind];
     const { rows } = await pool.query(`
-      INSERT INTO attempts (key_hash, count, expires_at) VALUES ($1, 1, now() + make_interval(mins => $2::int))
-      ON CONFLICT (key_hash) DO UPDATE SET
-        count      = CASE WHEN attempts.expires_at <= now() THEN 1 ELSE attempts.count + 1 END,
-        expires_at = CASE WHEN attempts.expires_at <= now() THEN excluded.expires_at ELSE attempts.expires_at END
-      RETURNING count`, [fingerprint(kind, who), minutes]);
+      INSERT INTO mercasport_v2.registration_limits AS limits (bucket, attempts, expires_at) VALUES ($1, 1, now() + make_interval(mins => $2::int))
+      ON CONFLICT (bucket) DO UPDATE SET
+        attempts   = CASE WHEN limits.expires_at <= now() THEN 1 ELSE limits.attempts + 1 END,
+        expires_at = CASE WHEN limits.expires_at <= now() THEN excluded.expires_at ELSE limits.expires_at END
+      RETURNING attempts`, [fingerprint(kind, who), minutes]);
     await forgetOldAttempts(pool);
-    return rows[0].count > max;
+    return rows[0].attempts > max;
   }
 
   // Retire un essai du compte : le mot de passe était bon.
   async function forgive(kind, ...who) {
-    await pool.query('UPDATE attempts SET count = count - 1 WHERE key_hash = $1 AND count > 0', [fingerprint(kind, who)]);
+    await pool.query('UPDATE mercasport_v2.registration_limits SET attempts = attempts - 1 WHERE bucket = $1 AND attempts > 0', [fingerprint(kind, who)]);
   }
 
   // Remet le compte à zéro.
   async function reset(kind, ...who) {
-    await pool.query('DELETE FROM attempts WHERE key_hash = $1', [fingerprint(kind, who)]);
+    await pool.query('DELETE FROM mercasport_v2.registration_limits WHERE bucket = $1', [fingerprint(kind, who)]);
   }
 
   return { tooMany, forgive, reset };
@@ -83,8 +83,8 @@ function createLimits(pool) {
 // SKIP LOCKED : si un autre serveur s'occupe déjà d'une ligne, on la lui laisse au lieu d'attendre.
 async function forgetOldAttempts(pool) {
   await pool.query(`
-    DELETE FROM attempts WHERE key_hash IN (
-      SELECT key_hash FROM attempts WHERE expires_at <= now() LIMIT 500 FOR UPDATE SKIP LOCKED)`);
+    DELETE FROM mercasport_v2.registration_limits WHERE bucket IN (
+      SELECT bucket FROM mercasport_v2.registration_limits WHERE expires_at <= now() LIMIT 500 FOR UPDATE SKIP LOCKED)`);
 }
 
 module.exports = { createLimits, forgetOldAttempts, network, LIMITS };

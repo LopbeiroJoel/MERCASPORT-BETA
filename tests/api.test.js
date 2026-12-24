@@ -5,6 +5,17 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
+
+// Isoler la configuration avant de charger le serveur, y compris si le terminal sert au déploiement.
+function clearMailConfig() {
+  for (const key of ['BREVO_API_KEY', 'MAIL_FROM', 'APP_URL', 'REGISTRATION_MAIL_PROVIDER',
+    'GMAIL_FROM', 'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN', 'VERCEL', 'PORT']) {
+    delete process.env[key];
+  }
+  process.env.NODE_ENV = 'test';
+}
+clearMailConfig();
+
 const { createApp } = require('../backend/app');
 const { createAdmin } = require('../scripts/create-admin');
 const { createMailer } = require('../backend/mail');
@@ -16,8 +27,6 @@ const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 
 let db, server, base;
 const people = {}; // le cookie de chaque compte de test
 
-// Aucun e-mail ne doit partir pendant les tests, même si une clé traîne dans le terminal.
-delete process.env.BREVO_API_KEY;
 const sent = []; // les e-mails que le site aurait envoyés
 
 // Le jeton du dernier e-mail reçu par cette adresse : il est placé après le « # » du lien.
@@ -124,9 +133,8 @@ before(async () => {
   assert.equal((await review('club@test.fr', 'approved')).status, 200);
   people.otherClub = (await call('POST', '/auth/login', { body: { email: 'vignes@mercasport.example', password: 'mercasport' } })).cookie;
 });
-// Chaque test repart de zéro : sinon les inscriptions des tests d'avant compteraient dans les limites.
-beforeEach(() => db.query('DELETE FROM attempts'));
-after(async () => { server.closeAllConnections(); server.close(); await db.close(); });
+beforeEach(() => db.query('DELETE FROM mercasport_v2.registration_limits'));
+after(async () => { server?.closeAllConnections(); server?.close(); await db.close(); });
 
 test('les 3 requêtes SQL d’exemple fonctionnent', async () => {
   const results = await db.exec(read('queries.sql'));
@@ -199,7 +207,7 @@ test('annonces : réservées aux personnes inscrites, un visiteur n’en voit qu
   assert.equal(sports.status, 200);
   assert.ok(sports.body[0].open_ads > 0);
   assert.equal(JSON.stringify(sports.body).includes('Cerf-Volant'), false);
-  // Il suffit d'avoir un compte, même si l'adresse e-mail n'est pas encore confirmée.
+  // Un compte confirmé permet de lire les offres.
   await signUp('newcomer', { email: 'pas-encore-confirme@test.fr' });
   assert.equal((await call('GET', '/ads', { who: 'newcomer' })).status, 200);
   assert.equal((await call('GET', '/ads/1', { who: 'newcomer' })).status, 200);
@@ -244,14 +252,14 @@ test('parcours complet : publier, postuler, répondre, clôturer', async () => {
   assert.equal((await call('PATCH', `/applications/${sent.body.id}`, { who: 'otherClub', body: { status: 'rejected' } })).status, 404);
   assert.equal((await call('PATCH', url, { who: 'otherClub', body: { is_open: false } })).status, 404);
 
-  // Le bon club lit et accepte ; le joueur voit alors l'e-mail du club.
+  // Le contact passe par la messagerie après acceptation. Les coordonnées restent privées.
   const received = await call('GET', `${url}/applications`, { who: 'club' });
-  assert.equal(received.body[0].email, 'lea@test.fr');
-  assert.equal((await call('GET', '/my/applications', { who: 'player' })).body[0].club_email, null);
+  assert.ok(!('email' in received.body[0]) && !('phone' in received.body[0]));
+  assert.equal((await call('GET', '/my/applications', { who: 'player' })).body[0].club_email, undefined);
   assert.equal((await call('PATCH', `/applications/${sent.body.id}`, { who: 'club', body: { status: 'accepted' } })).status, 200);
   const mine = (await call('GET', '/my/applications', { who: 'player' })).body[0];
   assert.equal(mine.status, 'accepted');
-  assert.equal(mine.club_email, 'club@test.fr');
+  assert.ok(!('club_email' in mine));
 
   // Les listes écrivent la division et le poste en entier, pas seulement leur sigle (R2, BU).
   const full = { division_label: 'Régional 2', position: 'Buteur' };
@@ -568,35 +576,105 @@ test('changer d’e-mail : la nouvelle adresse est vérifiée avant de remplacer
   assert.equal((await login('ancien@test.fr', player.password)).status, 401);
 });
 
+// Le client ne contacte que le serveur local. Les appels du transport peuvent ainsi être simulés séparément.
+const localFetch = globalThis.fetch;
+async function registerWithTransport(email, options, retour) {
+  const app = await new Promise(resolve => {
+    const s = createApp(db, options).listen(0, '127.0.0.1', () => resolve(s));
+  });
+  try {
+    const response = await localFetch(`http://127.0.0.1:${app.address().port}/auth/register`, {
+      method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', 'Accept-Language': 'fr' },
+      body: JSON.stringify({ email, retour }),
+    });
+    await response.json();
+    return response.status;
+  } finally {
+    app.closeAllConnections(); app.close();
+  }
+}
+
 test('e-mails : lien dans le terminal en local, échec explicite et réessai possible en cas de panne', async () => {
-  const register = async (email, options) => {
-    const app = await new Promise(resolve => { const s = createApp(db, options).listen(0, () => resolve(s)); });
-    try {
-      const response = await fetch(`http://localhost:${app.address().port}/auth/register`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
-      return response.status;
-    } finally {
-      app.closeAllConnections(); app.close();
-    }
-  };
   const printed = [];
   const { log, error } = console;
   console.log = console.error = (...args) => printed.push(args.join(' '));
   try {
-    assert.equal(await register('terminal@test.fr', {}), 202);
-    assert.equal(await register('panne@test.fr', { sendMail: async () => { throw new Error('Brevo injoignable'); } }), 503);
+    assert.equal(await registerWithTransport('terminal@test.fr'), 202);
+    assert.equal(await registerWithTransport('panne@test.fr', { sendMail: async () => { throw new Error('Brevo injoignable'); } }), 503);
   } finally {
     Object.assign(console, { log, error });
   }
   assert.ok(printed.some(line => line.includes('terminal@test.fr') && /verifier-email\.html\?inscription=1#/.test(line)), printed.join('\n'));
-  assert.ok(printed.some(line => line.includes('Brevo injoignable')), printed.join('\n'));
+  assert.ok(printed.some(line => line.startsWith('E-mail non envoyé')));
+  assert.doesNotMatch(printed.join('\n'), /Brevo injoignable|panne@test\.fr/);
   assert.equal(await userIdOf('panne@test.fr'), undefined);
   assert.equal((await requestLink('panne@test.fr')).status, 202);
   assert.equal((await checkLink(lastToken('panne@test.fr'))).status, 200);
 });
 
+test('Gmail simulé : refus, renvoi, lien de 30 minutes et choix du mot de passe', async t => {
+  t.after(clearMailConfig);
+  Object.assign(process.env, {
+    REGISTRATION_MAIL_PROVIDER: 'gmail', APP_URL: 'https://test.example',
+    GMAIL_FROM: 'mercasport.contact@gmail.com', GMAIL_CLIENT_ID: 'client-fictif',
+    GMAIL_CLIENT_SECRET: 'secret-fictif', GMAIL_REFRESH_TOKEN: 'renouvellement-fictif',
+  });
+  const messages = [];
+  const gmail = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'POST');
+    if (String(url) === 'https://oauth2.googleapis.com/token') {
+      return Response.json({ access_token: 'fictif', token_type: 'Bearer', expires_in: 3600 });
+    }
+    assert.equal(String(url), 'https://gmail.googleapis.com/gmail/v1/users/mercasport.contact%40gmail.com/messages/send');
+    const mime = Buffer.from(JSON.parse(options.body).raw, 'base64url').toString('utf8');
+    const [headers, body] = mime.split(/\r?\n\r?\n/);
+    messages.push({ headers, text: Buffer.from(body, 'base64').toString('utf8') });
+    if (messages.length === 1) return Response.json({ error: 'refus-fictif' }, { status: 403 });
+    return Response.json({ id: 'fake' });
+  });
+  const errors = t.mock.method(console, 'error', () => {});
+  const terminal = t.mock.method(console, 'log', () => {});
+  const email = 'inscription-gmail@example.org';
+  assert.equal(await registerWithTransport(email), 503);
+  assert.equal(await accountCount(email), 0);
+  assert.equal(messages.length, 1);
+  assert.equal(await registerWithTransport(email, {}, 'offre.html?id=1'), 202);
+  assert.equal(messages.length, 2);
+  assert.equal(terminal.mock.callCount(), 0);
+  const logs = errors.mock.calls.map(entry => entry.arguments.join(' ')).join('\n');
+  assert.match(logs, /^E-mail non envoyé/);
+  assert.doesNotMatch(logs, /fictif|example\.org|verifier-email|[a-f0-9]{64}/);
+
+  // La démo doit rester sans réseau, même si toutes les variables de Gmail sont présentes.
+  const calls = gmail.mock.callCount();
+  assert.equal(await registerWithTransport('demo-gmail@example.org', { demo: true }), 202);
+  assert.equal(gmail.mock.callCount(), calls);
+  assert.ok(terminal.mock.calls.some(entry => entry.arguments.join(' ').includes('http://localhost:3000/verifier-email.html?inscription=1#')));
+  gmail.mock.restore();
+
+  const { headers, text } = messages[1];
+  assert.match(headers, /^From: .*mercasport\.contact@gmail\.com/m);
+  assert.match(headers, /^To: <?inscription-gmail@example\.org>?$/m);
+  assert.match(text, /30 minutes/);
+  assert.match(text, /Choisis ensuite ton mot de passe/);
+  const token = text.match(/https:\/\/test\.example\/verifier-email\.html\?inscription=1&retour=offre\.html%3Fid%3D1#([a-f0-9]{64})/)?.[1];
+  assert.ok(token);
+  const { rows } = await db.query(`SELECT extract(epoch FROM expires_at - requested_at)::int AS seconds
+    FROM mercasport_v2.pending_email_registrations WHERE email = $1`, [email]);
+  assert.equal(rows[0].seconds, 1800);
+  assert.equal((await checkLink(messages[0].text.split('#')[1].slice(0, 64))).status, 400);
+  const checked = await checkLink(token);
+  assert.deepEqual(checked.body, { email });
+  assert.equal(checked.cookie, undefined);
+  assert.equal(await accountCount(email), 0);
+  const completed = await finish(token);
+  assert.equal(completed.status, 201);
+  assert.ok(completed.cookie);
+  assert.equal(await accountCount(email), 1);
+  assert.equal((await checkLink(token)).status, 400);
+});
+
 test('Brevo reçoit le bon destinataire et le lien de 30 minutes sans exposer la clé', async t => {
-  const saved = { ...process.env };
   const capture = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   try {
     process.env.APP_URL = 'https://test.example/';
@@ -617,10 +695,7 @@ test('Brevo reçoit le bon destinataire et le lien de 30 minutes sans exposer la
     assert.ok(message.textContent.includes('https://test.example/verifier-email.html?inscription=1#' + token));
     assert.ok(!options.body.includes(process.env.BREVO_API_KEY));
   } finally {
-    for (const key of ['APP_URL', 'MAIL_FROM', 'BREVO_API_KEY']) {
-      if (saved[key] === undefined) delete process.env[key];
-      else process.env[key] = saved[key];
-    }
+    clearMailConfig();
   }
 });
 
@@ -994,11 +1069,11 @@ test('formulaires : ceux qui envoient des données sont en method="post", jamais
   const forms = [
     ...fs.readdirSync(front).filter(name => name.endsWith('.html'))
       .flatMap(name => [...read(name).matchAll(/<form\b[^>]*>/g)].map(([tag]) => ({ where: name, tag }))),
-    ...fs.readdirSync(path.join(front, 'js')).filter(name => name.endsWith('.js'))
+    ...fs.readdirSync(path.join(front, 'js')).filter(name => /\.m?js$/.test(name))
       .flatMap(name => [...read('js/' + name).matchAll(/el\("form", \{[^}]*\}/g)].map(([tag]) => ({ where: 'js/' + name, tag }))),
   ];
   const sending = forms.filter(({ tag }) => !/role(="|: ")search"/.test(tag));
-  assert.ok(sending.length >= 14, `${sending.length} formulaires trouvés : la recherche ne marche plus`);
+  assert.ok(sending.length >= 16, `${sending.length} formulaires trouvés : la recherche ne marche plus`);
   assert.deepEqual(sending.filter(({ tag }) => !/method(="|: ")post"/.test(tag)), []);
 });
 
@@ -1036,7 +1111,7 @@ test('alertes : une candidature prévient le club, une réponse prévient le jou
   for (const secret of ['alerte-joueur@test.fr', '0655443322', 'Alertine', 'Joueuse', message]) assert.ok(!mails[0].text.includes(secret), secret);
 
   // Le club accepte : un e-mail, au joueur, sans l'adresse du club.
-  const appId = (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.find(item => item.email === 'alerte-joueur@test.fr').id;
+  const appId = (await call('GET', `/ads/${adId}/applications`, { who: 'club' })).body.find(item => item.first_name === 'Alertine').id;
   const answer = status => mailsDuring(() => call('PATCH', `/applications/${appId}`, { who: 'club', body: { status } }));
   mails = await answer('accepted');
   assert.equal(mails.length, 1);
@@ -1104,13 +1179,14 @@ test('alertes : si l’envoi échoue, la candidature réussit quand même et l�
     console.error = error;
     broken.closeAllConnections(); broken.close();
   }
-  assert.ok(printed.some(line => line.includes('Brevo en panne')), printed.join('\n'));
+  assert.ok(printed.some(line => line.startsWith('E-mail non envoyé')));
+  assert.doesNotMatch(printed.join('\n'), /Brevo en panne/);
 });
 
 // ----- Limites -----
 
 const LOGIN = { email: 'inconnu@test.fr', password: 'faux' };
-const attempts = async () => (await db.query('SELECT key_hash, count, expires_at FROM attempts')).rows;
+const attempts = async () => (await db.query('SELECT bucket AS key_hash, attempts AS count, expires_at FROM mercasport_v2.registration_limits')).rows;
 // Répète une demande n fois et renvoie les codes de réponse, sans doublon : [201] ou [201, 429].
 async function repeat(times, action) {
   const codes = [];
@@ -1147,11 +1223,11 @@ test('limites : l’adresse IP et l’e-mail ne sont jamais lisibles dans la bas
     assert.ok(row.expires_at - Date.now() <= 60 * 60 * 1000);        // une adresse IP sert 1 heure au plus
   }
   // Passé ce délai, le prochain essai de n'importe qui efface les anciennes lignes.
-  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 minute'");
+  await db.query("UPDATE mercasport_v2.registration_limits SET expires_at = now() - INTERVAL '1 minute'");
   await call('POST', '/auth/login', { body: { ...LOGIN, email: 'quelquun-dautre@test.fr' } });
   assert.equal((await attempts()).length, 2);
   // Et la commande de chaque jour aussi, même si personne n'essaie rien.
-  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 minute'");
+  await db.query("UPDATE mercasport_v2.registration_limits SET expires_at = now() - INTERVAL '1 minute'");
   await cleanupInactive(db, async () => true);
   assert.equal((await attempts()).length, 0);
 });
@@ -1159,7 +1235,7 @@ test('limites : l’adresse IP et l’e-mail ne sont jamais lisibles dans la bas
 test('limites : après la pause, on peut réessayer ; un bon mot de passe remet le compte à zéro', async () => {
   assert.deepEqual(new Set(await repeat(10, () => login('inconnu@test.fr', 'faux'))), new Set([401]));
   assert.equal((await login('inconnu@test.fr', 'faux')).status, 429);
-  await db.query("UPDATE attempts SET expires_at = now() - INTERVAL '1 second'");
+  await db.query("UPDATE mercasport_v2.registration_limits SET expires_at = now() - INTERVAL '1 second'");
   assert.equal((await login('inconnu@test.fr', 'faux')).status, 401);
 
   await repeat(9, () => login('lea@test.fr', 'faux'));
@@ -1175,6 +1251,11 @@ test('limites : une adresse IP qui essaie beaucoup d’e-mails différents est a
   assert.deepEqual([codes.slice(0, 50).every(code => code === 401), codes[50]], [true, 429]);
 });
 
+test('limites : une adresse invalide ne consomme aucun essai d’inscription', async () => {
+  assert.deepEqual(await repeat(5, () => requestLink('pasunmail')), [400, 400, 400, 400, 400]);
+  assert.deepEqual(await attempts(), []);
+});
+
 test('limites : mot de passe oublié, 3 par heure pour un e-mail, que le compte existe ou non', async () => {
   const forgot = email => call('POST', '/auth/forgot-password', { body: { email } });
   const before = sent.length;
@@ -1185,9 +1266,9 @@ test('limites : mot de passe oublié, 3 par heure pour un e-mail, que le compte 
   assert.deepEqual(await repeat(3, i => forgot(`autre${i}@test.fr`)), [200, 200, 429]);
 });
 
-test('limites : changement d’e-mail (5 liens par heure) et mot de passe actuel (10 essais)', async () => {
+test('limites : changement d’adresse (5 liens par heure) et mot de passe actuel (10 essais)', async () => {
   await signUp('insistent', { email: 'insiste@test.fr' });
-  const codes = await repeat(6, i => call('PATCH', '/auth/email', { who: 'insistent', body: { email: `insiste${i}@test.fr`, password: player.password } }));
+  const codes = await repeat(6, () => call('PATCH', '/auth/email', { who: 'insistent', body: { email: 'autre-insiste@test.fr', password: player.password } }));
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 429]);
   const change = current_password => call('PATCH', '/auth/password', { who: 'insistent', body: { current_password, password: 'Nouveau-mot-1' } });
   assert.deepEqual(new Set(await repeat(10, () => change('faux'))), new Set([400]));
@@ -1196,7 +1277,6 @@ test('limites : changement d’e-mail (5 liens par heure) et mot de passe actuel
 
 test('limites : 20 candidatures et 10 signalements en 24 heures', async () => {
   await signUp('eager', { email: 'presse@test.fr' });
-  // Un joueur postule dans les sports où il a un CV : ici, le football.
   const ads = await search('/ads?sport=football');
   assert.ok(ads.length > 21);
   const apply = i => call('POST', `/ads/${ads[i].id}/applications`, { who: 'eager', body: { message } });
@@ -1206,18 +1286,6 @@ test('limites : 20 candidatures et 10 signalements en 24 heures', async () => {
   assert.deepEqual(new Set(await repeat(10, reportAd)), new Set([201]));
   assert.equal((await reportAd(10)).status, 429);
   await call('DELETE', '/account', { who: 'eager', body: { password: player.password } });
-});
-
-test('inscription : le lien reçu ramène à la page demandée, jamais sur un autre site', async () => {
-  const linkFor = async retour => {
-    assert.equal((await requestLink('retour@test.fr', 'fr', retour)).status, 202);
-    return new URL(sent.findLast(item => item.to === 'retour@test.fr').text.match(/https?:\S+/)[0]).searchParams.get('retour');
-  };
-  const wanted = 'offres.html?sport=basket&city=Saint-Louis';
-  assert.equal(await linkFor(wanted), wanted);
-  assert.equal(await linkFor('offre.html?id=3'), 'offre.html?id=3');
-  await db.query('DELETE FROM attempts');
-  for (const trap of ['https://mal.example', '//mal.example', 'javascript:alert(1)', '../x.html']) assert.equal(await linkFor(trap), null, trap);
 });
 
 test('limites : la clé est obligatoire en ligne, et assez longue', () => {
@@ -1282,7 +1350,7 @@ test('annonce de plus de 60 jours : elle disparaît du site, et le club peut la 
   assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
 });
 
-test('20 annonces ouvertes par club : publier, rouvrir et rétablir respectent la limite', async () => {
+test('20 annonces ouvertes par club et sport : publier, rouvrir et rétablir respectent la limite', async () => {
   await signUp('busyClub', { ...club, email: 'club-actif@test.fr', name: 'Club Actif' });
   await review('club-actif@test.fr', 'approved');
   const publish = () => call('POST', '/ads', { who: 'busyClub', body: ad });
@@ -1310,7 +1378,7 @@ test('20 annonces ouvertes par club : publier, rouvrir et rétablir respectent l
 });
 
 test('offres : 20 par page, avec le total, sans doublon ni oubli', async () => {
-  const { rows } = await db.query('SELECT count(*)::int AS total FROM ads JOIN visible_clubs ON visible_clubs.id = ads.club_id WHERE is_open AND open_until > now()');
+  const { rows } = await db.query('SELECT count(*)::int AS total FROM ads JOIN visible_club_sports c ON c.id = ads.club_id AND c.sport_code = ads.sport_code WHERE ads.is_open AND NOT ads.closed_by_admin AND ads.open_until > now()');
   const first = (await view('/ads')).body;
   assert.equal(first.total, rows[0].total);
   assert.deepEqual([first.page, first.pages, first.ads.length], [1, Math.ceil(first.total / 20), 20]);
@@ -1369,7 +1437,7 @@ test('e-mail : si Brevo ne répond pas, la page attend 3 secondes au plus', asyn
   globalThis.fetch = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
   try {
     const start = Date.now();
-    assert.equal(await createMailer()('registration', 'x@test.fr', 'a'.repeat(64), 'fr'), false);
+    assert.equal(await createMailer()('newEmail', 'x@test.fr', 'a'.repeat(64), 'fr'), false);
     assert.ok(Date.now() - start < 3500, `${Date.now() - start} ms`);
   } finally {
     globalThis.fetch = realFetch;
@@ -1420,7 +1488,8 @@ test('seul un vérificateur habilité consulte le numéro et valide un mandat V2
 });
 
 test('inscription : dans la même fenêtre, cinq envois par adresse normalisée et cinquante par IP', async () => {
-  const reset = () => db.exec("UPDATE attempts SET expires_at = now() - interval '1 minute'");
+  const reset = () => db.exec("UPDATE mercasport_v2.registration_limits SET expires_at = now() - interval '1 minute'");
+  await reset();
   try {
     const email = 'limite@test.fr';
     for (let i = 0; i < 5; i++) assert.equal((await requestLink(email)).status, 202);

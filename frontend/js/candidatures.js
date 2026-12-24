@@ -1,6 +1,7 @@
 // Les candidatures du joueur connecté.
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
+import { chatButton } from "./messages.js";
 import { t } from "./i18n.js";
 import { el, bib, since, plural, STATUS, positionForReaders, showFailure } from "./ui.js";
 
@@ -20,7 +21,7 @@ async function showApplications() {
           el("h3", {}, item.is_visible ? el("a", { href: `offre.html?id=${item.ad_id}` }, item.title) : item.title),
           el("p", {}, positionForReaders(item), t("{sport}, {division}, {club}. Envoyée {date}.",
             { sport: t(item.sport), division: t(item.division_label), club: item.club, date: since(item.created_at) })),
-          item.club_email ? el("p", {}, t("Contacte le club : "), el("a", { href: "mailto:" + item.club_email }, item.club_email)) : null),
+          item.status === "accepted" && item.is_visible ? chatButton(item.id, item.club, item) : null),
         el("span", { class: `side status ${item.status}` }, STATUS[item.status])))));
   } catch (error) {
     showFailure(status, error.message, showApplications);

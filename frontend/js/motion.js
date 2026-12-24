@@ -87,11 +87,12 @@ export function slideTab(list) {
   new ResizeObserver(() => place(current)).observe(list);   // la fenêtre ou la police change : on se replace
 }
 
-// ----- Le menu du téléphone : il sort du bouton, et y retourne -----
+// ----- Le menu : il sort du bouton, et y retourne -----
 export function menuFrom(toggle, menu) {
   function set(open) {
     if (open === (toggle.getAttribute("aria-expanded") === "true")) return;
     toggle.setAttribute("aria-expanded", String(open));
+    menu.inert = !open;                                 // aucun lien accessible pendant la fermeture
     const button = toggle.getBoundingClientRect();
     menu.classList.add("open");
     menu.style.setProperty("--from-x", `${Math.round(button.left + button.width / 2 - menu.getBoundingClientRect().left)}px`);
@@ -99,6 +100,10 @@ export function menuFrom(toggle, menu) {
     if (!open && calm.matches) menu.classList.remove("open");
   }
   toggle.addEventListener("click", () => set(toggle.getAttribute("aria-expanded") !== "true"));
+  // Tab et Maj+Tab peuvent traverser le menu librement. Il se ferme quand le focus en sort.
+  document.addEventListener("focusin", event => {
+    if (!menu.contains(event.target) && !toggle.contains(event.target)) set(false);
+  });
   menu.addEventListener("animationend", event => {
     if (event.target === menu && menu.classList.contains("closing")) menu.classList.remove("open", "closing");
   });

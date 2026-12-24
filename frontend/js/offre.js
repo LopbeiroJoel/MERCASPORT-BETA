@@ -25,7 +25,7 @@ function showForm() {
     el("div", { class: "field" },
       el("label", { for: "message" }, t("Message au club")),
       el("textarea", { id: "message", name: "message", rows: 6, minlength: 20, maxlength: 2000, required: "", "aria-describedby": "message-hint" }),
-      el("small", { id: "message-hint" }, t("Ton niveau, tes disponibilités. Le club verra aussi ton profil, ton e-mail et ton téléphone."))),
+      el("small", { id: "message-hint" }, t("Indique ton niveau et tes disponibilités. Si le club accepte ta candidature, vous pourrez discuter en privé."))),
     el("button", { class: "button", type: "submit" }, t("Envoyer ma candidature")));
   onSubmit(form, async data => {
     const created = await api("POST", `/ads/${id}/applications`, data);
@@ -78,24 +78,21 @@ function showReport(ad) {
 
 // Le bloc de droite dépend de la personne qui regarde.
 function showApply(ad) {
-  if (account.incomplete) {
-    const href = "mon-parcours.html?retour=" + encodeURIComponent("offre.html?id=" + ad.id);
-    return apply.replaceChildren(el("a", { class: "button", href }, t("Terminer mon profil")));
-  }
   if (account.role === "admin") return showAdminTools(ad);
   if (ad.my_application) return showStatus(ad.my_application);
   if (ad.closed_by_admin) return apply.replaceChildren(el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport.")));
   if (ad.is_expired) return apply.replaceChildren(el("p", {}, t("Cette annonce a été fermée après 60 jours : elle n’accepte plus de candidature.")));
   if (!ad.is_open) return apply.replaceChildren(el("p", {}, t("Le club a clôturé cette annonce : elle n’accepte plus de candidature.")));
   if (account.role === "player") {
-    const saved = account.profile.cv_sports;
-    if (saved?.length && !saved.includes(ad.sport_code)) {
-      const href = "mon-parcours.html?sport=" + ad.sport_code + "&retour=" + encodeURIComponent("offre.html?id=" + ad.id);
-      return apply.replaceChildren(el("a", { class: "button", href }, t("Complète ton CV dans ce sport pour postuler.")));
+    const saved = account.profile?.cv_sports;
+    if (account.incomplete || (saved?.length && !saved.includes(ad.sport_code))) {
+      const query = new URLSearchParams({ sport: ad.sport_code, retour: "offre.html?id=" + ad.id });
+      return apply.replaceChildren(el("a", { class: "button", href: "mon-parcours.html?" + query },
+        account.incomplete ? t("Terminer mon profil") : t("Complète ton CV dans ce sport pour postuler.")));
     }
     return showForm();
   }
-  apply.replaceChildren(account.profile.id === ad.club_id
+  apply.replaceChildren(account.profile?.id === ad.club_id
     ? el("a", { class: "button", href: "club.html" }, ad.is_visible ? t("Voir les candidatures") : t("Retour à mes annonces"))
     : el("p", {}, t("Seuls les joueurs peuvent postuler.")));
 }

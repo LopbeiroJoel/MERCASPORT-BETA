@@ -39,7 +39,7 @@
           <li><strong>Pour vérifier le club</strong>, nous gardons la fédération, le type de justificatif et le numéro que tu fournis, soit celui de l’affiliation du club, soit celui de ta licence personnelle. Nous gardons aussi l’état de la demande, les dates de traitement et le motif d’un éventuel refus. Le numéro ne figure ni sur les annonces ni dans les candidatures.</li>
           <li><strong>Les signalements</strong> : quand tu signales une annonce, nous gardons l’annonce, le motif, ton commentaire, la date et le lien avec ton compte.</li>
           <li><strong>La sécurité</strong> : tes sessions de connexion (une par appareil connecté) et les liens envoyés par e-mail pour confirmer ton adresse ou changer ton mot de passe, dont nous ne gardons que l’empreinte. Si l’équipe bloque ton compte, cette information est enregistrée avec lui.</li>
-          <li><strong>Pour limiter les abus</strong>, nous comptons les essais de connexion, les demandes d’inscription et de mot de passe oublié, à l’aide de ton adresse IP, de ton adresse e-mail et du lien reçu. Nous ne les enregistrons jamais tels quels dans ces compteurs : la base garde seulement une empreinte, calculée avec une clé secrète, qui ne permet pas de les lire. De la même façon, un compteur limite le nombre de candidatures et de signalements envoyés en 24 heures. L’hébergeur garde aussi des journaux techniques. <mark>[À COMPLÉTER : contenu et durée de conservation des journaux de l’hébergeur]</mark></li>
+          <li><strong>Ton adresse IP</strong> : elle sert à compter les essais de connexion, les inscriptions et les demandes de mot de passe oublié, pour arrêter ceux qui insistent trop. Nous ne l’enregistrons jamais telle quelle : la base garde seulement une empreinte, calculée avec une clé secrète, qui ne permet pas de lire l’adresse. De la même façon, un compteur limite le nombre de candidatures et de signalements envoyés en 24 heures. L’hébergeur garde aussi des journaux techniques : <mark>[À COMPLÉTER : contenu et durée de conservation des journaux de l’hébergeur]</mark>.</li>
         </ul>
 
         <h2>Pourquoi</h2>
@@ -53,8 +53,8 @@
         <h2>Qui voit tes données</h2>
         <ul>
           <li><strong>Les personnes qui ont un compte</strong> : les annonces des clubs validés, avec le nom, la ville et la présentation du club. Sans compte, on voit seulement le nombre d’offres. Les profils des joueurs ne sont pas publics.</li>
-          <li><strong>Le club à qui tu postules</strong> voit ton prénom, ton nom, ta ville, ton message, <strong>ton adresse e-mail et ton téléphone</strong> si tu l’as indiqué. Il a accès uniquement au CV du sport de l’annonce, y compris les saisons et les statistiques que tu as renseignées pour ce sport. Tes autres CV restent privés.</li>
-          <li><strong>Le joueur dont un club accepte la candidature</strong> : il voit l’adresse e-mail du compte du club.</li>
+          <li><strong>Le club à qui tu postules</strong> voit ton prénom, ton nom, ta ville et ton message. Il a accès uniquement au CV du sport de l’annonce, y compris les saisons et les statistiques que tu as renseignées pour ce sport. Tes autres CV restent privés.</li>
+          <li>Après acceptation, le joueur et le club peuvent échanger des messages privés liés à la candidature. Les coordonnées de chacun restent privées par défaut.</li>
           <li><strong>Les administrateurs de MercaSport</strong> (<mark>[À COMPLÉTER : qui sont les administrateurs]</mark>) : ils lisent les informations de vérification des clubs (nom et rôle de la personne, site du club) et les signalements, avec l’adresse e-mail de la personne qui signale. Seuls les administrateurs habilités à vérifier les clubs peuvent consulter le numéro d’affiliation ou de licence. Les administrateurs peuvent chercher un compte par son nom ou son e-mail pour le bloquer. Un club ne sait pas qui a signalé son annonce.</li>
           <li><strong>Nos prestataires</strong>, qui stockent ou transportent les données pour nous (voir plus bas).</li>
         </ul>
@@ -63,10 +63,10 @@
         <ul>
           <li><strong>Ton compte et tout ce qui en dépend</strong> : tant que tu l’utilises. Si tu ne t’es pas connecté depuis presque 2 ans, nous t’écrivons ; sans connexion dans les 30 jours, le compte est supprimé. Un compte bloqué est supprimé 2 ans après sa dernière connexion.</li>
           <li><strong>Quand tu supprimes ton compte</strong>, nous effaçons ton compte, ton profil et tes CV ou les données de ton club. Un numéro d’affiliation ou de licence est effacé quand aucun autre dossier de vérification ne l’utilise. Pour les copies de sauvegarde, <mark>[À COMPLÉTER : durée de conservation des sauvegardes de la base chez le fournisseur]</mark>.</li>
-          <li><strong>Le lien d’inscription est valable 30 minutes.</strong> Demander un nouveau lien remplace le précédent. Nous supprimons la demande à la création du compte ou, si le lien expire, au prochain nettoyage de la base.</li>
+          <li><strong>Le lien d’inscription est valable 30 minutes.</strong> Demander un nouveau lien remplace le précédent. Nous supprimons la demande à la création du compte ou, si le lien expire, au prochain nettoyage de la base. Les compteurs d’inscription expirent au bout de 15 minutes et sont aussi purgés lors du nettoyage.</li>
           <li><strong>Les sessions</strong> durent 7 jours ou prennent fin quand tu te déconnectes. Pour un compte existant, tu as 24 heures pour confirmer une nouvelle adresse e-mail et 1 heure pour réinitialiser ton mot de passe. Un lien utilisé est effacé.</li>
-          <li><strong>Les compteurs d’essais</strong> (empreintes de l’adresse IP, de l’e-mail et du lien) servent 1 heure au plus, puis sont effacés dans les 24 heures. Ceux des candidatures et des signalements servent 24 heures, puis sont effacés dans les 24 heures.</li>
-          <li><strong>Annonces et candidatures</strong> : tant que le compte du club et celui du joueur existent. Clôturer une annonce ne la supprime pas.</li>
+          <li><strong>Empreinte de ton adresse IP</strong> : elle sert 1 heure au plus, puis elle est effacée dans les 24 heures. <strong>Compteurs de candidatures et de signalements</strong> : 24 heures, puis ils sont effacés dans les 24 heures.</li>
+          <li><strong>Annonces, candidatures et messages associés</strong> : tant que le compte du club et celui du joueur existent. Clôturer une annonce ne la supprime pas.</li>
           <li><strong>Signalements</strong> : ils sont effacés avec l’annonce signalée. Si ton compte est supprimé avant (par toi, ou pour inactivité), l’équipe garde seulement le motif, la date et l’annonce : le lien avec toi et le commentaire que tu as écrit sont effacés.</li>
         </ul>
 
@@ -84,7 +84,7 @@
         <ul>
           <li><strong>Hébergement du site</strong> : Vercel, <mark>[À COMPLÉTER : adresse de Vercel et pays où le site est hébergé]</mark>.</li>
           <li><strong>Base de données</strong> : <mark>[À COMPLÉTER : fournisseur de la base PostgreSQL, adresse et pays où les données sont stockées]</mark>.</li>
-          <li><strong>Envoi des e-mails</strong> : Brevo, <mark>[À COMPLÉTER : adresse de Brevo et pays où les e-mails sont traités]</mark>. Brevo reçoit ton adresse e-mail et le texte du message.</li>
+          <li><strong>Envoi des e-mails</strong> : Brevo, <mark>[À COMPLÉTER : adresse de Brevo et pays où les e-mails sont traités]</mark>. Si l’envoi par Gmail est activé, Google envoie les confirmations d’inscription. Brevo envoie les autres e-mails. Le service utilisé reçoit ton adresse e-mail et le contenu du message.</li>
         </ul>
         <p>Données envoyées hors de l’Union européenne : <mark>[À COMPLÉTER : préciser les pays concernés et la garantie utilisée, ou indiquer qu’il n’y en a pas]</mark>.</p>
 
@@ -116,7 +116,7 @@
           <li><strong>To verify the club</strong>, we keep the federation, the type of proof and the number you provide, either the club’s affiliation number or your personal licence number. We also keep the request status, processing dates and the reason for any refusal. The number does not appear on openings or applications.</li>
           <li><strong>Reports</strong>: when you report an opening, we keep the opening, the reason, your comment, the date and the link to your account.</li>
           <li><strong>Security</strong>: your login sessions (one per logged-in device) and the links emailed to confirm your address or change your password, of which we only keep a fingerprint. If the team blocks your account, this is recorded with it.</li>
-          <li><strong>To prevent abuse</strong>, we count login attempts, sign-up requests and forgotten password requests, using your IP address, your email address and the link you received. We never save them as they are in these counters: the database only keeps a fingerprint, computed with a secret key, from which they cannot be read. In the same way, a counter limits the number of applications and reports sent in 24 hours. The host also keeps technical logs. <mark>[À COMPLÉTER: content and retention period of the host’s logs]</mark></li>
+          <li><strong>Your IP address</strong>: it is used to count login attempts, sign-ups and forgotten password requests, to stop people who try too many times. We never save it as it is: the database only keeps a fingerprint, computed with a secret key, from which the address cannot be read. In the same way, a counter limits the number of applications and reports sent in 24 hours. The host also keeps technical logs: <mark>[À COMPLÉTER: content and retention period of the host’s logs]</mark>.</li>
         </ul>
 
         <h2>Why</h2>
@@ -130,8 +130,8 @@
         <h2>Who sees your data</h2>
         <ul>
           <li><strong>People with an account</strong>: openings from approved clubs, with the club’s name, city and description. Without an account, only the number of openings is shown. Player profiles are not public.</li>
-          <li><strong>The club you apply to</strong> sees your first name, last name, city, message, <strong>email address and phone number</strong> if you provided one. It can only see the CV for the sport in the opening, including the seasons and statistics you entered for that sport. Your other CVs stay private.</li>
-          <li><strong>The player whose application a club accepts</strong>: they see the email address of the club’s account.</li>
+          <li><strong>The club you apply to</strong> sees your first name, last name, city and message. It can only see the CV for the sport in the opening, including the seasons and statistics you entered for that sport. Your other CVs stay private.</li>
+          <li>Once the application is accepted, the player and club can exchange private messages about it. Contact details remain private by default.</li>
           <li><strong>MercaSport administrators</strong> (<mark>[À COMPLÉTER: who the administrators are]</mark>): they read the club verification details (name and role of the person, club website) and reports, with the email address of the person who reported. Only administrators authorised to verify clubs can see the affiliation or licence number. Administrators can look up an account by name or email to block it. A club does not know who reported its opening.</li>
           <li><strong>Our service providers</strong>, who store or carry the data for us (see below).</li>
         </ul>
@@ -140,10 +140,10 @@
         <ul>
           <li><strong>Your account and everything linked to it</strong>: as long as you use it. If you have not logged in for almost 2 years, we email you; without a login within 30 days, the account is deleted. A blocked account is deleted 2 years after its last login.</li>
           <li><strong>When you delete your account</strong>, we erase your account, profile and sports CVs or your club’s data. We erase the affiliation or licence number when no other verification request uses it. For backups, <mark>[À COMPLÉTER: retention period of the database backups at the provider]</mark>.</li>
-          <li><strong>The sign-up link is valid for 30 minutes.</strong> Requesting a new link replaces the previous one. We delete your request when you create your account or, if your link expires, during the next database cleanup.</li>
+          <li><strong>The sign-up link is valid for 30 minutes.</strong> Requesting a new link replaces the previous one. We delete your request when you create your account or, if your link expires, during the next database cleanup. Sign-up counters expire after 15 minutes and are also removed during cleanup.</li>
           <li><strong>Sessions</strong> last 7 days or end when you log out. For an existing account, you have 24 hours to confirm a new email address and 1 hour to reset your password. We delete each link after use.</li>
-          <li><strong>Attempt counters</strong> (fingerprints of the IP address, email and link) are used for 1 hour at most, then erased within 24 hours. Application and report counters are used for 24 hours, then erased within 24 hours.</li>
-          <li><strong>Openings and applications</strong>: as long as the club’s account and the player’s account exist. Closing an opening does not delete it.</li>
+          <li><strong>Fingerprint of your IP address</strong>: it is used for 1 hour at most, then erased within 24 hours. <strong>Application and report counters</strong>: 24 hours, then they are erased within 24 hours.</li>
+          <li><strong>Openings, applications and related messages</strong>: as long as the club’s account and the player’s account exist. Closing an opening does not delete it.</li>
           <li><strong>Reports</strong>: they are erased with the reported opening. If your account is deleted first (by you, or for inactivity), the team only keeps the reason, the date and the opening: the link to you and the comment you wrote are erased.</li>
         </ul>
 
@@ -161,7 +161,7 @@
         <ul>
           <li><strong>Website hosting</strong>: Vercel, <mark>[À COMPLÉTER: Vercel’s address and the country where the site is hosted]</mark>.</li>
           <li><strong>Database</strong>: <mark>[À COMPLÉTER: PostgreSQL provider, address and country where the data is stored]</mark>.</li>
-          <li><strong>Sending emails</strong>: Brevo, <mark>[À COMPLÉTER: Brevo’s address and the country where emails are processed]</mark>. Brevo receives your email address and the text of the message.</li>
+          <li><strong>Sending emails</strong>: Brevo, <mark>[À COMPLÉTER: Brevo’s address and the country where emails are processed]</mark>. When Gmail delivery is enabled, Google sends registration confirmations. Brevo sends all other emails. The provider used receives your email address and the message content.</li>
         </ul>
         <p>Data sent outside the European Union: <mark>[À COMPLÉTER: list the countries and the safeguard used, or state that there are none]</mark>.</p>
 

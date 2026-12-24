@@ -10,7 +10,6 @@
   <script src="js/lang.js"></script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/pages.css">
-  <link rel="stylesheet" href="css/inscription.css">
   <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
@@ -18,27 +17,22 @@
   <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
-    <div class="signup">
-    <div class="play" id="play" aria-hidden="true"></div> <!-- le terrain, dessiné par js/passe.js -->
-    <div class="signup-side">
-      <h1 id="title" tabindex="-1">Crée ton compte</h1>
+    <div class="wrap section narrow">
+      <h1 id="title">Créer un compte</h1>
       <form id="form" method="post" novalidate>
-        <p id="intro" class="signup-lead">Trois passes et tu es sur le terrain : e-mail, mot de passe, profil. Pour les joueurs et pour les clubs.</p>
+        <p id="intro">Confirme ton e-mail, puis choisis ton mot de passe et complète ton profil joueur ou club.</p>
         <p class="form-error" role="alert" hidden></p>
-        <p id="status" class="signup-lead" role="status" hidden></p>
+        <p id="status" role="status" hidden></p>
         <div class="field">
           <label for="email">Adresse e-mail</label>
           <input id="email" name="email" aria-describedby="email-hint" type="email" autocomplete="email" maxlength="254" required>
           <small id="email-hint">Le lien de confirmation est valable 30 minutes.</small>
         </div>
         <p class="form-note">Tes données servent seulement à faire fonctionner ton compte. <a href="confidentialite.html">Ce que nous en faisons</a></p>
-        <div class="actions">
         <button class="button" type="submit">Recevoir le lien</button>
         <button class="link-button" id="edit" type="button" hidden>Changer d’adresse</button>
-        </div>
       </form>
       <p>Déjà inscrit ? <a id="other" href="connexion.html">Se connecter</a></p>
-    </div>
     </div>
   </main>
 

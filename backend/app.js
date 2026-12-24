@@ -4,7 +4,7 @@ const express = require('express');
 const path = require('node:path');
 const { readSession } = require('./auth');
 const { HttpError } = require('./validate');
-const { createMailer } = require('./mail');
+const { createMailer, printMail } = require('./mail');
 const { createLimits } = require('./limits');
 const { SECURITY_HEADERS } = require('./headers');
 const accountRoutes = require('./routes/account');
@@ -13,6 +13,7 @@ const onboardingRoutes = require('./routes/onboarding');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
 const applicationRoutes = require('./routes/applications');
+const messageRoutes = require('./routes/messages');
 const adminRoutes = require('./routes/admin');
 
 // L'adresse de contact du site, écrite ici seulement : les pages la reçoivent par GET /site
@@ -23,7 +24,7 @@ const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.
 function createApp(pool, { demo = false, sendMail } = {}) {
   const app = express();
-  const sendLink = createMailer(sendMail);
+  const sendLink = createMailer(sendMail ?? (demo ? printMail : undefined));
   const limits = createLimits(pool);
   app.disable('x-powered-by');
   if (process.env.VERCEL) app.set('trust proxy', 1);
@@ -47,6 +48,7 @@ function createApp(pool, { demo = false, sendMail } = {}) {
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool, limits));
   app.use(applicationRoutes(pool, sendLink, limits));
+  app.use(messageRoutes(pool));
   app.use('/admin', adminRoutes(pool, sendLink));
 
   // 4. Aucune adresse n'a répondu.

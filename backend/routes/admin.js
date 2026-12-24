@@ -1,40 +1,60 @@
 // L'espace admin : vérifier les clubs, lire les signalements, retirer une annonce, bloquer un compte.
 const express = require('express');
 const { requireRole, closeSessions } = require('../auth');
-const { HttpError, text, choice, id } = require('../validate');
+const { HttpError, text, choice, id, bigId } = require('../validate');
 const { sendAlert } = require('../alerts');
-const { TOO_MANY_OPEN } = require('../open-ads');
 const { transaction } = require('../transaction');
+const { IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads');
+
+// Un renouvellement remplace le dossier précédent de ce sport uniquement.
+// La liste et la décision doivent porter sur les mêmes dossiers.
+const currentCase = `NOT EXISTS (
+  SELECT 1 FROM mercasport_v2.club_verifications newer
+  WHERE newer.club_id = v.club_id AND newer.sport_code = v.sport_code AND newer.id > v.id
+)`;
 
 // L’inscription crée un premier mandat et un dossier V2. Une décision du panel
 // modifie le dossier et la visibilité du club dans la même transaction.
-async function reviewRegistration(db, club, reviewer, note) {
-  const { rows } = await db.query(`
-    SELECT v.id, v.status, v.sport_code, c.kind, c.federation_code, c.credential_number
-    FROM mercasport_v2.club_verifications v
-    JOIN mercasport_v2.verification_credentials c ON c.id=v.credential_id
-    WHERE v.club_id=$1 AND v.applicant_account_id=$2
-    ORDER BY v.id DESC LIMIT 1 FOR UPDATE OF v`, [club.id, club.user_id]);
-  const dossier = rows[0];
-  if (!dossier) return; // Clubs fictifs de la démo, sans justificatif.
+async function reviewRegistration(db, club, reviewer, verificationId, status, note) {
   const allowed = await db.query(`SELECT 1 FROM mercasport_v2.verification_reviewers
     WHERE account_id=$1 AND disabled_at IS NULL FOR SHARE`, [reviewer]);
   if (!allowed.rows.length) throw new HttpError(403, 'Vérification non autorisée.');
-  const approve = club.status === 'approved';
+  const { rows } = await db.query(`
+    SELECT v.id, v.status, v.sport_code, v.season, v.valid_until <= statement_timestamp() AS expired,
+           c.kind, c.federation_code, c.credential_number
+    FROM mercasport_v2.club_verifications v
+    JOIN mercasport_v2.verification_credentials c ON c.id=v.credential_id
+    WHERE v.club_id=$1 AND v.applicant_account_id=$2 AND ${currentCase}
+      AND ($3::bigint IS NULL OR v.id=$3)
+    FOR UPDATE OF v`, [club.id, club.user_id, verificationId]);
+  const dossier = rows[0];
+  if (rows.length > 1 || (!dossier && (verificationId || club.has_registration))) {
+    throw new HttpError(409, 'Sélectionne le dossier du sport à vérifier. Recharge la page.');
+  }
+  if (!dossier) return club.status !== status; // Club de démonstration sans dossier.
+  const approve = status === 'approved';
+  if (dossier.status === 'EXPIRED' || (approve && dossier.expired)) {
+    throw new HttpError(409, 'Ce justificatif a expiré. Un nouveau dossier est nécessaire.');
+  }
+  const changed = dossier.status !== status.toUpperCase() || club.status === 'pending';
   const decide = (status, reason) => db.query(
     'SELECT mercasport_v2.review_club_verification($1,$2,$3,$4)', [dossier.id, reviewer, status, reason]);
   if (dossier.status === 'REJECTED' && approve) {
     // Une décision close reste dans l’historique.
-    const reopened = await db.query('SELECT mercasport_v2.submit_club_verification($1,$2,$3,$4,$5,$6) AS id',
-      [club.id, dossier.sport_code, club.user_id, dossier.kind, dossier.federation_code, dossier.credential_number]);
+    const reopened = await db.query('SELECT mercasport_v2.submit_club_verification($1,$2,$3,$4,$5,$6,$7) AS id',
+      [club.id, dossier.sport_code, club.user_id, dossier.kind, dossier.federation_code, dossier.credential_number, dossier.season]);
     dossier.id = reopened.rows[0].id;
     dossier.status = 'PENDING';
   }
   if (dossier.status === 'APPROVED' && !approve) await decide('SUSPENDED', note);
   if (approve && dossier.status !== 'APPROVED') await decide('APPROVED', 'Fiche et mandat vérifiés.');
   if (!approve && dossier.status !== 'REJECTED') await decide('REJECTED', note);
-  if (approve) await db.query(`UPDATE mercasport_v2.club_memberships SET approved_at=COALESCE(approved_at,now())
-    WHERE club_id=$1 AND account_id=$2 AND revoked_at IS NULL`, [club.id, club.user_id]);
+  if (approve) {
+    const mandate = await db.query(`UPDATE mercasport_v2.club_memberships SET approved_at=COALESCE(approved_at,now())
+      WHERE club_id=$1 AND account_id=$2 AND revoked_at IS NULL RETURNING club_id`, [club.id, club.user_id]);
+    if (!mandate.rows.length) throw new HttpError(403, 'Vérification non autorisée.');
+  }
+  return changed;
 }
 
 // Lit une valeur true ou false dans la demande.
@@ -55,20 +75,30 @@ module.exports = (pool, sendLink) => {
     const status = choice(req.query, 'status', 'Réponse', ['pending', 'approved', 'rejected']);
     const { rows } = await pool.query(`
       SELECT clubs.id, clubs.name, clubs.city, clubs.description, clubs.contact_name, clubs.contact_role,
-             clubs.website, clubs.status, clubs.review_note, proof.federation_code, proof.kind,
+             clubs.website, $1::text AS status,
+             CASE WHEN dossier.status = 'REJECTED' THEN dossier.reason ELSE clubs.review_note END AS review_note,
+             dossier.id AS verification_id, dossier.status AS verification_status,
+             lower(dossier.sport_code) AS sport_code, sports.label AS sport, proof.federation_code, proof.kind,
              CASE WHEN reviewer.account_id IS NOT NULL THEN proof.credential_number END AS credential_number,
              users.email, users.email_verified_at IS NOT NULL AS verified, users.created_at,
-             (SELECT count(*)::int FROM ads WHERE ads.club_id = clubs.id) AS ads
+             (SELECT count(*)::int FROM ads WHERE ads.club_id = clubs.id
+                AND (dossier.id IS NULL OR ads.sport_code = lower(dossier.sport_code))) AS ads
       FROM clubs
       JOIN users ON users.id = clubs.user_id
       LEFT JOIN mercasport_v2.verification_reviewers reviewer ON reviewer.account_id=$2 AND reviewer.disabled_at IS NULL
       LEFT JOIN LATERAL (
-        SELECT v.credential_id FROM mercasport_v2.club_verifications v
-        WHERE v.club_id=clubs.id AND v.applicant_account_id=clubs.user_id ORDER BY v.id DESC LIMIT 1
+        SELECT v.id, v.sport_code, v.status, v.valid_until, v.reason, v.credential_id
+        FROM mercasport_v2.club_verifications v
+        WHERE v.club_id=clubs.id AND v.applicant_account_id=clubs.user_id AND ${currentCase}
       ) dossier ON true
+      LEFT JOIN sports ON sports.code = lower(dossier.sport_code)
       LEFT JOIN mercasport_v2.verification_credentials proof ON proof.id=dossier.credential_id
-      WHERE clubs.status = $1 AND NOT users.is_blocked
-      ORDER BY users.created_at, clubs.id`, [status, req.user.id]);
+      WHERE NOT users.is_blocked AND $1 = CASE
+        WHEN dossier.id IS NULL OR clubs.status = 'pending' THEN clubs.status
+        WHEN dossier.status IN ('REJECTED', 'EXPIRED') OR dossier.valid_until <= statement_timestamp() THEN 'rejected'
+        WHEN dossier.status = 'APPROVED' AND clubs.status = 'approved' THEN 'approved'
+        ELSE 'pending' END
+      ORDER BY users.created_at, clubs.id, dossier.sport_code`, [status, req.user.id]);
     res.json(rows);
   });
 
@@ -77,27 +107,34 @@ module.exports = (pool, sendLink) => {
   router.patch('/clubs/:id', async (req, res) => {
     const status = choice(req.body, 'status', 'Réponse', ['approved', 'rejected']);
     const note = text(req.body, 'note', 'Raison du refus', { max: 500, optional: status === 'approved' });
-    // « before » garde le statut d'avant : le club n'est prévenu que s'il change.
-    const { rows } = await transaction(pool, async db => {
-      const result = await db.query(`
-        WITH before AS (SELECT id, status FROM clubs WHERE id = $3 AND name = $4 AND website = $5 FOR UPDATE)
-        UPDATE clubs SET status = $1, review_note = $2
-        FROM before WHERE clubs.id = before.id
-        RETURNING clubs.id, clubs.status, before.status AS previous, clubs.user_id, clubs.name`,
-      [status, status === 'approved' ? '' : note, id(req.params.id), String(req.body.name), String(req.body.website)]);
-      if (!result.rows[0]) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
-      if (result.rows[0].previous !== status) await reviewRegistration(db, result.rows[0], req.user.id, note);
-      return result;
+    const verificationId = req.body.verification_id == null ? null : bigId(req.body.verification_id);
+    const { club, changed } = await transaction(pool, async db => {
+      const { rows: [club] } = await db.query(`
+        SELECT id, status, user_id, name,
+          EXISTS (SELECT 1 FROM mercasport_v2.teams t WHERE t.club_id=clubs.id)
+          OR EXISTS (SELECT 1 FROM mercasport_v2.club_memberships m WHERE m.club_id=clubs.id) AS has_registration
+        FROM clubs WHERE id=$1 AND name=$2 AND website=$3 FOR UPDATE`,
+      [bigId(req.params.id), String(req.body.name), String(req.body.website)]);
+      if (!club) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
+      const changed = await reviewRegistration(db, club, req.user.id, verificationId, status, note);
+      // Le refus d'un sport ne retire pas les autres validations du club.
+      if (status === 'rejected' && club.has_registration && club.status === 'approved') {
+        const other = await db.query('SELECT 1 FROM visible_club_sports WHERE id=$1 LIMIT 1', [club.id]);
+        if (other.rows.length) return { club, changed };
+      }
+      await db.query('UPDATE clubs SET status=$1, review_note=$2 WHERE id=$3',
+        [status, status === 'approved' ? '' : note, club.id]);
+      return { club, changed };
     }).catch(error => {
       if (error.code === '42501') throw new HttpError(403, 'Vérification non autorisée.');
       if (['23505', '23514'].includes(error.code)) throw new HttpError(409, 'Vérifie le justificatif et le statut du dossier.');
       throw error;
     });
-    if (rows[0].previous !== status) {
-      await sendAlert(pool, sendLink, rows[0].user_id, status === 'approved' ? 'clubApproved' : 'clubRejected',
-        { club: rows[0].name, note });
+    if (changed) {
+      await sendAlert(pool, sendLink, club.user_id, status === 'approved' ? 'clubApproved' : 'clubRejected',
+        { club: club.name, note });
     }
-    res.json({ id: rows[0].id, status: rows[0].status });
+    res.json({ id: club.id, status });
   });
 
   // ----- Signalements -----
@@ -105,7 +142,8 @@ module.exports = (pool, sendLink) => {
   router.get('/reports', async (req, res) => {
     const { rows } = await pool.query(`
       SELECT reports.id, reports.reason, reports.details, reports.created_at, reporters.email AS reporter,
-             ads.id AS ad_id, ads.title, ads.is_open, clubs.name AS club, clubs.user_id AS club_user_id,
+             ads.id AS ad_id, ads.title, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
+             ads.closed_by_admin, ads.open_until, ads.sport_code, clubs.name AS club, clubs.user_id AS club_user_id,
              owners.is_blocked
       FROM reports
       JOIN ads             ON ads.id = reports.ad_id
@@ -126,20 +164,23 @@ module.exports = (pool, sendLink) => {
 
   // ----- Annonces -----
 
-  // Retirer une annonce (is_open: false) ou la rétablir. Retirer classe aussi ses signalements.
+  // Lever le retrait ne rouvre pas une annonce clôturée et n'allonge pas sa durée.
   router.patch('/ads/:id', async (req, res) => {
     const isOpen = flag(req.body, 'is_open');
     const adId = id(req.params.id);
-    let rows;
-    try {
-      ({ rows } = await pool.query(
-        'UPDATE ads SET is_open = $1, closed_by_admin = NOT $1 WHERE id = $2 RETURNING id, is_open, closed_by_admin', [isOpen, adId]));
-    } catch (error) {
-      if (error.code === TOO_MANY_OPEN) throw new HttpError(409, 'Ce club a déjà 20 annonces ouvertes, le maximum.');
+    const { rows } = await pool.query(`
+      WITH decision AS (
+        UPDATE ads SET closed_by_admin = NOT $1 WHERE id = $2
+        RETURNING id, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, closed_by_admin, open_until
+      ), handled AS (
+        UPDATE reports SET is_handled = true FROM decision
+        WHERE reports.ad_id = decision.id AND decision.closed_by_admin
+      )
+      SELECT * FROM decision`, [isOpen, adId]).catch(error => {
+      if (error.code === TOO_MANY_OPEN) throw new HttpError(409, 'Ce club a déjà 20 annonces ouvertes dans ce sport.');
       throw error;
-    }
+    });
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
-    if (!isOpen) await pool.query('UPDATE reports SET is_handled = true WHERE ad_id = $1', [adId]);
     res.json(rows[0]);
   });
 
@@ -164,7 +205,7 @@ module.exports = (pool, sendLink) => {
   router.patch('/accounts/:id', async (req, res) => {
     const isBlocked = flag(req.body, 'is_blocked');
     const { rows } = await pool.query(
-      "UPDATE users SET is_blocked = $1 WHERE id = $2 AND role <> 'admin' RETURNING id, is_blocked", [isBlocked, id(req.params.id)]);
+      "UPDATE users SET is_blocked = $1 WHERE id = $2 AND role <> 'admin' RETURNING id, is_blocked", [isBlocked, bigId(req.params.id)]);
     if (!rows[0]) throw new HttpError(404, 'Ce compte n’existe pas, ou c’est un compte admin.');
     if (isBlocked) await closeSessions(pool, rows[0].id);
     res.json(rows[0]);
