@@ -5,7 +5,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/mercasport.js": {
-      "includeFiles": "{database/**/*.sql,node_modules/@electric-sql/pglite/dist/*.{data,wasm}}",
+      "includeFiles": "{backend/preview.key,database/**/*.sql,node_modules/@electric-sql/pglite/dist/*.{data,wasm}}",
       "excludeFiles": "frontend/**"
     }
   },

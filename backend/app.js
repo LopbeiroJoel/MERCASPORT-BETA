@@ -2,7 +2,7 @@
 // L'ordre compte : Express lit les lignes de haut en bas.
 const express = require('express');
 const path = require('node:path');
-const { readSession } = require('./auth');
+const auth = require('./auth');
 const { HttpError } = require('./validate');
 const { createMailer, printMail } = require('./mail');
 const { createLimits } = require('./limits');
@@ -25,6 +25,7 @@ const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 function createApp(pool, { app = express(), demo = false, sendMail, preview = false } = {}) {
   const sendLink = createMailer(preview ? async () => {} : sendMail ?? (demo ? printMail : undefined));
   const limits = createLimits(pool, { temporary: preview });
+  const sessions = preview ? require('./preview').previewSessions() : auth;
   app.disable('x-powered-by');
   if (process.env.VERCEL) app.set('trust proxy', 1);
 
@@ -36,7 +37,7 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
 
   // 2. Un « middleware » est une étape par laquelle passe chaque demande.
   app.use(express.json({ limit: '20kb' })); // transforme le JSON reçu en objet : req.body
-  app.use(readSession(pool));               // reconnaît la personne connectée : req.user
+  app.use(sessions.readSession(pool));      // reconnaît la personne connectée : req.user
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // 3. L'API : les adresses qui renvoient des données en JSON.
@@ -52,7 +53,7 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
     app.delete('/account', unavailable);
   }
   app.use(registrationRoutes(pool, sendLink, limits));
-  app.use(accountRoutes(pool, sendLink, limits));
+  app.use(accountRoutes(pool, sendLink, limits, sessions));
   app.use(onboardingRoutes(pool));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool, limits));

@@ -67,6 +67,14 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Le bloc « Crée ton compte », montré aux visiteurs à la place des annonces | `frontend/js/wall.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |
 
+## Prévisualisation Vercel
+
+Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
+
+Sur cette branche et dans l’environnement Preview uniquement, chaque instance recrée les données fictives en mémoire. Les changements ne sont pas persistants et peuvent varier entre instances. Pour explorer les écrans, ouvrir « Se connecter » puis choisir « Essayer comme joueur » ou « Essayer comme club ». Éviter les données personnelles. Les e-mails et les modifications des accès sont désactivés.
+
+Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
+
 ## Les tables
 
 ```
