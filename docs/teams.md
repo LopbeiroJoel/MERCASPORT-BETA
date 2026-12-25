@@ -43,7 +43,7 @@ Le staff coche les joueurs, donne l’heure et le lieu de rendez-vous, et peut a
 - Le site donne au staff les noms à prévenir lui-même : un joueur retiré de la liste, un joueur qui a déjà reçu trois e-mails en 24 heures pour ce match, ou un e-mail refusé par le service d’envoi.
 - Aucun e-mail ne part une fois le match commencé, ni quand un match est déplacé ou annulé. Après un changement d’horaire, le staff voit un rappel et le joueur lit « À confirmer par le club » à la place de l’heure de rendez-vous, jusqu’au prochain envoi.
 - Un joueur convoqué répond « Présent » ou « Absent ». Un joueur non convoqué voit la liste mais ne répond pas. Les entraîneurs répondent comme avant, dans le calendrier.
-- Dans la composition, les titulaires sont choisis parmi les convoqués et les autres convoqués sont remplaçants. Le poste d’un titulaire retiré de la convocation devient libre. Un titulaire qui a répondu « Absent » est signalé au staff, qui peut quand même partager.
+- Dans la composition, les titulaires sont choisis parmi les convoqués et les autres convoqués sont remplaçants. Choisir un joueur déjà placé échange les deux postes. Le poste d’un titulaire retiré de la convocation devient libre. Un titulaire qui a répondu « Absent » est signalé au staff, qui peut quand même partager.
 
 ## Frontières et contrats
 

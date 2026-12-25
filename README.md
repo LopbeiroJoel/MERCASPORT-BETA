@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : échanger deux joueurs dans la composition
+
+- **Ce qui change :** au football, le club ou l'entraîneur peut choisir n'importe quel convoqué à chaque poste, même s'il est déjà placé. Les deux joueurs échangent alors leur place : si le milieu passe buteur, le buteur devient milieu. Avant, un joueur déjà placé était grisé. Chaque liste sépare les titulaires et les remplaçants, pour savoir d'avance si le choix fait un échange. Le basket, le volley et le handball ne changent pas.
+- **Pour essayer :** connecte-toi avec `reveil@mercasport.example`, ouvre « Mon espace équipe », puis « Convocations et compositions ». Sur le premier match, choisis Eliott Desforges comme buteur : Thomas Lapin prend sa place au milieu.
+- **Dans le code :** l'échange est dans `frontend/js/placement.js`, les listes sont dans `frontend/js/lineups.js`.
+
 ### 25 décembre 2026 : la réponse du joueur en vert ou en rouge
 
 - **Ce qui change :** quand un joueur convoqué répond, le rectangle de sa réponse se remplit : vert pour « Présent », rouge pour « Absent ». Avant, seules l'écriture et la bordure changeaient, en vert dans les deux cas.
@@ -200,7 +206,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
 | Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
 | La convocation d'un match de football | `backend/convocations.js`, `backend/routes/convocations.js`, `frontend/js/convocations.js`, règles dans le [guide des équipes](docs/teams.md) |
-| La composition d'un match | `backend/lineups.js`, `backend/routes/lineups.js`, `frontend/js/lineups.js` |
+| La composition d'un match | `backend/lineups.js`, `backend/routes/lineups.js`, `frontend/js/lineups.js`, `frontend/js/placement.js` (l'échange de deux joueurs) |
 | Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |

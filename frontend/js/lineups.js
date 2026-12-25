@@ -4,6 +4,7 @@ import { lang, t, tCode } from "./i18n.js";
 import { el, bib, showFailure } from "./ui.js";
 import { courtDrawing } from "./courts.js";
 import { button, draftAndShare, drawConvocation, field } from "./convocations.js";
+import { place } from "./placement.js";
 
 // La composition d'un match. Au football, la convocation est au-dessus, et les titulaires sont choisis parmi les convoqués.
 export async function renderLineups(container, ctx) {
@@ -76,7 +77,7 @@ function drawSheet(sheet, { team, members, open }, { event, url, picker, unsaved
   let layout = formations.find(item => item.code === lineup?.formation) || formations[0];
   let revision = lineup?.revision || 0;
   let published = Boolean(lineup?.published);
-  const starters = lineup?.starters || Array(layout.slots.length).fill(null);
+  let starters = lineup?.starters || Array(layout.slots.length).fill(null);
   // Un joueur décoché dans la convocation laisse son poste libre. Recoché, il le retrouve.
   const available = id => names.has(id) && (!squad || squad.called.has(id));
   const placed = () => starters.map(id => (available(id) ? id : null));
@@ -128,6 +129,10 @@ function drawSheet(sheet, { team, members, open }, { event, url, picker, unsaved
     const line = placed();
     const selected = new Set(line);
     const choices = Array.from(names).filter(([key]) => available(key));
+    const others = choices.filter(([key]) => !selected.has(key));
+    // Au football, choisir un joueur déjà placé échange les deux postes : la liste sépare donc les titulaires et les remplaçants.
+    const groups = [[t("Titulaires"), choices.filter(([key]) => selected.has(key))], [t("Remplaçants"), others]]
+      .filter(([, players]) => players.length);
     pitch.replaceChildren();
     fields.replaceChildren();
     reserves.replaceChildren();
@@ -143,12 +148,13 @@ function drawSheet(sheet, { team, members, open }, { event, url, picker, unsaved
         class: name ? null : "empty", style: `left:${side}%;bottom:${depth}%`,
       }, player));
       if (team.staff) {
-        const select = el("select", { id }, el("option", { value: "" }, t("Poste libre")),
-          ...choices.map(([key, text]) => el("option", {
-            value: key, selected: line[i] === key, disabled: line[i] !== key && selected.has(key),
-          }, squad?.absent.has(key) ? t("{name} (absent)", { name: text }) : text)));
+        const option = ([key, text]) => el("option", {
+          value: key, selected: line[i] === key, disabled: !squad && line[i] !== key && selected.has(key),
+        }, squad?.absent.has(key) ? t("{name} (absent)", { name: text }) : text);
+        const options = squad ? groups.map(([group, players]) => el("optgroup", { label: group }, ...players.map(option))) : choices.map(option);
+        const select = el("select", { id }, el("option", { value: "" }, t("Poste libre")), ...options);
         select.addEventListener("change", () => {
-          starters[i] = select.value || null;
+          starters = place(starters, i, select.value);
           bench.delete(select.value);
           changed();
           drawPlayers();
@@ -158,7 +164,6 @@ function drawSheet(sheet, { team, members, open }, { event, url, picker, unsaved
         fields.append(el("p", {}, title, el("strong", {}, name || t("Poste libre"))));
       }
     });
-    const others = choices.filter(([key]) => !selected.has(key));
     // Au football, les remplaçants sont tous les autres convoqués : il n'y a rien à cocher.
     if (squad && others.length) reserves.append(el("p", {}, others.map(([, name]) => name).join(", ")));
     for (const [id, name] of squad ? [] : others) {

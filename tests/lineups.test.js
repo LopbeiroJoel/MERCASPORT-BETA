@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { setupTeam } = require('./teams-helper');
 const { formations, validateLineup } = require('../backend/lineups');
 
@@ -181,4 +183,19 @@ test('une composition de football partagée avant les convocations reste lisible
 
   await callUp(roster.slice(0, 11), false);                              // un brouillon de convocation ne change rien pour l'équipe
   assert.deepEqual((await call(player)).lineup, lineup);
+});
+
+test('choisir un titulaire déjà placé échange les deux joueurs', async () => {
+  // Un module du navigateur, lu comme dans search.test.js.
+  const file = path.join(__dirname, '../frontend/js/placement.js');
+  const { place } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(file, 'utf8')));
+  const [KEEPER, MIDFIELD, STRIKER, WINGER] = [0, 1, 2, 3];
+  const line = ['noe', 'thomas', 'joel', null];
+
+  assert.deepEqual(place(line, STRIKER, 'thomas'), ['noe', 'joel', 'thomas', null]);    // Joel prend la place de Thomas
+  assert.deepEqual(place(line, KEEPER, 'joel'), ['joel', 'thomas', 'noe', null]);
+  assert.deepEqual(place(line, WINGER, 'thomas'), ['noe', null, 'joel', 'thomas']);     // vers un poste libre : le sien se libère
+  assert.deepEqual(place(line, STRIKER, 'ruben'), ['noe', 'thomas', 'ruben', null]);    // un remplaçant entre, Joel sort
+  assert.deepEqual(place(line, STRIKER, ''), ['noe', 'thomas', null, null]);            // « Poste libre »
+  assert.deepEqual(line, ['noe', 'thomas', 'joel', null]);                              // la liste d'avant ne change pas
 });
