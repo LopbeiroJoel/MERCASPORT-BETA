@@ -35,6 +35,14 @@ test('visiteur : les trois traits mènent à l’accueil et à « Qui sommes-nou
   assert.ok(!links.some(item => item.action === 'logout'));
 });
 
+test('« Accueil » est le premier lien du menu pour tout le monde, avant « Inscription »', () => {
+  for (const account of [null, undefined, player, club, admin, { ...player, incomplete: true }]) {
+    assert.equal(visible(siteLinks({ account }), 'menu')[0], 'index.html');
+  }
+  const pages = destinations(siteLinks({ account: null }));
+  assert.ok(pages.indexOf('index.html') < pages.indexOf('inscription.html'));
+});
+
 test('les sports du menu d’un visiteur sont ceux de la base, avec les mêmes noms et dans le même ordre', () => {
   // Le serveur ne donne pas sa liste sans compte : celle du menu est écrite à la main. Ce test empêche de l’oublier.
   const schema = fs.readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8');

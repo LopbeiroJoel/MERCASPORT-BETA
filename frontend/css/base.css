@@ -169,7 +169,6 @@ form + p { margin-top: 1.5rem; }
 .header-actions { justify-self: center; }
 .account-link { display: flex; gap: 0.5rem; }
 .account-link:empty { width: 7rem; }
-.header-inner .narrow-only { display: none; }
 .wordmark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; color: var(--encre); text-decoration: none; }
 .wordmark img { width: 2.25rem; height: 2.25rem; }
 .header-inner .button { padding: 0.5rem 1rem; min-height: 2.75rem; text-align: center; }
@@ -226,10 +225,9 @@ form + p { margin-top: 1.5rem; }
   .header-account { grid-area: 1 / 2; }
   .header-actions { grid-column: 1 / -1; }
 }
-/* Deux boutons côte à côte ne tiennent plus : « Connexion » reste en haut, « Inscription » passe dans le menu. */
+/* Deux boutons côte à côte ne tiennent plus : « Connexion » reste en haut, « Inscription » est dans le menu. */
 @media (max-width: 40rem) {
   .header-inner .account-link a:has(+ a) { display: none; }
-  .header-inner a.narrow-only { display: inline-flex; }
 }
 @media (max-width: 30rem) {
   .header-inner { width: calc(100% - 1.5rem); }

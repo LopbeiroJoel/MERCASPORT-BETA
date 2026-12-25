@@ -36,9 +36,15 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : « Accueil » en premier dans le menu
+
+- **Ce qui change :** dans les trois traits, « Accueil » est le premier lien sous les sports, avec ou sans compte. Avant, il venait après « Inscription », ou après les liens du compte.
+- **Pour essayer :** ouvre les trois traits, connecté ou non.
+- **Dans le code :** l'ordre des lignes de `siteLinks`, dans `frontend/js/search.js`, est l'ordre du menu.
+
 ### 25 décembre 2026 : le menu s'affiche aussi sans être connecté
 
-- **Ce qui change :** sans compte, on voit maintenant tout le haut de page : les trois traits, les onglets des sports, la recherche, « Poster une offre », « Voir les offres », « Inscription » et « Connexion ». Avant, il ne restait que le logo et le choix de langue. Sur téléphone, « Inscription » est dans les trois traits.
+- **Ce qui change :** sans compte, on voit maintenant tout le haut de page : les trois traits, les onglets des sports, la recherche, « Poster une offre », « Voir les offres », « Inscription » et « Connexion ». Avant, il ne restait que le logo et le choix de langue. « Inscription » est aussi dans les trois traits : sur téléphone, les deux boutons ne tiennent pas côte à côte.
 - **Ce qui ne change pas :** les pages restent fermées sans compte. Un clic sur « Basket » mène à la page d'entrée, qui l'explique, puis au basket une fois connecté.
 - **Pour essayer :** déconnecte-toi, ouvre les trois traits et choisis « Basket ».
 - **Dans le code :** `drawHeader`, `drawTabs` et `drawAccountLinks` dans `frontend/js/layout.js`. Le serveur ne donne pas la liste des sports sans compte : le menu d'un visiteur utilise `FIXED_SPORTS`, dans `frontend/js/search.js`. Le dessin de la chasuble (`.bib`) est passé dans `frontend/css/base.css`, car il manquait dans le menu de « Qui sommes-nous ? ». La base ne change pas.

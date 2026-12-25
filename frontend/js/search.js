@@ -19,6 +19,9 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
     links.push({ label, href, slot, keywords });
   }
 
+  // L'ordre de la liste est celui du menu : « Accueil » en premier.
+  add(t("Accueil"), "index.html", "menu");
+
   // undefined : la session est en cours de chargement ou indisponible. null : visiteur.
   // Un profil à terminer n'ouvre encore aucune rubrique : son rôle ne compte pas.
   const role = account && !account.incomplete ? account.role : null;
@@ -67,7 +70,6 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
     add(t("Supprimer mon compte"), "profil.html#delete-form");
   }
 
-  add(t("Accueil"), "index.html", "menu");
   add(t("Qui sommes-nous ?"), "a-propos.html", "menu", t("À propos"));
   for (const sport of sports) add(sport.label, "sport.html?sport=" + encodeURIComponent(sport.code));
   add(t("Confidentialité"), "confidentialite.html");

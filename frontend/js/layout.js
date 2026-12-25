@@ -107,12 +107,11 @@ function drawAccountLinks() {
   actions.replaceChildren(...group("main").map(item => link(item.href, item.label, "button")),
     ...group("offers").map(item => link(item.href, item.label)));
   accountLink.replaceChildren(...group("account").map(item => link(item.href, item.label, "button quiet")));
-  // Sur un petit écran, « Inscription » et « Connexion » ne tiennent pas côte à côte : la première passe dans le menu (base.css).
-  const signUp = account === null ? group("account").slice(0, 1) : [];
-  menuLinks.replaceChildren(...signUp.map(item => link(item.href, item.label, "narrow-only")),
-    ...group("menu").map(item => item.action === "logout"
-      ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
-      : link(item.href, item.label)));
+  // « Inscription » est aussi dans le menu : sur un petit écran, elle ne tient pas en haut à côté de « Connexion » (base.css).
+  const signUp = account === null ? group("account")[0] : null;
+  menuLinks.replaceChildren(...links.filter(item => item.slot === "menu" || item === signUp).map(item => item.action === "logout"
+    ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
+    : link(item.href, item.label)));
   if (accountError) showFailure(menuError, accountError, () => location.reload());
   else menuError.hidden = true;
 }
