@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : « Se déconnecter » à côté de « Profil »
+
+- **Ce qui change :** une fois connecté, on peut se déconnecter en haut de page, à côté de « Profil ». Le lien reste aussi dans les trois traits. Sur téléphone, il est seulement là : les deux boutons ne tiennent pas côte à côte.
+- **Pour essayer :** connecte-toi, puis clique sur « Se déconnecter » en haut à droite : tu reviens à la page d'entrée.
+- **Dans le code :** `logoutButton` dans `drawAccountLinks`, dans `frontend/js/layout.js`.
+
 ### 25 décembre 2026 : un drapeau pour changer de langue
 
 - **Ce qui change :** en haut de page, un drapeau remplace « English » et « Français ». Il montre la langue proposée : le drapeau britannique quand le site est en français, le drapeau français quand il est en anglais.

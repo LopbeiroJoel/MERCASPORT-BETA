@@ -45,3 +45,9 @@ test('bouton de langue : un drapeau pour chaque langue, et son nom en toutes let
   assert.match(button, /"aria-label": language/);
   for (const code of ['fr', 'en']) assert.match(read(`img/drapeau-${code}.svg`), /^<svg /);
 });
+
+test('« Se déconnecter » est à côté de « Profil » et dans les trois traits', () => {
+  const header = read('js/layout.js').match(/function drawAccountLinks\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(header, /accountLink\.replaceChildren\([^;]*logoutButton\(/);
+  assert.match(header, /menuLinks\.replaceChildren\([^;]*logoutButton\(/);
+});

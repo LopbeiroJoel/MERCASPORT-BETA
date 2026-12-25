@@ -167,8 +167,8 @@ form + p { margin-top: 1.5rem; }
 .header-brand { gap: 0.75rem; }
 .header-account { grid-column: -2; justify-self: end; }   /* toujours à droite, même quand le milieu est vide */
 .header-actions { justify-self: center; }
-.account-link { display: flex; gap: 0.5rem; }
-.account-link:empty { width: 7rem; }
+.account-link { display: flex; gap: 0.5rem; white-space: nowrap; }
+.account-link:empty { width: 15rem; }   /* la place de « Profil » et « Se déconnecter », pour que le drapeau ne bouge pas */
 .wordmark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; color: var(--encre); text-decoration: none; }
 .wordmark img { width: 2.25rem; height: 2.25rem; }
 .header-inner .button { padding: 0.5rem 1rem; min-height: 2.75rem; text-align: center; }
@@ -220,15 +220,22 @@ form + p { margin-top: 1.5rem; }
 .sport-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 4px; background: var(--sol); }
 .sport-mark .bib { width: 1.2rem; height: 1.25rem; padding: 0; }
 
+/* Une petite fenêtre d'ordinateur : tout tient sur une ligne, avec des boutons un peu moins larges. */
+@media (min-width: 56.01rem) and (max-width: 66rem) {
+  .header-inner .button:not(.menu-toggle) { padding-inline: 0.6rem; }
+  .header-actions, .header-account { gap: 0.75rem; }
+}
 @media (max-width: 56rem) {
   #site-header { min-height: 10rem; }
   .header-inner { grid-template-columns: 1fr auto; padding-block: 0.6rem; }
   .header-account { grid-area: 1 / 2; }
   .header-actions { grid-column: 1 / -1; }
 }
-/* Deux boutons côte à côte ne tiennent plus : « Connexion » reste en haut, « Inscription » est dans le menu. */
+/* Deux boutons côte à côte ne tiennent plus : « Connexion » ou « Profil » reste en haut.
+   « Inscription » et « Se déconnecter » sont dans le menu. */
 @media (max-width: 40rem) {
-  .header-inner .account-link a:has(+ a) { display: none; }
+  .header-inner .account-link :is(a:has(+ a), button) { display: none; }
+  .account-link:empty { width: 4rem; }
 }
 @media (max-width: 30rem) {
   .header-inner { width: calc(100% - 1.5rem); }
@@ -238,7 +245,6 @@ form + p { margin-top: 1.5rem; }
   .header-inner .button:not(.menu-toggle) { padding-inline: 0.65rem; }
   .header-actions, .header-account { font-size: 0.935rem; }
   .header-actions { gap: 1rem; }
-  .account-link:empty { width: 5.75rem; }
 }
 @media (max-width: 24rem) {
   .header-inner { column-gap: 0.25rem; }

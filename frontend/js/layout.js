@@ -107,12 +107,15 @@ function drawAccountLinks() {
   const group = name => links.filter(item => item.slot === name);
   actions.replaceChildren(...group("main").map(item => link(item.href, item.label, "button")),
     ...group("offers").map(item => link(item.href, item.label)));
-  accountLink.replaceChildren(...group("account").map(item => link(item.href, item.label, "button quiet")));
+  // « Se déconnecter » n'est dans la liste que si on est connecté. Il est à côté de « Profil » et dans le menu.
+  const signOut = links.find(item => item.action === "logout");
+  const logoutButton = className => el("button", { type: "button", class: className, onclick: logout }, signOut.label);
+  accountLink.replaceChildren(...group("account").map(item => link(item.href, item.label, "button quiet")),
+    ...(signOut ? [logoutButton("button quiet")] : []));
   // « Inscription » est aussi dans le menu : sur un petit écran, elle ne tient pas en haut à côté de « Connexion » (base.css).
   const signUp = account === null ? group("account")[0] : null;
-  menuLinks.replaceChildren(...links.filter(item => item.slot === "menu" || item === signUp).map(item => item.action === "logout"
-    ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
-    : link(item.href, item.label)));
+  menuLinks.replaceChildren(...links.filter(item => item.slot === "menu" || item === signUp)
+    .map(item => item === signOut ? logoutButton("link-button") : link(item.href, item.label)));
   if (accountError) showFailure(menuError, accountError, () => location.reload());
   else menuError.hidden = true;
 }
