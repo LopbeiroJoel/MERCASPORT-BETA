@@ -112,7 +112,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] La convocation d'un match de football : le club coche les joueurs, donne le rendez-vous et envoie. Chaque convoqué répond, et la composition se fait parmi eux.
 - [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.
 - [ ] L'aperçu d'un lien partagé (titre, texte et image sur WhatsApp ou Instagram). Une annonce étant réservée aux inscrits, l'aperçu montre le site, pas l'annonce.
-- [ ] L'interrupteur « Me prévenir par e-mail » (page « Profil ») reste gris quand il est allumé, au lieu de passer au vert : dans `frontend/css/motion.css`, la règle `.switch:checked` est moins forte que celle du dessus.
+- [x] L'interrupteur « Me prévenir par e-mail » (page « Profil ») passe au vert quand il est allumé.
 
 **Terminé quand** chaque point a ses tests, en français et en anglais, à 1280 px et 390 px.
 

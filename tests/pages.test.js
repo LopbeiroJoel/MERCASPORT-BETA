@@ -70,3 +70,11 @@ test('« Se déconnecter » est à côté de « Profil » et dans les trois trai
   assert.match(header, /accountLink\.replaceChildren\([^;]*logoutButton\(/);
   assert.match(header, /menuLinks\.replaceChildren\([^;]*logoutButton\(/);
 });
+
+// En CSS, la règle la plus précise gagne : un gris écrit avec plus de précision que le vert resterait affiché.
+test('interrupteur : allumé, il passe au vert', () => {
+  const css = read('css/motion.css');
+  const [, off] = css.match(/^(.+) \{[^}]*background: var\(--bord\);/m);
+  const [, on] = css.match(/^(.+):checked \{ background: var\(--gazon\); \}/m);
+  assert.equal(on, off);
+});

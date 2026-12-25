@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : l'interrupteur « Me prévenir par e-mail » passe au vert
+
+- **Ce qui change :** sur la page « Profil », l'interrupteur est vert quand il est allumé et gris quand il est éteint. Avant, il restait gris dans les deux cas : seule la place du rond blanc changeait. Le réglage, lui, s'enregistrait déjà bien.
+- **Pour essayer :** connecte-toi avec le compte joueur ou le compte club, ouvre « Profil », descends jusqu'à « Alertes par e-mail » et appuie sur l'interrupteur.
+- **Dans le code :** `frontend/css/motion.css`. En CSS, la règle écrite avec le plus de précision gagne : celle du gris (`input[type="checkbox"].switch`) l'était plus que celle du vert (`.switch:checked`). Les deux sont maintenant écrites pareil, et un test le vérifie dans `tests/pages.test.js`.
+
 ### 25 décembre 2026 : les styles et les pages, plus faciles à lire
 
 - **Ce qui change :** rien à l'écran. C'est la dernière partie de la remise au propre, après le serveur et les scripts. Les fichiers de styles (couleurs, tailles, mise en page) sont rangés par parties, avec un titre pour chacune. Les règles qui tenaient sur une ligne interminable sont écrites sur plusieurs lignes. Celles qui ne servaient plus sont retirées, et celles écrites deux fois ne le sont plus qu'une. Les pages HTML sont alignées. Pour vérifier, un navigateur a de nouveau ouvert toutes les pages et refait tous les gestes : 1 681 écrans comparés, dont 1 268 aussi image par image.
