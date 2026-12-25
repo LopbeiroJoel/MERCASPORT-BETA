@@ -50,6 +50,7 @@ function email(body) {
 }
 
 async function password(body) {
+  // Les mêmes règles que sur la page. En ligne, ce fichier arrive au serveur grâce à vercel.json (includeFiles).
   const { validPassword } = await import('../frontend/js/password-rules.mjs');
   const value = body?.password;
   if (!validPassword(value)) {

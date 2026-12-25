@@ -2,6 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 const preview = require('../backend/preview');
 
 const branch = 'codex/integration-mercasport-v2';
@@ -67,7 +69,7 @@ test('la production et les autres branches ne basculent jamais sur la base de d�
     const env = { ...process.env, VERCEL: '1', VERCEL_ENV: environment, VERCEL_GIT_COMMIT_REF: ref, DATABASE_URL_V2: '' };
     delete env.MERCASPORT_PREVIEW_DATABASE_URL;
     function start() { return spawnSync(process.execPath, ['-e', 'require("./server")'], {
-      cwd: require('node:path').resolve(__dirname, '..'),
+      cwd: path.resolve(__dirname, '..'),
       encoding: 'utf8', env,
     }); }
     const result = start();
@@ -220,4 +222,17 @@ test('aperçu de la V2 : accueil, sports, connexion fictive et offres sans accè
   const second = preview.previewAuth(pool, key).limits;
   for (let i = 0; i < 10; i++) assert.equal(await first.tooMany('login', 'test'), false);
   assert.equal(await second.tooMany('login', 'test'), true);
+});
+
+// Vercel sert les pages à part et prépare le serveur sans le dossier frontend/ (excludeFiles, dans vercel.json).
+// Un fichier de ce dossier que le serveur lit aussi doit donc être nommé dans includeFiles.
+test('en ligne, le serveur garde les fichiers de frontend/ dont il se sert', () => {
+  const { includeFiles } = require('../vercel.json').functions['api/mercasport.js'];
+  const backend = path.join(__dirname, '../backend');
+  const used = fs.readdirSync(backend, { recursive: true }).filter(name => name.endsWith('.js')).flatMap(name => {
+    const text = fs.readFileSync(path.join(backend, name), 'utf8');
+    return [...text.matchAll(/(?:import|require)\('(?:\.\.\/)+(frontend\/[^']+)'\)/g)].map(match => match[1]);
+  });
+  assert.ok(used.includes('frontend/js/password-rules.mjs'));   // les règles du mot de passe, les mêmes que sur la page
+  for (const file of used) assert.ok(includeFiles.includes(file), `${file} manquerait au serveur en ligne`);
 });

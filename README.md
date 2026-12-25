@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : l'inscription ne bloque plus une fois en ligne
+
+- **Ce qui change :** rien sur ton ordinateur, où tout marchait déjà. En ligne, choisir un mot de passe aurait répondu « Le serveur a rencontré un problème » : à la fin de l'inscription, après « Mot de passe oublié », et depuis « Profil ». Vercel, l'hébergeur, prépare le serveur sans le dossier `frontend/`, alors que les règles du mot de passe s'y trouvent.
+- **Pour essayer :** lance `npm test`. En ligne, après le prochain envoi sur GitHub, fais une inscription complète : cette correction a été essayée sur un ordinateur, avec un serveur préparé de la même façon, mais pas encore chez Vercel.
+- **Dans le code :** `frontend/js/password-rules.mjs` est ajouté à la liste `includeFiles` de `vercel.json`, les fichiers que le serveur garde en ligne. Un test de `tests/preview.test.js` échoue si le serveur lit un jour un autre fichier de `frontend/` sans qu'il soit dans cette liste.
+
 ### 25 décembre 2026 : l'interrupteur « Me prévenir par e-mail » passe au vert
 
 - **Ce qui change :** sur la page « Profil », l'interrupteur est vert quand il est allumé et gris quand il est éteint. Avant, il restait gris dans les deux cas : seule la place du rond blanc changeait. Le réglage, lui, s'enregistrait déjà bien.
@@ -47,7 +53,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 - **Ce qui change :** rien à l'écran. C'est la dernière partie de la remise au propre, après le serveur et les scripts. Les fichiers de styles (couleurs, tailles, mise en page) sont rangés par parties, avec un titre pour chacune. Les règles qui tenaient sur une ligne interminable sont écrites sur plusieurs lignes. Celles qui ne servaient plus sont retirées, et celles écrites deux fois ne le sont plus qu'une. Les pages HTML sont alignées. Pour vérifier, un navigateur a de nouveau ouvert toutes les pages et refait tous les gestes : 1 681 écrans comparés, dont 1 268 aussi image par image.
 - **Pour essayer :** recharge la page dans ton navigateur : tout est comme avant.
 - **Dans le code :** chaque fichier de `frontend/css/` commence par dire ce qu'il contient. En haut de `base.css`, quatre nouvelles variables remplacent des couleurs recopiées : `--bord` (le bord d'un champ), `--chasuble-vide`, `--tonte` (la bande d'herbe foncée du football) et `--ombre`. En haut de `pages.css`, la première partie réunit ce que plusieurs pages partagent (`actions`, `prose`, `facts`, `field-row`).
-- **Trouvé en relisant :** deux défauts plus anciens, sans rapport avec cette remise au propre. Ils ne sont pas corrigés ici, mais notés dans `A-FAIRE.md` : la couleur de l'interrupteur « Me prévenir par e-mail » (étape 7), et un fichier qui manquerait au serveur une fois en ligne (étape 8).
+- **Trouvé en relisant :** deux défauts plus anciens, sans rapport avec cette remise au propre. La couleur de l'interrupteur « Me prévenir par e-mail », et un fichier qui manquerait au serveur une fois en ligne. Ils sont corrigés dans les deux entrées au-dessus.
 
 ### 25 décembre 2026 : les scripts des pages, plus faciles à lire
 
@@ -309,7 +315,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 ## Prévisualisation Vercel
 
-Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
+Vercel publie les pages de `public/` et transmet les requêtes de l’API à `api/mercasport.js`. Le serveur y est préparé sans le dossier `frontend/` (`excludeFiles`, dans `vercel.json`). S'il a besoin d'un fichier de ce dossier, comme `password-rules.mjs` pour les mots de passe, il faut le nommer dans `includeFiles` : `npm test` le vérifie. Le lien de partage de la branche `codex/integration-mercasport-v2` suit ses déploiements réussis. Garder le lien complet hors du dépôt. Toute personne qui le possède peut ouvrir l’aperçu.
 
 Sur cette branche et dans l’environnement Preview uniquement, le serveur lit le secret `MERCASPORT_PREVIEW_DATABASE_URL`. Celui-ci vise la base Neon isolée `mercasport_chat_test` du projet `MercaSport-v2-chat-test`. Deux instances Vercel retrouvent les mêmes messages. Les données persistent après un déploiement, qui demande de se reconnecter. Les comptes sont partagés. Utiliser uniquement des données fictives. Les e-mails, la création de comptes, les modifications de profil et l’export personnel sont désactivés sur cette démo partagée.
 

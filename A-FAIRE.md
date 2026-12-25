@@ -123,7 +123,7 @@ Dans l'ordre conseillé. Un commit par point.
 - À partir de l'ouverture, ne plus modifier `schema.sql` pour une base existante : passer par des fichiers numérotés dans `database/migrations/`.
 - Programmer `npm run accounts:cleanup` chaque jour : il s'occupe des comptes inactifs et efface les empreintes d'essais, comme promis dans `confidentialite.html`.
 - Vérifier que les en-têtes de `vercel.json` arrivent bien sur le site en ligne (pages et API).
-- Choisir un mot de passe demande au serveur de lire `frontend/js/password-rules.mjs`, mais `vercel.json` laisse tout `frontend/` hors du serveur (`excludeFiles`) : l'inscription risque d'échouer en ligne. Ajouter ce fichier à `includeFiles`, puis essayer une inscription complète.
+- Essayer une inscription complète sur le site en ligne, jusqu'au choix du mot de passe, puis « Mot de passe oublié ». Le fichier qui manquait au serveur est ajouté dans `vercel.json`, mais cette correction n'a été essayée que sur un ordinateur, pas chez Vercel.
 - Vérifier les sauvegardes de la base, et essayer d'en restaurer une.
 - Dérouler tous les parcours sur Chrome, sur Safari et sur un vrai téléphone.
 
