@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports } from "./layout.js";
 import { lang, t, tPosition } from "./i18n.js";
-import { el, bib, since, onSubmit, messageDraft, reportTool, STATUS, TEAMS } from "./ui.js";
+import { el, bib, since, onSubmit, messageDraft, reportTool, STATUS, TEAMS, CONFIRM_REMOVAL } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 
@@ -101,6 +101,7 @@ function showAdminTools(ad) {
   const button = el("button", {
     type: "button", class: "button",
     onclick: async () => {
+      if (!ad.closed_by_admin && !confirm(CONFIRM_REMOVAL)) return;
       try {
         await api("PATCH", "/admin/ads/" + ad.id, { is_open: ad.closed_by_admin });
         location.reload();

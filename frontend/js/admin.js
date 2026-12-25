@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { t } from "./i18n.js";
-import { el, plural, since, onSubmit, REASONS, showFailure } from "./ui.js";
+import { el, plural, since, onSubmit, REASONS, CONFIRM_REMOVAL, showFailure } from "./ui.js";
 
 const find = id => document.getElementById(id);
 const ROLES = { player: t("Joueur"), club: t("Club"), admin: t("Admin") };
@@ -78,11 +78,24 @@ const reportActions = (report, main) => el("div", { class: "admin-actions" },
   button(t("Rien à signaler, classer"), () => api("PATCH", "/admin/reports/" + report.id, { is_handled: true })),
   report.is_blocked ? null : blockButton(report.club_user_id, report.club, true));
 
+// La présentation signalée et celle d'aujourd'hui, ou une seule si le club n'y a pas touché.
+function presentation({ reported_text: before, description: now }) {
+  const today = now ? t("Sa présentation aujourd’hui : {text}", { text: now })
+    : before ? t("Ce club n’a plus de présentation.") : t("Ce club n’a pas de présentation.");
+  if (before === null || before === now) return [el("p", { class: "prose" }, today)];   // null : signalement plus ancien
+  return [
+    el("p", { class: "prose" }, before
+      ? t("Sa présentation au moment du signalement : {text}", { text: before })
+      : t("Ce club n’avait pas de présentation au moment du signalement.")),
+    el("p", { class: "prose" }, today),
+  ];
+}
+
 function clubReportItem(report) {
   const { club: name, club_id, description } = report;
   // Le serveur refuse si le club a changé ce texte depuis : on n'efface que ce qu'on a lu.
   const erase = async () => {
-    if (!confirm(t("Effacer la présentation de {name} ? Le club ne sera pas prévenu, et il pourra en écrire une autre.", { name }))) return;
+    if (!confirm(t("Effacer la présentation de {name} ? Le club sera prévenu par e-mail, et il pourra en écrire une autre.", { name }))) return;
     await api("DELETE", `/admin/clubs/${club_id}/description`, { description });
   };
   return el("li", { class: "admin-item" },
@@ -90,11 +103,19 @@ function clubReportItem(report) {
       el("h3", {}, el("a", { href: "fiche-club.html?id=" + club_id }, name)),
       el("p", {}, t("Club signalé. Motif : {reason}.", { reason: REASONS[report.reason] })),
       report.details ? el("p", { class: "prose" }, report.details) : null,
-      el("p", { class: "prose" }, description
-        ? t("Sa présentation aujourd’hui : {text}", { text: description })
-        : t("Ce club n’a pas de présentation.")),
+      ...presentation(report),
       reportedBy(report)),
     reportActions(report, description ? button(t("Effacer la présentation"), erase, "button") : null));
+}
+
+// Le texte signalé, à déplier. Il l'est déjà si le club l'a changé : le lien du titre mène au nouveau texte.
+function reportedAd({ reported_title, reported_text, title, description }) {
+  if (reported_text === null) return null;             // signalement plus ancien : son texte n'a pas été gardé
+  const changed = reported_title !== title || reported_text !== description;
+  return el("details", changed ? { open: "" } : {},
+    el("summary", {}, t("Texte au moment du signalement")),
+    el("p", {}, el("strong", {}, reported_title)),
+    el("p", { class: "prose" }, reported_text));
 }
 
 function reportItem(report) {
@@ -109,9 +130,10 @@ function reportItem(report) {
       state ? el("p", {}, state) : null,
       report.details ? el("p", { class: "prose" }, report.details) : null,
       report.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ce signalement.")) : null,
+      reportedAd(report),
       reportedBy(report)),
     reportActions(report, report.closed_by_admin ? null
-      : button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button")));
+      : button(t("Retirer l’annonce"), async () => { if (confirm(CONFIRM_REMOVAL)) await api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }); }, "button")));
 }
 
 async function showReports() {

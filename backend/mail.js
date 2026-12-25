@@ -2,6 +2,8 @@
 const { createGmailSender } = require('./gmail');
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
+// L'adresse publique de l'équipe : dans les pages (GET /site) et dans les e-mails où l'on peut vouloir répondre.
+const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 const MAIL_TIMEOUT = 3000;     // 3 secondes : la personne attend devant la page pendant l'envoi
 
 // L'adresse du site, pour fabriquer les liens. On ne la lit jamais dans la demande du visiteur :
@@ -74,6 +76,12 @@ function registrationOrigin() {
 const ALERT_END = {
   fr: settings => `Tu reçois cet e-mail parce que les alertes sont activées. Pour les couper : ${settings}`,
   en: settings => `You are receiving this email because alerts are on. To turn them off: ${settings}`,
+};
+
+// La fin des deux e-mails de décision : ils partent toujours, donc sans lien pour les couper.
+const DECISION_END = {
+  fr: `Si tu penses que c'est une erreur, ou pour savoir pourquoi, écris-nous : ${CONTACT_EMAIL}`,
+  en: `If you think this is a mistake, or to find out why, write to us: ${CONTACT_EMAIL}`,
 };
 
 const MESSAGES = {
@@ -298,6 +306,59 @@ ${ALERT_END.en(v.settings)}`,
     },
   },
 
+  // ----- Un admin a retiré un texte du club (backend/routes/admin.js).
+  // L'e-mail ne dit pas s'il y a eu un signalement : le club chercherait qui l'a envoyé.
+  adRemoved: {
+    page: 'club.html',
+    fr: {
+      subject: 'Ton annonce a été retirée de MercaSport',
+      text: (link, v) => `Bonjour,
+
+L'équipe de MercaSport a retiré ton annonce « ${v.title} ». Les joueurs ne la voient plus, et tu ne peux ni la modifier ni la rouvrir.
+
+Les candidatures déjà reçues restent dans ton espace club :
+${link}
+
+${DECISION_END.fr}`,
+    },
+    en: {
+      subject: 'Your opening was removed from MercaSport',
+      text: (link, v) => `Hello,
+
+The MercaSport team has removed your opening “${v.title}”. Players can no longer see it, and you cannot edit or reopen it.
+
+The applications you already received are still in your club area:
+${link}
+
+${DECISION_END.en}`,
+    },
+  },
+  descriptionErased: {
+    page: 'profil.html#description',
+    fr: {
+      subject: 'La présentation de ton club a été effacée',
+      text: (link, v) => `Bonjour,
+
+L'équipe de MercaSport a effacé la présentation de ${v.club}. Rien d'autre ne change pour ton club ni pour tes annonces.
+
+Tu peux écrire une nouvelle présentation dans ton profil :
+${link}
+
+${DECISION_END.fr}`,
+    },
+    en: {
+      subject: 'The text about your club was erased',
+      text: (link, v) => `Hello,
+
+The MercaSport team has erased the text about ${v.club}. Nothing else changes for your club or your openings.
+
+You can write a new one in your profile:
+${link}
+
+${DECISION_END.en}`,
+    },
+  },
+
   // Envoyé par « npm run accounts:cleanup » (backend/privacy.js). Le lien mène à la connexion, sans jeton.
   inactive: {
     page: 'connexion.html',
@@ -357,4 +418,4 @@ function createMailer(injected) {
   };
 }
 
-module.exports = { createMailer, printMail, siteUrl };
+module.exports = { createMailer, printMail, siteUrl, CONTACT_EMAIL };

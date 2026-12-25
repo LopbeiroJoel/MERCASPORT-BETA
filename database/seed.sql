@@ -385,14 +385,17 @@ JOIN ads     ON ads.club_id = clubs.id AND ads.sport_code = demo_applications.sp
             AND ads.position_code = demo_applications.position_code;
 
 -- Deux signalements, pour essayer l'espace admin : un club, puis une annonce.
-INSERT INTO reports (club_id, user_id, reason, details)
-SELECT clubs.id, users.id, 'scam', 'Le club demande de l''argent avant l''essai.'
+INSERT INTO reports (club_id, user_id, reason, details, reported_text)
+SELECT clubs.id, users.id, 'scam', 'Le club demande de l''argent avant l''essai.', clubs.description
 FROM clubs, users WHERE clubs.name = 'FC Coquelicot' AND users.email = 'matteo@mercasport.example';
 
-INSERT INTO reports (ad_id, user_id, reason, details)
-SELECT ads.id, users.id, 'fake', 'Je connais ce club, il n''a pas d''équipe à ce niveau.'
+-- Le club a changé cette annonce une heure après : l'admin lit quand même le texte signalé.
+INSERT INTO reports (ad_id, user_id, reason, details, reported_title, reported_text, created_at)
+SELECT ads.id, users.id, 'fake', 'Je connais ce club, il n''a pas d''équipe à ce niveau.', 'Gardien pour notre future équipe N3',
+       'On n''a pas encore d''équipe en N3, mais on prend déjà les noms des gardiens intéressés.', now() - INTERVAL '2 hours'
 FROM ads JOIN clubs ON clubs.id = ads.club_id, users
 WHERE clubs.name = 'Olympique des Moulins' AND ads.division = 'N3' AND users.email = 'lina@mercasport.example'
 LIMIT 1;
+UPDATE ads SET edited_at = now() - INTERVAL '1 hour' WHERE id IN (SELECT ad_id FROM reports);
 
 COMMIT;

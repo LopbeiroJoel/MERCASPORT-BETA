@@ -4,7 +4,7 @@ const express = require('express');
 const path = require('node:path');
 const auth = require('./auth');
 const { HttpError } = require('./validate');
-const { createMailer, printMail } = require('./mail');
+const { createMailer, printMail, CONTACT_EMAIL } = require('./mail');
 const { createLimits } = require('./limits');
 const { SECURITY_HEADERS } = require('./headers');
 const accountRoutes = require('./routes/account');
@@ -19,7 +19,6 @@ const adminRoutes = require('./routes/admin');
 
 // L'adresse de contact du site, écrite ici seulement : les pages la reçoivent par GET /site
 // (js/layout.js remplit les liens marqués data-contact). Elle changera avec le nom de domaine.
-const CONTACT_EMAIL = 'mercasport.contact@gmail.com';
 
 // La démo locale et l'aperçu Vercel utilisent des données fictives.
 // « sendMail » remplace la façon d'envoyer les e-mails : la démo les affiche, les tests les gardent.

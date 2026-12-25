@@ -141,22 +141,26 @@ module.exports = (pool, sendLink) => {
   // si le club l'a changé entre-temps, on refuse, pour ne pas effacer un texte que l'admin n'a pas lu.
   // Les signalements de ce club restent à traiter : effacer un texte ne règle pas « faux club ».
   router.delete('/clubs/:id/description', async (req, res) => {
-    const { rows } = await pool.query("UPDATE clubs SET description = '' WHERE id = $1 AND description = $2 RETURNING id",
-      [bigId(req.params.id), String(req.body?.description)]);
-    if (!rows[0]) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
-    res.json(rows[0]);
+    const { rows: [club] } = await pool.query(`
+      UPDATE clubs SET description = '' WHERE id = $1 AND description = $2 AND description <> ''
+      RETURNING id, name, user_id`, [bigId(req.params.id), String(req.body?.description)]);
+    if (!club) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
+    await sendAlert(pool, sendLink, club.user_id, 'descriptionErased', { club: club.name }, { always: true });
+    res.json({ id: club.id });
   });
 
   // ----- Signalements -----
 
-  // Une annonce (ad_id) ou un club (club_id). Pour un club, l'admin lit la présentation telle qu'elle est aujourd'hui.
+  // Une annonce (ad_id) ou un club (club_id). reported_title et reported_text : ce que la personne a signalé.
+  // title et description : ce qui est en ligne aujourd'hui. Les deux diffèrent si le club a changé son texte.
   router.get('/reports', async (req, res) => {
     const { rows } = await pool.query(`
       SELECT reports.id, reports.reason, reports.details, reports.created_at, reporters.email AS reporter,
              coalesce(ads.edited_at > reports.created_at, false) AS edited_since,
              ads.id AS ad_id, ads.title, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
              ads.closed_by_admin, ads.open_until, ads.sport_code, clubs.name AS club, clubs.user_id AS club_user_id,
-             reports.club_id, CASE WHEN reports.club_id IS NOT NULL THEN clubs.description END AS description,
+             reports.club_id, reports.reported_title, reports.reported_text,
+             CASE WHEN reports.club_id IS NULL THEN ads.description ELSE clubs.description END AS description,
              owners.is_blocked
       FROM reports
       LEFT JOIN ads        ON ads.id = reports.ad_id
@@ -182,23 +186,29 @@ module.exports = (pool, sendLink) => {
   // ----- Annonces -----
 
   // Lever le retrait ne rouvre pas une annonce clôturée et n'allonge pas sa durée.
+  // Le club est prévenu du retrait, une seule fois : pas si l'annonce était déjà retirée.
   router.patch('/ads/:id', async (req, res) => {
     const isOpen = flag(req.body, 'is_open');
     const adId = id(req.params.id);
     const { rows } = await pool.query(`
-      WITH decision AS (
-        UPDATE ads SET closed_by_admin = NOT $1 WHERE id = $2
-        RETURNING id, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, closed_by_admin, open_until
+      WITH before AS (
+        SELECT id, closed_by_admin FROM ads WHERE id = $2 FOR UPDATE
+      ), decision AS (
+        UPDATE ads SET closed_by_admin = NOT $1 FROM before WHERE ads.id = before.id
+        RETURNING ads.id, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired, ads.closed_by_admin, ads.open_until,
+                  ads.title, ads.club_id, ads.closed_by_admin AND NOT before.closed_by_admin AS just_removed
       ), handled AS (
         UPDATE reports SET is_handled = true FROM decision
         WHERE reports.ad_id = decision.id AND decision.closed_by_admin
       )
-      SELECT * FROM decision`, [isOpen, adId]).catch(error => {
+      SELECT decision.*, clubs.user_id FROM decision JOIN clubs ON clubs.id = decision.club_id`, [isOpen, adId]).catch(error => {
       if (error.code === TOO_MANY_OPEN) throw new HttpError(409, 'Ce club a déjà 20 annonces ouvertes dans ce sport.');
       throw error;
     });
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
-    res.json(rows[0]);
+    const { title, club_id, user_id, just_removed, ...ad } = rows[0];
+    if (just_removed) await sendAlert(pool, sendLink, user_id, 'adRemoved', { title }, { always: true });
+    res.json(ad);
   });
 
   // ----- Comptes -----

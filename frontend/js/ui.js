@@ -38,6 +38,9 @@ export function since(isoDate) {
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
 
+// Demandé à l'admin avant de retirer une annonce : l'e-mail au club ne se rattrape pas.
+export const CONFIRM_REMOVAL = t("Retirer cette annonce ? Le club sera prévenu par e-mail.");
+
 // Les motifs de signalement d'une annonce ou d'un club.
 export const REASONS = {
   fake: t("Fausse annonce ou faux club"),

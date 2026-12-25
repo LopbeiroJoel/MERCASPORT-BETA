@@ -1021,6 +1021,33 @@ test('signaler un club : dans l’export, sans commentaire après la suppression
   assert.deepEqual(await kept(), []);
 });
 
+test('signalement : l’admin lit le texte tel qu’il a été signalé, même si le club l’a changé ou si l’admin l’a effacé', async () => {
+  const before = { ...ad, title: 'Envoie 80 euros', description: 'Il faut payer 80 euros au trésorier avant de venir à l’essai.' };
+  const after = { ...ad, title: 'Essai gratuit', description: 'Viens faire un essai avec nous, c’est gratuit pour tout le monde.' };
+  const adId = (await call('POST', '/ads', { who: 'club', body: before })).body.id;
+  const seen = async () => (await call('GET', '/admin/reports', { who: 'admin' })).body.filter(item => item.ad_id === adId)
+    .map(item => [item.reported_title, item.reported_text, item.title, item.description, item.edited_since]);
+  await call('POST', `/ads/${adId}/reports`, { who: 'player', body: { reason: 'scam' } });
+  assert.deepEqual(await seen(), [[before.title, before.description, before.title, before.description, false]]);
+  assert.equal((await call('PUT', '/ads/' + adId, { who: 'club', body: after })).status, 200);
+  await call('POST', `/ads/${adId}/reports`, { who: 'otherClub', body: { reason: 'other' } });
+  // Chaque signalement garde le texte que la personne avait sous les yeux.
+  assert.deepEqual(await seen(), [
+    [before.title, before.description, after.title, after.description, true],
+    [after.title, after.description, after.title, after.description, false],
+  ]);
+
+  const clubId = await demoClub('Basket Club du Ried');
+  const write = description => db.query('UPDATE clubs SET description = $1 WHERE id = $2', [description, clubId]);
+  const texts = async () => { const [item] = await clubReports(clubId); return [item.reported_title, item.reported_text, item.description]; };
+  await write('Texte signalé.');
+  await call('POST', `/clubs/${clubId}/reports`, { who: 'player', body: { reason: 'abusive' } });
+  await write('Texte corrigé.');
+  assert.deepEqual(await texts(), [null, 'Texte signalé.', 'Texte corrigé.']);
+  await call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description: 'Texte corrigé.' } });
+  assert.deepEqual(await texts(), [null, 'Texte signalé.', '']);
+});
+
 test('un signalement vise une annonce ou un club, jamais les deux ni aucun', async () => {
   const insert = (ad, clubId) => db.query("INSERT INTO reports (ad_id, club_id, reason) VALUES ($1, $2, 'fake')", [ad, clubId]);
   await assert.rejects(insert(null, null), { code: '23514' });
@@ -1268,7 +1295,7 @@ test('adresse de contact : donnée par /site, écrite à un seul endroit du code
     fs.readdirSync(path.join(root, folder), { recursive: true }).map(name => path.join(folder, name)))
     .filter(name => /\.(js|html|css|sql)$/.test(name) && !name.includes('node_modules'));
   const found = files.filter(name => fs.readFileSync(path.join(root, name), 'utf8').includes(contact));
-  assert.deepEqual(found, [path.join('backend', 'app.js')]);
+  assert.deepEqual(found, [path.join('backend', 'mail.js')]);
 });
 
 test('formulaires : ceux qui envoient des données sont en method="post", jamais dans l’adresse', () => {
@@ -1306,6 +1333,41 @@ async function mailsDuring(action) {
   await action();
   return sent.slice(start);
 }
+
+test('annonce retirée ou présentation effacée : le club reçoit un e-mail, même s’il a coupé ses alertes', async () => {
+  await signUp('moderated', { ...club, email: 'modere@test.fr', name: 'Club Modéré' });
+  await review('modere@test.fr', 'approved');
+  const adId = (await call('POST', '/ads', { who: 'moderated', body: { ...ad, title: 'Annonce à retirer' } })).body.id;
+  await call('POST', `/ads/${adId}/reports`, { who: 'player', body: { reason: 'scam', details: 'Commentaire secret.' } });
+  assert.equal((await call('PATCH', '/auth/alerts', { who: 'moderated', body: { email_alerts: false } })).status, 200);
+  const remove = is_open => mailsDuring(async () => assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open } })).status, 200));
+
+  let [mail, ...others] = await remove(false);
+  assert.deepEqual([mail.to, others.length], ['modere@test.fr', 0]);
+  assert.match(mail.subject, /retirée/);
+  for (const part of ['« Annonce à retirer »', '/club.html', 'mercasport.contact@gmail.com']) assert.ok(mail.text.includes(part), part);
+  // Le club ne sait pas qu'on l'a signalé, ni qui l'a fait.
+  for (const secret of ['lea@test.fr', 'Léa', 'secret', 'signal']) assert.ok(!mail.text.includes(secret), secret);
+  assert.equal((await remove(false)).length, 0);             // déjà retirée : pas de deuxième e-mail
+  assert.equal((await remove(true)).length, 0);
+
+  const clubId = await demoClub('Club Modéré');
+  const erase = description => mailsDuring(() => call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description } }));
+  assert.equal((await erase('Un autre texte.')).length, 0);  // refusé : rien n'a été effacé
+  await db.query('UPDATE clubs SET description = $1 WHERE id = $2', ['Texte à effacer.', clubId]);
+  [mail, ...others] = await erase('Texte à effacer.');
+  assert.deepEqual([mail.to, others.length], ['modere@test.fr', 0]);
+  assert.match(mail.text, /présentation de Club Modéré/);
+  assert.match(mail.text, /\/profil\.html#description/);
+  assert.equal((await erase('')).length, 0);                 // il n'y avait plus rien à effacer
+
+  await db.query("UPDATE users SET lang = 'en' WHERE email = 'modere@test.fr'");
+  [mail] = await remove(false);
+  assert.match(mail.subject, /removed/);
+  await remove(true);
+  await db.query("UPDATE users SET is_blocked = true WHERE email = 'modere@test.fr'");
+  assert.equal((await remove(false)).length, 0);             // compte bloqué : aucun e-mail
+});
 
 test('alertes : une candidature prévient le club, une réponse prévient le joueur, un e-mail à chaque fois', async () => {
   await signUp('alertPlayer', { email: 'alerte-joueur@test.fr' });
