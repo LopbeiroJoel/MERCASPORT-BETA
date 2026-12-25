@@ -37,7 +37,9 @@
 .convocation .facts { margin-bottom: 1.5rem; }
 .convocation .facts dd > span { display: inline-block; text-align: left; white-space: pre-line; }   /* un long message garde ses lignes */
 .convocation-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
-.convocation-answer [aria-pressed="true"] { border-color: var(--gazon); color: var(--gazon); }
+/* La réponse choisie remplit son rectangle : vert pour « Présent », rouge pour « Absent ». */
+.convocation-answer .button[aria-pressed="true"] { background: var(--gazon); border-color: var(--gazon); color: #fff; }
+.convocation-answer .button[aria-pressed="true"][value="NOT_COMING"] { background: var(--rouge); border-color: var(--rouge); }
 @media (max-width: 40rem) {
   .convocation-list label { grid-template-columns: 1.2rem minmax(0, 1fr) auto; }
   .convocation-list :is(input, span:last-child) { grid-row: 1 / span 2; }

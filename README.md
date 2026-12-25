@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : la réponse du joueur en vert ou en rouge
+
+- **Ce qui change :** quand un joueur convoqué répond, le rectangle de sa réponse se remplit : vert pour « Présent », rouge pour « Absent ». Avant, seules l'écriture et la bordure changeaient, en vert dans les deux cas.
+- **Pour essayer :** connecte-toi avec `thomas@mercasport.example`, ouvre « Mon espace équipe », puis « Convocations et compositions », et réponds à la convocation.
+- **Dans le code :** `.convocation-answer`, dans `frontend/css/lineups.css`.
+
 ### 25 décembre 2026 : la convocation d'un match de football
 
 - **Ce qui change :** au football, l'onglet « Compositions » devient « Convocations et compositions ». Le club ou l'entraîneur coche les joueurs, donne l'heure et le lieu de rendez-vous, ajoute un message s'il veut, puis envoie. Chaque joueur convoqué reçoit un e-mail, sauf s'il a coupé ses alertes, et répond « Présent » ou « Absent ». Le club voit les réponses à côté des noms. Il choisit ensuite les titulaires parmi les convoqués : les autres sont remplaçants. Le basket, le volley et le handball gardent l'écran d'avant.
