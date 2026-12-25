@@ -33,3 +33,8 @@ test('page d’entrée : les adresses mènent à l’inscription ou à la connex
   assert.deepEqual([...entry.matchAll(/<li data-sport="(\w+)">/g)].map(match => match[1]), courts);
   for (const link of links) assert.match(link, /^(inscription|connexion)\.html(\?retour=(publier\.html|sport\.html%3Fsport%3D\w+))?$/);
 });
+
+test('le menu s’affiche aussi sans compte : aucune de ses parties n’est réservée aux personnes connectées', () => {
+  assert.ok(!read('js/layout.js').includes('members-only'));
+  assert.doesNotMatch(read('css/base.css'), /html:not\(\.member\) #site-header/);
+});

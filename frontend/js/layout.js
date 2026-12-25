@@ -3,7 +3,7 @@ import { api } from "./api.js";
 import { el, showFailure, readMember, remember } from "./ui.js";
 import { t, tPosition, lang, translatePage, switchLanguage } from "./i18n.js";
 import { startMagnets, slideTab, menuFrom } from "./motion.js";
-import { siteLinks } from "./search.js";
+import { siteLinks, FIXED_SPORTS } from "./search.js";
 import { createSearch } from "./search-box.js";
 
 translatePage();                                       // d'abord les textes de la page, puis le menu
@@ -47,12 +47,12 @@ async function logout() {
   }
 }
 
-// Un visiteur n'a que le logo et le choix de langue : le reste porte la classe « members-only ».
+// Tout le monde voit le menu, même sans compte. Pour un visiteur, un lien vers une page fermée mène à la page d'entrée (closePage).
 const menuSports = el("ul", { class: "menu-sports" });
 const menuLinks = el("div", { class: "menu-links" }, el("span", { role: "status" }, t("Chargement…")));
 const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
-const accountLink = el("div", { class: "account-link members-only" });
-const actions = el("div", { class: "header-actions members-only" }, link("offres.html", t("Voir les offres")));
+const accountLink = el("div", { class: "account-link" });
+const actions = el("div", { class: "header-actions" }, link("offres.html", t("Voir les offres")));
 const tabList = el("ul", {});
 // La recherche : une loupe au bout des onglets sur ordinateur, un champ en haut du menu sur téléphone.
 const small = matchMedia("(max-width: 56rem)");        // la même taille que dans base.css
@@ -71,12 +71,12 @@ function drawHeader() {
   const languageButton = el("button", { type: "button", class: "link-button language", onclick: switchLanguage,
     lang: lang === "fr" ? "en" : "fr", "aria-label": language },
     el("span", {}, language), el("span", { class: "short" }, lang === "fr" ? "EN" : "FR"));
-  const sportsLine = el("div", { class: "wrap header-sports members-only" },
+  const sportsLine = el("div", { class: "wrap header-sports" },
     el("nav", { class: "tabs", "aria-label": "Sports" }, tabList));
   document.getElementById("site-header").replaceChildren(
     el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
       el("div", { class: "header-brand" },
-        el("div", { class: "menu-anchor members-only" }, toggle, menu),
+        el("div", { class: "menu-anchor" }, toggle, menu),
         el("a", { href: "index.html", class: "wordmark", "aria-label": "MercaSport" },
           el("img", { src: "img/logo.svg", alt: "", width: "36", height: "36" }), el("span", {}, "MercaSport"))),
       actions,
@@ -90,29 +90,34 @@ function drawHeader() {
 
 // Une seule liste de liens (js/search.js) pour le bouton orange, le menu et la recherche, avec les droits du compte.
 // Le profil terminé, on revient où l'on était : la page est écrite dans le lien (« ?retour=offre.html?id=12 »).
-const keepReturn = href => ["offres.html", "offre.html", "sport.html"].includes(page) ? href + backHere : href;
-const navigation = () => siteLinks({ account: accountError ? undefined : account, sports, currentSport, keepReturn }, t);
+// Un visiteur renvoyé d'une page fermée a déjà cette adresse : « Inscription » et « Connexion » la gardent.
+const wanted = new URLSearchParams(location.search).get("retour");
+function keepReturn(href) {
+  if (!account && wanted) return href + "?retour=" + encodeURIComponent(wanted);
+  return ["offres.html", "offre.html", "sport.html"].includes(page) ? href + backHere : href;
+}
+// La liste du serveur, ou la liste fixe : pour un visiteur, ou si le serveur n'a pas répondu.
+const menuSportList = () => (sports.length ? sports : FIXED_SPORTS.map(sport => ({ ...sport, label: t(sport.label) })));
+const navigation = () => siteLinks({ account: accountError ? undefined : account, sports: menuSportList(), currentSport, keepReturn }, t);
 
 function drawAccountLinks() {
   const links = navigation();
   search.update(links);
-  if (accountError) {
-    showFailure(menuError, accountError, () => location.reload());
-    menuLinks.replaceChildren();
-    return;
-  }
-  if (!account) return;                                // un visiteur n'a pas de menu
   const group = name => links.filter(item => item.slot === name);
   actions.replaceChildren(...group("main").map(item => link(item.href, item.label, "button")),
     ...group("offers").map(item => link(item.href, item.label)));
   accountLink.replaceChildren(...group("account").map(item => link(item.href, item.label, "button quiet")));
-  menuLinks.replaceChildren(...group("menu").map(item => item.action === "logout"
-    ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
-    : link(item.href, item.label)));
-  menuError.hidden = true;
+  // Sur un petit écran, « Inscription » et « Connexion » ne tiennent pas côte à côte : la première passe dans le menu (base.css).
+  const signUp = account === null ? group("account").slice(0, 1) : [];
+  menuLinks.replaceChildren(...signUp.map(item => link(item.href, item.label, "narrow-only")),
+    ...group("menu").map(item => item.action === "logout"
+      ? el("button", { type: "button", class: "link-button", onclick: logout }, item.label)
+      : link(item.href, item.label)));
+  if (accountError) showFailure(menuError, accountError, () => location.reload());
+  else menuError.hidden = true;
 }
 
-// Les sports : en onglets sous le menu, et dans le menu déroulant. Un nouveau sport dans la base apparaît ici tout seul.
+// Les sports : en onglets sous le menu, et dans le menu déroulant.
 function drawTabs() {
   const sportLink = (sport, ...content) => el("li", {},
     el("a", {
@@ -120,11 +125,12 @@ function drawTabs() {
       "data-sport": sport.code,                        // choisit les couleurs dans base.css
       "aria-current": sport.code === currentSport ? "page" : null,
     }, ...content));
-  tabList.replaceChildren(...sports.map(sport => sportLink(sport, sport.label)));
+  const list = menuSportList();
+  tabList.replaceChildren(...list.map(sport => sportLink(sport, sport.label)));
   // Dans le menu, une chasuble sur la couleur du terrain : une tuile de l'accueil, en tout petit.
-  menuSports.replaceChildren(...sports.map(sport =>
+  menuSports.replaceChildren(...list.map(sport =>
     sportLink(sport, el("span", { class: "sport-mark", "aria-hidden": "true" }, el("span", { class: "bib" })), sport.label)));
-  if (sports.length) slideTab(tabList);
+  slideTab(tabList);
 }
 
 const footer = el("div", { class: "wrap footer-inner" },
@@ -179,9 +185,13 @@ export function whenSportsReady(box, start) {
 
 // Le message, si le serveur n'a pas pu dire qui est connecté. Sinon, « account » vide veut bien dire « visiteur ».
 export let accountError = null;
-// Qui est connecté : undefined tant que le serveur n'a pas répondu, null pour un visiteur.
-export let account;
+// Qui est connecté : null pour un visiteur, undefined tant qu'on attend la réponse du serveur pour une personne déjà venue.
+export let account = known ? undefined : null;
 drawHeader();
+if (!known) {                                          // un visiteur a son menu tout de suite, sans attendre le serveur
+  drawTabs();
+  drawAccountLinks();
+}
 
 // Les pages attendent « account » et « sports ».
 // Promise.all lance les demandes en même temps, au lieu de l'une après l'autre.
@@ -233,6 +243,7 @@ export function clearAccount() {
   remember(false);
   root.classList.remove("member");
   root.classList.add("open");
+  drawAccountLinks();
   document.querySelectorAll(".notice").forEach(node => node.remove());
 }
 

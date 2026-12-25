@@ -6,9 +6,9 @@ const path = require('node:path');
 // Les modules du navigateur sont en ES modules, le serveur et ses tests en CommonJS.
 const load = name => import('data:text/javascript,' + encodeURIComponent(
   fs.readFileSync(path.join(__dirname, '../frontend/js', name), 'utf8')));
-let siteLinks, searchOptions, selectedOption, english;
+let siteLinks, searchOptions, selectedOption, FIXED_SPORTS, english;
 before(async () => {
-  ({ siteLinks, searchOptions, selectedOption } = await load('search.js'));
+  ({ siteLinks, searchOptions, selectedOption, FIXED_SPORTS } = await load('search.js'));
   const { EN } = await load('en.js');
   english = text => EN[text] ?? text;
 });
@@ -27,6 +27,19 @@ test('visiteur : publier, les offres et les deux accès au compte sont les seuls
     assert.ok(pages.includes(page), page);
   }
   assert.ok(!pages.some(page => /^(admin|club|profil|messages|equipes|candidatures|mon-parcours)\./.test(page)));
+});
+
+test('visiteur : les trois traits mènent à l’accueil et à « Qui sommes-nous ? », sans bouton de déconnexion', () => {
+  const links = siteLinks({ account: null });
+  assert.deepEqual(visible(links, 'menu'), ['index.html', 'a-propos.html']);
+  assert.ok(!links.some(item => item.action === 'logout'));
+});
+
+test('les sports du menu d’un visiteur sont ceux de la base, avec les mêmes noms et dans le même ordre', () => {
+  // Le serveur ne donne pas sa liste sans compte : celle du menu est écrite à la main. Ce test empêche de l’oublier.
+  const schema = fs.readFileSync(path.join(__dirname, '../database/schema.sql'), 'utf8');
+  const rows = schema.match(/INSERT INTO sports[^;]*;/i)[0].matchAll(/\('(\w+)',\s*'([^']+)'/g);
+  assert.deepEqual(FIXED_SPORTS, [...rows].map(([, code, label]) => ({ code, label })));
 });
 
 test('la recherche conserve les droits du joueur, du club et de l’administration', () => {

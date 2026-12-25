@@ -36,6 +36,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : le menu s'affiche aussi sans être connecté
+
+- **Ce qui change :** sans compte, on voit maintenant tout le haut de page : les trois traits, les onglets des sports, la recherche, « Poster une offre », « Voir les offres », « Inscription » et « Connexion ». Avant, il ne restait que le logo et le choix de langue. Sur téléphone, « Inscription » est dans les trois traits.
+- **Ce qui ne change pas :** les pages restent fermées sans compte. Un clic sur « Basket » mène à la page d'entrée, qui l'explique, puis au basket une fois connecté.
+- **Pour essayer :** déconnecte-toi, ouvre les trois traits et choisis « Basket ».
+- **Dans le code :** `drawHeader`, `drawTabs` et `drawAccountLinks` dans `frontend/js/layout.js`. Le serveur ne donne pas la liste des sports sans compte : le menu d'un visiteur utilise `FIXED_SPORTS`, dans `frontend/js/search.js`. Le dessin de la chasuble (`.bib`) est passé dans `frontend/css/base.css`, car il manquait dans le menu de « Qui sommes-nous ? ». La base ne change pas.
+
 ### 25 décembre 2026 : une raison obligatoire avant chaque retrait
 
 - **Ce qui change :** pour retirer une annonce ou effacer la présentation d'un club, l'admin écrit pourquoi (500 caractères au plus). Le club lit cette raison dans l'e-mail. Ce champ remplace la fenêtre de confirmation. Rétablir une annonce ne demande rien.
@@ -256,8 +263,9 @@ de joueurs non bloqués. Pour afficher une annonce, utiliser `visible_club_sport
 
 ## Le site est fermé aux visiteurs
 
-**Il faut un compte pour tout.** Sans être connecté, on voit seulement la page d'entrée (`index.html`), l'inscription, la connexion,
-le mot de passe oublié, « Qui sommes-nous ? » et les pages légales. Le menu disparaît aussi : il ne reste que le logo et le choix de langue.
+**Il faut un compte pour tout.** Sans être connecté, on ouvre seulement la page d'entrée (`index.html`), l'inscription, la connexion,
+le mot de passe oublié, « Qui sommes-nous ? » et les pages légales. Le menu et les onglets des sports s'affichent quand même :
+leurs liens vers une page fermée mènent à la page d'entrée.
 
 - **Une page est fermée d'office.** Pour l'ouvrir à tous, il faut écrire `<html lang="fr" class="open">` dans son HTML. `tests/pages.test.js` garde la liste des pages ouvertes : en ajouter une par erreur fait échouer `npm test`.
 - **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse) et le même onglet de l'espace équipe. C'est `closePage`, dans `frontend/js/layout.js`.
@@ -426,8 +434,10 @@ un texte juridique se relit mieux d'un seul tenant. Modifier les deux versions e
 2. `frontend/js/courts.js` : le dessin de son terrain et la place de chaque poste.
 3. `frontend/css/base.css` : ses couleurs, dans un bloc `[data-sport="..."]`.
 4. `frontend/index.html` : sa tuile dans la page d'entrée (`entry-sports`), écrite à la main pour s'afficher sans attendre le serveur.
+5. `frontend/js/search.js` : son nom dans `FIXED_SPORTS`, la liste du menu quand on n'est pas connecté.
 
-L'onglet, le menu, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
+Une fois connecté, l'onglet, le menu, l'accueil, les filtres et les formulaires se mettent à jour tout seuls.
+`npm test` échoue si la tuile ou `FIXED_SPORTS` est oubliée.
 
 ## Français et anglais
 

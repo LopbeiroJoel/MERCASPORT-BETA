@@ -4,6 +4,15 @@
 // Tous sont aussi dans la recherche.
 const identity = text => text;
 
+// Les sports du menu quand on n'est pas connecté : le serveur ne donne la vraie liste qu'aux comptes.
+// Un sport ajouté dans la base s'écrit aussi ici ; un test vérifie que les deux listes sont identiques.
+export const FIXED_SPORTS = [
+  { code: "football", label: "Football" },
+  { code: "basket", label: "Basket" },
+  { code: "volley", label: "Volley" },
+  { code: "handball", label: "Handball" },
+];
+
 export function siteLinks({ account, sports = [], currentSport, keepReturn = identity }, t = identity) {
   const links = [];
   function add(label, href, slot = "search", keywords = "") {

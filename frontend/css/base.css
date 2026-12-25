@@ -159,7 +159,6 @@ form + p { margin-top: 1.5rem; }
 
 /* ----- Menu ----- */
 #site-header { min-height: calc(7rem + 1px); border-bottom: 1px solid var(--ligne); }
-html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visiteur n'a ni onglets ni menu : une seule ligne */
 .header-inner {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   gap: 0.5rem; min-height: 4.25rem;
@@ -168,7 +167,9 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
 .header-brand { gap: 0.75rem; }
 .header-account { grid-column: -2; justify-self: end; }   /* toujours à droite, même quand le milieu est vide */
 .header-actions { justify-self: center; }
+.account-link { display: flex; gap: 0.5rem; }
 .account-link:empty { width: 7rem; }
+.header-inner .narrow-only { display: none; }
 .wordmark { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; color: var(--encre); text-decoration: none; }
 .wordmark img { width: 2.25rem; height: 2.25rem; }
 .header-inner .button { padding: 0.5rem 1rem; min-height: 2.75rem; text-align: center; }
@@ -202,6 +203,16 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
 .menu-links { display: flex; flex-direction: column; align-items: flex-start; }
 .menu-links:empty { display: none; }
 .menu .form-error { margin: 0; }
+/* ----- Le maillot : repère du poste, sur le terrain comme dans les listes ----- */
+.bib {
+  display: grid; place-items: center;
+  width: 3rem; height: 3.1rem; padding-top: 0.55rem;
+  /* clip-path découpe un carré en forme de chasuble. */
+  clip-path: polygon(17% 0, 33% 0, 39% 14%, 50% 19%, 61% 14%, 67% 0, 83% 0, 83% 26%, 88% 38%, 100% 46%, 100% 100%, 0 100%, 0 46%, 12% 38%, 17% 26%);
+  background: var(--bib);
+  color: var(--bib-texte);
+  font-size: 0.95rem; font-weight: 800; line-height: 1;
+}
 /* Les sports, en haut du menu : la couleur du terrain et la chasuble de chacun, comme sur les tuiles de l'accueil. */
 .menu-sports { padding-bottom: 0.5rem; border-bottom: 1px solid var(--ligne); }
 .menu-sports:empty { display: none; }
@@ -214,6 +225,11 @@ html:not(.member) #site-header { min-height: calc(4.25rem + 1px); }   /* un visi
   .header-inner { grid-template-columns: 1fr auto; padding-block: 0.6rem; }
   .header-account { grid-area: 1 / 2; }
   .header-actions { grid-column: 1 / -1; }
+}
+/* Deux boutons côte à côte ne tiennent plus : « Connexion » reste en haut, « Inscription » passe dans le menu. */
+@media (max-width: 40rem) {
+  .header-inner .account-link a:has(+ a) { display: none; }
+  .header-inner a.narrow-only { display: inline-flex; }
 }
 @media (max-width: 30rem) {
   .header-inner { width: calc(100% - 1.5rem); }
