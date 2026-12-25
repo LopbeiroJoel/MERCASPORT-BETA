@@ -28,7 +28,7 @@ Lire `README.md` avant de commencer : il explique les fichiers, les tables et l'
 - Garder le design : couleurs et boutons de `frontend/css/base.css`, menu dans `frontend/js/layout.js`. Vérifier chaque page sur téléphone (375 px).
 - Lire `docs/style.md` avant de toucher à une page : ce qu'on évite, et les transitions déjà en place.
 - Écrire les textes et les commentaires en français simple, et expliquer chaque nouveau terme technique.
-- Le site est en français et en anglais : tout nouveau texte a sa traduction dans `frontend/js/en.js`, et chaque e-mail existe dans les deux langues (`backend/mail.js`).
+- Le site est en français et en anglais : tout nouveau texte a sa traduction dans `frontend/js/en.js`, et chaque e-mail existe dans les deux langues (`backend/mail-texts.js`).
 - Une page publique lit toujours la vue `visible_clubs`, jamais la table `clubs`.
 - Ajouter des tests dans `tests/api.test.js` pour chaque nouvelle règle. `npm test` et `npm run demo` doivent toujours marcher, sans compte ni clé externe.
 - Ne jamais écrire de mot de passe ou de clé dans le code. Ne pas afficher le contenu de `.env`. Ajouter les nouveaux noms de variables, vides, dans `.env.example`.

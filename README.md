@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : le code du serveur, plus facile à lire
+
+- **Ce qui change :** rien à l'écran. Tout le code du serveur a été relu. Ce qui était écrit à plusieurs endroits ne l'est plus qu'à un seul, les longues fonctions sont découpées en petites étapes qui ont un nom, et chaque fichier commence par dire à quoi il sert. Pour vérifier, 1 691 demandes ont été envoyées à l'ancien serveur et au nouveau : réponses et e-mails sont les mêmes.
+- **Pour essayer :** lance `npm test`, puis `npm run demo` : tout marche comme avant.
+- **Dans le code :** cinq nouveaux fichiers dans `backend/`. `queries.js` : interroger la base (`one`, `all`) et changer ses refus en messages clairs (`explain`). `tokens.js` : les jetons secrets des connexions, des liens et des invitations. `mail-texts.js` : le texte des e-mails, séparé de leur envoi. `onboarding.js` : lire et enregistrer un CV ou un club, séparé des adresses de l'API. `preview-branch.js` : reconnaître la prévisualisation Vercel. La règle « qui voit une annonce » est maintenant écrite une seule fois, dans `open-ads.js` (`VISIBLE_CLUB`).
+
 ### 25 décembre 2026 : la page « Mes favoris » porte son nom
 
 - **Ce qui change :** la page ouverte par « Mes favoris » s'appelle maintenant « Mes favoris », aussi dans l'onglet du navigateur. Avant, son titre était « Les offres ». Une recherche lancée depuis cette page porte toujours sur toutes les offres : le titre redevient alors « Les offres », et le lien souligné en haut de page suit.
@@ -121,7 +127,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
 - **Ce qui change :** quand un admin retire une annonce ou efface la présentation d'un club, le club reçoit un e-mail, même s'il a coupé ses alertes. Dans « Administration », chaque signalement montre le texte tel qu'il était quand on l'a signalé, même si le club l'a changé depuis.
 - **Pour essayer :** compte admin, « Administration ». L'annonce de l'Olympique des Moulins a changé depuis son signalement : l'ancien texte est affiché dessous, et le titre mène au nouveau. Retire ensuite l'annonce : l'e-mail s'affiche dans le terminal.
-- **Dans le code :** le texte signalé est copié par `saveReport` (`backend/reports.js`) dans `reports.reported_title` et `reports.reported_text` ; les e-mails `adRemoved` et `descriptionErased` sont dans `backend/mail.js`, et l'option `always` dans `backend/alerts.js`.
+- **Dans le code :** le texte signalé est copié par `saveReport` (`backend/reports.js`) dans `reports.reported_title` et `reports.reported_text` ; les e-mails `adRemoved` et `descriptionErased` sont dans `backend/mail-texts.js`, et l'option `always` dans `backend/alerts.js`.
 - **Si tu as déjà une base de données :** il lui manque la migration 019, voir « Avec une vraie base PostgreSQL », plus bas. Sans elle, signaler ne marche plus.
 
 ### 25 décembre 2026 : une page par club, et « Signaler ce club »
@@ -149,7 +155,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
 - **Ce qui change :** un joueur retire une candidature depuis « Mes candidatures ». Le club ne la voit plus : elle est effacée, avec la discussion s'il y en avait une. Si le club l'avait acceptée, il reçoit un e-mail. Après un refus, on ne peut plus la retirer. Le joueur peut postuler de nouveau tant que l'annonce est ouverte, et son message l'attend dans le formulaire.
 - **Pour essayer :** compte joueur, « Mes candidatures », puis « Retirer ma candidature » sous « On cherche un buteur en D4 ». Compte « Club de football », « Mes annonces » : la candidature n'y est plus. Retire ensuite la candidature acceptée, et lis dans le terminal l'e-mail que le club aurait reçu.
-- **Dans le code :** `DELETE /applications/:id` dans `backend/routes/applications.js` ; le lien et sa confirmation dans `frontend/js/candidatures.js` ; l'e-mail `applicationWithdrawn` dans `backend/mail.js`. Les règles sont dans « Retirer sa candidature ».
+- **Dans le code :** `DELETE /applications/:id` dans `backend/routes/applications.js` ; le lien et sa confirmation dans `frontend/js/candidatures.js` ; l'e-mail `applicationWithdrawn` dans `backend/mail-texts.js`. Les règles sont dans « Retirer sa candidature ».
 - **Si tu as déjà une base de données :** rien à faire, elle ne change pas.
 
 ### 24 décembre 2026 : les sports dans le menu de gauche
@@ -239,20 +245,22 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | La composition d'un match | `backend/lineups.js`, `backend/routes/lineups.js`, `frontend/js/lineups.js`, `frontend/js/placement.js` (l'échange de deux joueurs) |
 | Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
-| L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
+| L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `backend/onboarding.js` (l'enregistrement), `backend/onboarding-validation.js` (les règles des champs), `frontend/mon-parcours.html` |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
 | Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/demo-teams.sql` (les équipes), `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
-| Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
-| Le texte des e-mails et leur envoi | `backend/mail.js` |
+| Les aides pour interroger la base et expliquer ses refus | `backend/queries.js` |
+| Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js`, `backend/tokens.js` (les jetons secrets) |
+| Le texte des e-mails | `backend/mail-texts.js` |
+| L'envoi des e-mails | `backend/mail.js` |
 | Les limites (essais de connexion, inscriptions, candidatures...) | `backend/limits.js` |
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
 | Publier ou modifier une annonce (un seul formulaire) | `frontend/publier.html`, `frontend/js/publier.js`, `backend/routes/ads.js` |
 | Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/016_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
 | La page d'un club | `frontend/fiche-club.html`, `frontend/js/fiche-club.js`, `backend/routes/clubs.js` (à ne pas confondre avec `club.html`, « Mes annonces ») |
 | Les signalements d'annonces et de clubs | `backend/reports.js`, `reportTool` dans `frontend/js/ui.js`, `database/v2/018_club_reports.sql` et `019_reported_text.sql` |
-| La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
+| La durée d'une annonce (60 jours), et qui la voit | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/mail.js` |
 | Les transitions, et les favoris gardés dans le navigateur | `frontend/js/motion.js`, `frontend/js/favoris.js`, `frontend/css/motion.css`, règles dans `docs/style.md` |
@@ -260,6 +268,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les pages légales | `frontend/confidentialite.html`, `frontend/mentions-legales.html` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
+| La prévisualisation Vercel, avec ses données fictives | `backend/preview.js`, `backend/preview-branch.js` |
 | L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
 | Les liens du haut de page et du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
@@ -634,10 +643,11 @@ Sur Vercel, ajoute `DATABASE_URL_V2` et `LIMIT_SECRET` dans les variables du pro
 
 ## Les e-mails
 
-`backend/mail.js` construit le lien de confirmation en français ou en anglais. Le lien reste valable
-30 minutes. Le joueur ou le club confirme son adresse, choisit son mot de passe puis complète son profil.
-Un renvoi invalide le lien précédent. `npm run demo` garde les e-mails en local, même si les services d’envoi
-sont configurés. `npm test` utilise des données fictives et simule les services distants.
+`backend/mail.js` construit le lien de confirmation et envoie les e-mails. Leur texte, en français et en anglais,
+est dans `backend/mail-texts.js`. Le lien reste valable 30 minutes. Le joueur ou le club confirme son adresse,
+choisit son mot de passe puis complète son profil. Un renvoi invalide le lien précédent.
+`npm run demo` garde les e-mails en local, même si les services d’envoi sont configurés.
+`npm test` utilise des données fictives et simule les services distants.
 
 ### Expéditeur Gmail de l’inscription
 

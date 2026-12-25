@@ -1,11 +1,7 @@
 // Crée les tables dans la base de DATABASE_URL_V2. À lancer une seule fois.
 // « npm run db:setup -- --demo » ajoute aussi les clubs et annonces fictifs.
-const fs = require('node:fs');
-const path = require('node:path');
 const pool = require('../backend/db');
-const { installSite, RESUME } = require('./site-database');
-
-const read = name => fs.readFileSync(path.join(__dirname, '../database', name), 'utf8');
+const { read, installSite, RESUME } = require('./site-database');
 
 async function main() {
   // Sans option : une base vide. --existing-v2 : une base qui a les migrations 001 à 005.
@@ -26,11 +22,12 @@ async function main() {
     client.release();
   }
   console.log('Tables créées.');
-  if (process.argv.includes('--demo')) {
+  if (args.includes('--demo')) {
     await pool.query(read('seed.sql'));
     console.log('Données fictives ajoutées.');
   }
 }
+
 main()
   .catch(error => {
     // 42P07 est le code PostgreSQL de « cette table existe déjà ».

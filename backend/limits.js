@@ -3,6 +3,7 @@
 // et chacun aurait sinon son propre compte.
 const { createHmac, randomBytes } = require('node:crypto');
 const { isIPv6 } = require('node:net');
+const { one } = require('./queries');
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -10,8 +11,6 @@ const DAY = 24 * HOUR;
 // max : les essais autorisés. minutes : la durée comptée, à partir du premier essai.
 // Si une durée change, changer aussi le message de la route et la page confidentialite.html.
 const LIMITS = {
-  teamInvite:        { max: 60, minutes: HOUR },
-  chat:              { max: 90, minutes: 1 },
   login:             { max: 10, minutes: 15 },     // mauvais mot de passe : une adresse IP sur un e-mail
   loginAddress:      { max: 50, minutes: 15 },     // mauvais mot de passe : une adresse IP sur tous les e-mails
   password:          { max: 10, minutes: 15 },     // « mot de passe actuel », dans le profil
@@ -26,6 +25,8 @@ const LIMITS = {
   answerAlert:       { max: 2, minutes: DAY },     // e-mails « le club a répondu », pour une même candidature
   applicationAlert:  { max: 2, minutes: DAY },     // e-mails « nouvelle candidature », pour un même joueur sur une même annonce
   convocationAlert:  { max: 3, minutes: DAY },     // e-mails « tu es convoqué », pour un même joueur et un même match
+  teamInvite:        { max: 60, minutes: HOUR },   // invitations et demandes d'un compte pour entrer dans une équipe
+  chat:              { max: 90, minutes: 1 },      // messages d'un compte, toutes discussions comprises
 };
 
 // ----- L'empreinte -----
@@ -59,19 +60,21 @@ function createLimits(pool, { secret = readSecret() } = {}) {
   // au même moment sont donc comptés tous les deux.
   async function tooMany(kind, ...who) {
     const { max, minutes } = LIMITS[kind];
-    const { rows } = await pool.query(`
-      INSERT INTO mercasport_v2.registration_limits AS limits (bucket, attempts, expires_at) VALUES ($1, 1, now() + make_interval(mins => $2::int))
+    const { attempts } = await one(pool, `
+      INSERT INTO mercasport_v2.registration_limits AS limits (bucket, attempts, expires_at)
+      VALUES ($1, 1, now() + make_interval(mins => $2::int))
       ON CONFLICT (bucket) DO UPDATE SET
         attempts   = CASE WHEN limits.expires_at <= now() THEN 1 ELSE limits.attempts + 1 END,
         expires_at = CASE WHEN limits.expires_at <= now() THEN excluded.expires_at ELSE limits.expires_at END
       RETURNING attempts`, [fingerprint(kind, who), minutes]);
     await forgetOldAttempts(pool);
-    return rows[0].attempts > max;
+    return attempts > max;
   }
 
   // Retire un essai du compte : le mot de passe était bon.
   async function forgive(kind, ...who) {
-    await pool.query('UPDATE mercasport_v2.registration_limits SET attempts = attempts - 1 WHERE bucket = $1 AND attempts > 0', [fingerprint(kind, who)]);
+    await pool.query(`UPDATE mercasport_v2.registration_limits SET attempts = attempts - 1
+      WHERE bucket = $1 AND attempts > 0`, [fingerprint(kind, who)]);
   }
 
   // Remet le compte à zéro.

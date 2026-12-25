@@ -1,7 +1,9 @@
 // Mots de passe et connexion.
-const { randomBytes, scrypt, timingSafeEqual, createHash } = require('node:crypto');
+const { randomBytes, scrypt, timingSafeEqual } = require('node:crypto');
 const { promisify } = require('node:util');
 const { HttpError } = require('./validate');
+const { one } = require('./queries');
+const { newToken, isToken, fingerprint } = require('./tokens');
 
 const scryptAsync = promisify(scrypt);
 const COOKIE = 'mercasport_session';
@@ -26,10 +28,8 @@ async function checkPassword(password, stored) {
 }
 
 // ----- Sessions -----
-// À la connexion, on tire un jeton au hasard. Le navigateur le garde dans un
-// cookie ; la base n'en garde que l'empreinte, inutilisable si elle fuit.
-
-const fingerprint = token => createHash('sha256').update(token).digest('hex');
+// À la connexion, on tire un jeton au hasard (voir tokens.js). Le navigateur le garde
+// dans un cookie ; la base n'en garde que l'empreinte.
 
 const cookieOptions = {
   httpOnly: true,                                    // illisible par le JavaScript de la page
@@ -46,10 +46,10 @@ function readToken(req) {
 
 // « lang » : la langue de la page, gardée pour les e-mails envoyés plus tard (voir backend/privacy.js).
 async function createSession(pool, userId, lang) {
-  const token = randomBytes(32).toString('hex');
+  const token = newToken();
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   // Chaque connexion repousse la suppression pour inactivité et annule l'avertissement déjà envoyé.
   await pool.query('UPDATE users SET last_seen_at = now(), inactivity_warned_at = NULL, lang = $2 WHERE id = $1', [userId, lang]);
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   await pool.query('DELETE FROM sessions WHERE expires_at < now()'); // ménage
   await pool.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
     [fingerprint(token), userId, expiresAt]);
@@ -83,15 +83,15 @@ function readSession(pool) {
     req.user = null;
     const token = readToken(req);
     if (token) {
-      const { rows } = await pool.query(`
+      req.user = await one(pool, `
         SELECT users.id, users.email, users.role, users.email_verified_at IS NOT NULL AS verified, users.email_alerts,
                players.id AS player_id, clubs.id AS club_id
         FROM sessions
         JOIN users        ON users.id = sessions.user_id
         LEFT JOIN players ON players.user_id = users.id
         LEFT JOIN clubs   ON clubs.user_id = users.id
-        WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT users.is_blocked`, [fingerprint(token)]);
-      req.user = rows[0] || null;
+        WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT users.is_blocked`,
+      [fingerprint(token)]) ?? null;
     }
     next();
   };
@@ -117,15 +117,24 @@ function requireRole(...roles) {
 const requireLogin = requireRole('player', 'club', 'admin');
 
 // À placer après requireRole : bloque tant que l'adresse e-mail n'est pas confirmée.
-function requireVerified(req, res, next) {
-  if ((req.user.role === 'player' && !req.user.player_id) || (req.user.role === 'club' && !req.user.club_id)) {
-    throw new HttpError(403, 'Termine ton profil pour continuer.');
-  }
+function requireConfirmedEmail(req, res, next) {
   if (!req.user.verified) {
     throw new HttpError(403, 'Confirme d’abord ton adresse e-mail : ouvre le lien reçu, ou demande-en un nouveau dans ton profil.');
   }
   next();
 }
+
+// À placer après requireRole : le profil doit être rempli, et l'adresse e-mail confirmée.
+function requireVerified(req, res, next) {
+  const { role, player_id: playerId, club_id: clubId } = req.user;
+  if ((role === 'player' && !playerId) || (role === 'club' && !clubId)) {
+    throw new HttpError(403, 'Termine ton profil pour continuer.');
+  }
+  requireConfirmedEmail(req, res, next);
+}
+
+// Les deux à la suite, pour les équipes et la messagerie : n'importe quel compte prêt à servir.
+const requireMember = [requireLogin, requireVerified];
 
 // ----- Liens envoyés par e-mail -----
 // Même principe que les sessions : le jeton part dans l'e-mail, la base n'en garde que l'empreinte.
@@ -135,7 +144,7 @@ const LINK_EXPIRED = 'Ce lien a expiré ou a déjà servi. Demande-en un nouveau
 
 // Crée un lien et renvoie son jeton. Il remplace le lien précédent du même type : seul le dernier marche.
 async function createToken(pool, userId, purpose, email = null) {
-  const token = randomBytes(32).toString('hex');
+  const token = newToken();
   await pool.query('DELETE FROM tokens WHERE expires_at < now() OR (user_id = $1 AND purpose = $2)', [userId, purpose]);
   await pool.query(`
     INSERT INTO tokens (token_hash, user_id, purpose, email, expires_at)
@@ -144,14 +153,15 @@ async function createToken(pool, userId, purpose, email = null) {
   return token;
 }
 
-// Lit le jeton envoyé par la page (64 caractères de 0 à 9 et de a à f) et renvoie son empreinte.
+// Lit le jeton envoyé par la page et renvoie son empreinte.
 function linkToken(body) {
-  const token = body?.token;
-  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new HttpError(400, LINK_EXPIRED);
-  return fingerprint(token);
+  if (!isToken(body?.token)) throw new HttpError(400, LINK_EXPIRED);
+  return fingerprint(body.token);
 }
 
 module.exports = {
-  hashPassword, checkPassword, openSession, createSession, setSessionCookie, closeSession, closeSessions, readSession, requireRole, requireLogin, requireVerified,
+  hashPassword, checkPassword,
+  openSession, createSession, setSessionCookie, closeSession, closeSessions, readSession,
+  requireRole, requireLogin, requireConfirmedEmail, requireVerified, requireMember,
   createToken, linkToken, LINK_EXPIRED,
 };

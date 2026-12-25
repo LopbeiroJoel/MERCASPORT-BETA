@@ -1,8 +1,10 @@
-const { HttpError, text, choice, website } = require('./validate');
+// Vérifie le CV d'un joueur et la fiche d'inscription d'un club, avant de les enregistrer (backend/onboarding.js).
+const { FEET, HttpError, text, choice, website } = require('./validate');
 
 // Les codes de fédération sont choisis côté serveur. Un numéro reste du texte :
 // les éventuels zéros initiaux identifient le club ou le titulaire de la licence.
 const federations = { football: 'FFF', basket: 'FFBB', volley: 'FFVOLLEY', handball: 'FFHANDBALL' };
+const hands = ['Droite', 'Gauche', 'Les deux'];
 const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const motivations = ['find_club', 'promotion', 'playing_time', 'return', 'competition', 'fun', 'trials', 'new_position'];
 
@@ -14,6 +16,10 @@ function empty(value) {
   return value === undefined || value === null || value === '';
 }
 
+// Une saison ou une distinction peut être datée de l'année qui vient, pas plus loin.
+const lastYear = () => new Date().getUTCFullYear() + 1;
+
+// Refuse un objet qui contient autre chose que les champs prévus.
 function checkFields(value, allowed, message = 'Vérifie les informations du profil.', field) {
   if (!isRecord(value) || Object.keys(value).some(key => !allowed.includes(key)) ||
       Object.values(value).some(v => typeof v === 'string' && v.includes('\u0000'))) {
@@ -27,6 +33,7 @@ function integer(value, min, max, message, field) {
   return value;
 }
 
+// Les statistiques d'une saison, selon le sport et le poste. La page a la même liste (« metrics », js/mon-parcours.js).
 function statKeys(sport, position) {
   switch (sport) {
     case 'football': return position === 'GB'
@@ -62,10 +69,9 @@ function seasons(input, divisions, keys) {
   if (empty(input)) return [];
   const message = 'Vérifie les saisons et les clubs de ton parcours.';
   if (!Array.isArray(input) || input.length > 15) throw new HttpError(400, message);
-  const maxYear = new Date().getUTCFullYear() + 1;
   return input.map((item, index) => {
     checkFields(item, ['year', 'club', 'division', 'stats']);
-    const year = integer(item.year, 1900, maxYear, message);
+    const year = integer(item.year, 1900, lastYear(), message);
     if (year === null) throw new HttpError(400, message);
     return {
       sequence: index + 1,
@@ -108,7 +114,6 @@ function honours(input) {
   if (input === undefined) return null;
   const message = 'Vérifie les informations de ton palmarès.';
   if (!Array.isArray(input)) throw new HttpError(400, message, 'honours');
-  const maxYear = new Date().getUTCFullYear() + 1;
   return input.map((item, index) => {
     checkFields(item, ['title', 'year', 'club'], message, 'honours');
     const title = typeof item.title === 'string' ? item.title.trim() : '';
@@ -116,7 +121,7 @@ function honours(input) {
       throw new HttpError(400, 'Indique un titre de 1 à 120 caractères.', 'honours');
     }
     const year = item.year ?? null;
-    if (year !== null && (!Number.isInteger(year) || year < 1900 || year > maxYear)) {
+    if (year !== null && (!Number.isInteger(year) || year < 1900 || year > lastYear())) {
       throw new HttpError(400, 'Vérifie l’année de cette distinction.', 'honours');
     }
     const club = item.club ?? '';
@@ -145,8 +150,8 @@ function player(body, sport, divisions, positions) {
     sport, primary, primaryCode: positions[primary],
     additionalCodes: additional.map(code => positions[code]),
     legacyPositions: body.additional_positions === undefined,
-    foot: choice(body, 'foot', 'Pied fort', sport === 'football' ? ['Droit', 'Gauche', 'Deux pieds'] : [], { optional: true }),
-    hand: choice(body, 'hand', 'Main dominante', sport === 'football' ? [] : ['Droite', 'Gauche', 'Les deux'], { optional: true }),
+    foot: choice(body, 'foot', 'Pied fort', sport === 'football' ? FEET : [], { optional: true }),
+    hand: choice(body, 'hand', 'Main dominante', sport === 'football' ? [] : hands, { optional: true }),
     height: integer(body.height_cm, 100, 250, 'Indique une taille entre 100 et 250 cm.', 'height_cm'),
     bio: text(body, 'bio', 'Présentation', { max: 1000, optional: true }),
     division: choice(body, 'division', 'Division', divisions, { optional: true }),

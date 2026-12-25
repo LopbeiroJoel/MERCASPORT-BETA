@@ -1,4 +1,5 @@
-const { HttpError, bigId } = require('./validate');
+// Les formations de chaque sport, et la vérification d'une composition. L'enregistrement est dans routes/lineups.js.
+const { HttpError, bigId, isRevision } = require('./validate');
 
 // Chaque ligne du terrain indique les postes de gauche à droite, du fond
 // vers l’attaque. Les sigles sont ceux du catalogue et des chasubles du site.
@@ -14,6 +15,8 @@ const TACTICS = {
   HANDBALL: { '3-3': ['GB', 'ARG DC ARD', 'AG PV AD'] },
 };
 
+// Les formations d'un sport, avec la place de chaque poste sur le terrain, en pourcentage :
+// depth, du fond vers l'attaque ; side, de gauche à droite.
 function formations(sport) {
   return Object.entries(TACTICS[sport] || {}).map(([code, lines]) => ({
     code,
@@ -28,14 +31,14 @@ function formations(sport) {
   }));
 }
 
+// Vérifie la feuille envoyée par le staff. Renvoie une entrée par joueur : sa place, et son poste s'il est titulaire.
 function validateLineup(sport, body) {
   const { formation, revision, starters, publish } = body || {};
   // Au football, les remplaçants sont les autres joueurs convoqués : ceux de la demande ne sont pas lus.
   const bench = sport === 'FOOTBALL' ? [] : body?.bench;
   const layout = formations(sport).find(option => option.code === formation);
   if (!layout || !Array.isArray(starters) || starters.length !== layout.slots.length
-      || !Array.isArray(bench) || typeof publish !== 'boolean'
-      || !Number.isSafeInteger(revision) || revision < 0) {
+      || !Array.isArray(bench) || typeof publish !== 'boolean' || !isRevision(revision)) {
     throw new HttpError(400, 'Vérifie la formation et les postes de ce sport.');
   }
   if (publish && starters.includes(null)) {

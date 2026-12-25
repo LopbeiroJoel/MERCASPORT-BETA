@@ -1,27 +1,36 @@
+// Les règles du calendrier d'une équipe : vérifier un événement, lire un fichier de matchs (CSV),
+// écrire un fichier agenda (.ics). Les adresses de l'API sont dans routes/calendar.js.
 const { HttpError, choice, text } = require('./validate');
 
 const kinds = ['MATCH', 'TRAINING', 'OTHER'];
 
+// ----- Vérifier un événement -----
+
+// Une date, une heure et un fuseau horaire : 2026-09-12T15:00+02:00, ou 2026-09-12T13:00Z.
+const ISO = /^([1-9]\d{3})-(\d\d)-(\d\d)T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/;
+
 function instant(value, field) {
-  // Date.parse normalise silencieusement les jours impossibles (31 février).
-  const date = typeof value === 'string' && value.match(/^([1-9]\d{3})-(\d\d)-(\d\d)T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/);
-  if (!date || !Number.isFinite(Date.parse(value))
-      || new Date(Date.UTC(+date[1], +date[2] - 1, +date[3])).toISOString().slice(0, 10) !== value.slice(0, 10)) {
-    throw new HttpError(400, 'Vérifie la date, l’heure et le fuseau horaire.', field);
-  }
+  const invalid = () => new HttpError(400, 'Vérifie la date, l’heure et le fuseau horaire.', field);
+  const parts = typeof value === 'string' && value.match(ISO);
+  if (!parts || !Number.isFinite(Date.parse(value))) throw invalid();
+  // Date.parse accepte les jours impossibles : le 31 février devient le 3 mars. On vérifie que le jour n'a pas bougé.
+  const [, year, month, day] = parts.map(Number);
+  if (new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) !== value.slice(0, 10)) throw invalid();
   const iso = new Date(value).toISOString();
-  if (iso.length !== 24) throw new HttpError(400, 'Vérifie la date, l’heure et le fuseau horaire.', field);
+  if (iso.length !== 24) throw invalid();
   return iso;
 }
 
 // Un texte sans caractère invisible. lines : les retours à la ligne sont permis.
 function plainText(values, name, label, { max, optional = false, lines = false }) {
   const raw = values[name];
-  if (raw !== undefined && (typeof raw !== 'string' || !raw.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw)
-      || (!lines && /[\r\n]/.test(raw)))) throw new HttpError(400, 'Texte invalide.', name);
+  const clean = raw === undefined || (typeof raw === 'string' && raw.isWellFormed()
+    && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw) && (lines || !/[\r\n]/.test(raw)));
+  if (!clean) throw new HttpError(400, 'Texte invalide.', name);
   return text(values, name, label, { max, optional });
 }
 
+// current : l'événement à modifier. Un champ absent de la demande garde sa valeur.
 function eventData(body, current) {
   if (!body || Array.isArray(body) || typeof body !== 'object') throw new HttpError(400, 'JSON invalide.');
   const values = { ...current, ...body };
@@ -51,6 +60,8 @@ function fffURL(value) {
   return url.href;
 }
 
+// ----- Lire un fichier de matchs -----
+
 const paris = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 // Le fichier type correspond aux horaires de France métropolitaine.
@@ -62,7 +73,16 @@ function parisInstant(date, time) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-// Une rencontre par ligne. Le point-virgule peut être protégé par des guillemets.
+// Les cinq cases d'une ligne. Une case entre guillemets peut contenir un point-virgule, et "" y veut dire ".
+function splitLine(line) {
+  const cells = [...(line + ';').matchAll(/(?:"((?:[^"]|"")*)"|([^";]*));/gy)];
+  const last = cells.at(-1);
+  // Il en faut cinq, et la dernière doit aller jusqu'au bout de la ligne.
+  if (cells.length !== 5 || last.index + last[0].length !== line.length + 1) throw new HttpError(400);
+  return cells.map(([, quoted, plain]) => (quoted?.replaceAll('""', '"') ?? plain).trim());
+}
+
+// Une rencontre par ligne, après la ligne des titres. Une erreur donne le numéro de sa ligne.
 function parseFixtures(csv) {
   const lines = typeof csv === 'string' ? csv.trim().split(/\r?\n/) : [];
   if (lines.shift()?.toLowerCase() !== 'date;debut;fin;titre;lieu' || !lines.length || lines.length > 100) {
@@ -70,16 +90,18 @@ function parseFixtures(csv) {
   }
   return lines.map((input, index) => {
     try {
-      const fields = [...(input + ';').matchAll(/(?:"((?:[^"]|"")*)"|([^";]*));/gy)];
-      if (fields.length !== 5 || fields.at(-1).index + fields.at(-1)[0].length !== input.length + 1) throw new HttpError(400);
-      const [date, start, end, title, location] = fields.map(m => (m[1]?.replaceAll('""', '"') ?? m[2]).trim());
-      return eventData({ kind: 'MATCH', title, location, starts_at: parisInstant(date, start), ends_at: parisInstant(date, end) });
+      const [date, start, end, title, location] = splitLine(input);
+      return eventData({
+        kind: 'MATCH', title, location, starts_at: parisInstant(date, start), ends_at: parisInstant(date, end),
+      });
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       throw new HttpError(400, 'Vérifie la ligne du calendrier.', 'csv_' + (index + 2));
     }
   });
 }
+
+// ----- Écrire un fichier agenda -----
 
 // RFC 5545, § 3.1 et 3.3.11. Les 75 octets incluent l'espace de continuation.
 function fold(line) {
@@ -96,6 +118,7 @@ function fold(line) {
 const stamp = date => new Date(date).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const escapeText = value => value.replace(/[\\;,]/g, '\\$&').replace(/\r\n?|\n/g, '\\n');
 
+// Le fichier .ics, que les agendas (Google, Apple, Outlook) savent lire.
 function iCalendar(events) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MercaSport//Calendrier equipe//FR'];
   for (const event of events) {

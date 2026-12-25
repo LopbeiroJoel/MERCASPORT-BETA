@@ -2,16 +2,20 @@
 // « npm start » exécute ce fichier ; Vercel (l'hébergeur) l'importe.
 const express = require('express');
 const { createApp } = require('./backend/app');
+const { createPreviewPool } = require('./backend/preview');
+const { isPreview } = require('./backend/preview-branch');
 
-// Vercel identifie le serveur grâce à l'import direct d'Express dans ce fichier.
-const app = express();
-const preview = process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/integration-mercasport-v2';
+const preview = isPreview();
 const previewURL = process.env.MERCASPORT_PREVIEW_DATABASE_URL;
 if (!preview && previewURL !== undefined) {
   throw new Error('MERCASPORT_PREVIEW_DATABASE_URL est réservée à l’aperçu de la branche d’intégration.');
 }
-const pool = preview ? require('./backend/preview').createPreviewPool(previewURL) : require('./backend/db');
+
+// db.js s'arrête si DATABASE_URL_V2 est vide : on ne le charge que si on s'en sert.
+const pool = preview ? createPreviewPool(previewURL) : require('./backend/db');
+
+// Vercel identifie le serveur grâce à l'import direct d'Express dans ce fichier.
+const app = express();
 createApp(pool, { app, preview, previewPersistent: previewURL !== undefined });
 module.exports = app;
 

@@ -12,6 +12,8 @@ class HttpError extends Error {
   }
 }
 
+const invalidId = () => new HttpError(400, 'Identifiant invalide.');
+
 // Renvoie le texte sans espaces autour, ou lance une erreur 400.
 function text(body, field, label, { max, min = 1, optional = false }) {
   const raw = body?.[field];
@@ -30,6 +32,12 @@ function choice(body, field, label, allowed, { optional = false } = {}) {
   if (optional && (value === undefined || value === null || value === '')) return null;
   if (!allowed.includes(value)) throw new HttpError(400, `${label} : choix invalide.`, field);
   return value;
+}
+
+// Une valeur true ou false.
+function flag(body, field) {
+  if (typeof body?.[field] !== 'boolean') throw new HttpError(400, 'Demande invalide : true ou false attendu.');
+  return body[field];
 }
 
 function email(body) {
@@ -62,24 +70,30 @@ function website(body) {
   return url.href;
 }
 
-// Un identifiant dans l'adresse arrive en texte : « 7 » devient 7.
+// Un identifiant dans l'adresse arrive en texte : « 7 » devient 7. Le maximum est celui d'un INTEGER.
+function id(value) {
+  const number = Number(value);
+  if (!/^\d+$/.test(value) || number < 1 || number > 2147483647) throw invalidId();
+  return number;
+}
+
+// Un identifiant BIGINT : trop grand pour les nombres de JavaScript, il reste du texte.
 function bigId(value) {
-  if (!['string', 'number'].includes(typeof value)) throw new HttpError(400, 'Identifiant invalide.');
+  if (!['string', 'number'].includes(typeof value)) throw invalidId();
   const key = String(value);
   if (!/^[1-9][0-9]{0,18}$/.test(key) || BigInt(key) > 9223372036854775807n
       || (typeof value === 'number' && !Number.isSafeInteger(value))) {
-    throw new HttpError(400, 'Identifiant invalide.');
+    throw invalidId();
   }
   return key;
 }
 
-function id(value) {
-  const number = Number(value);
-  if (!/^\d+$/.test(value) || number < 1 || number > 2147483647) {
-    throw new HttpError(400, 'Identifiant invalide.');
-  }
-  return number;
-}
+// Le numéro de version d'une fiche que plusieurs personnes modifient : la convocation, la composition, le score.
+// La page renvoie celui qu'elle affichait. S'il a changé entre-temps, on refuse, pour ne pas effacer l'autre modification.
+const isRevision = value => Number.isSafeInteger(value) && value >= 0;
+
+// La langue de la page, annoncée par frontend/js/api.js : l'e-mail part dans la même.
+const langOf = req => req.acceptsLanguages('fr', 'en') || 'fr';
 
 // Lit le sport et ce qui en dépend : le poste, la division, et le pied fort au football.
 // Les choix permis viennent de la base : ajouter un sport ne demande rien ici.
@@ -96,4 +110,6 @@ async function sportFields(pool, body, { optional = false } = {}) {
   };
 }
 
-module.exports = { HttpError, text, choice, email, password, website, id, bigId, sportFields };
+module.exports = {
+  FEET, HttpError, invalidId, text, choice, flag, email, password, website, id, bigId, isRevision, langOf, sportFields,
+};

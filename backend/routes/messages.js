@@ -1,7 +1,9 @@
+// La messagerie : la discussion privée d'une candidature acceptée, et le groupe d'une équipe.
 // Une seule implémentation des messages, deux critères d'accès distincts.
 const express = require('express');
-const { requireLogin, requireVerified } = require('../auth');
-const { HttpError, id, bigId, text } = require('../validate');
+const { requireMember } = require('../auth');
+const { HttpError, invalidId, id, bigId, text } = require('../validate');
+const { one, all } = require('../queries');
 const { transaction } = require('../transaction');
 const { teamAccess, groupThread, shareTeamMessage } = require('../team-access');
 
@@ -9,27 +11,30 @@ const PAGE = 50;
 const PRIVATE = '/applications/:id/messages';
 const GROUP = '/teams/:teamId/messages';
 const PATHS = [PRIVATE, GROUP];
-const one = async (db, sql, args) => (await db.query(sql, args)).rows[0];
-function unavailable() {
-  throw new HttpError(404, 'Cette discussion est indisponible.');
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+const unavailable = () => new HttpError(404, 'Cette discussion est indisponible.');
+
+// ----- Trouver la discussion -----
+// « write » : la personne va écrire. On pose alors les verrous qu'il faut, et le groupe est créé s'il n'existe pas.
+
+async function teamThread(db, user, teamId, write) {
+  const team = await teamAccess(db, user, teamId, { lock: write });
+  if (write) return { team, conversation: await groupThread(db, team.id, user.id) };
+  const group = await one(db, `SELECT id::text FROM mercasport_v2.conversations
+    WHERE team_id=$1 AND team_kind='GROUP'`, [team.id]);
+  return { team, conversation: group?.id };
 }
 
-async function resolveThread(db, req, write = false) {
-  const who = req.user.id;
-  if (req.params.teamId) {
-    const team = await teamAccess(db, req.user, req.params.teamId, { lock: write });
-    const conversation = write ? await groupThread(db, team.id, who) :
-      (await one(db, "SELECT id::text FROM mercasport_v2.conversations WHERE team_id=$1 AND team_kind='GROUP'", [team.id]))?.id;
-    return { conversation, team };
-  }
-  const application = id(req.params.id);
+async function privateThread(db, user, application, write) {
+  const who = user.id;
   if (write) {
     // Un seul premier message à la fois, même si les deux interlocuteurs écrivent ensemble.
     await db.query('SELECT id FROM public.applications WHERE id=$1 FOR UPDATE', [application]);
   }
   const pair = await one(db, `SELECT conversation_id::text, peer_id::text
     FROM mercasport_v2.recruitment_contacts WHERE account_id=$1 AND application_id=$2`, [who, application]);
-  if (!pair) unavailable();
+  if (!pair) throw unavailable();
   const peer = pair.peer_id;
   if (write) {
     // Sérialiser blocage et envoi y compris pour deux candidatures de la même paire.
@@ -40,13 +45,20 @@ async function resolveThread(db, req, write = false) {
   return { conversation: pair.conversation_id, peer, application, blocked: flags.blocked, mine: flags.mine };
 }
 
+const resolveThread = async (db, req, write = false) => (req.params.teamId
+  ? teamThread(db, req.user, req.params.teamId, write)
+  : privateThread(db, req.user, id(req.params.id), write));
+
+// Une discussion privée n'existe dans la base qu'à partir de son premier message.
 async function createPrivate(db, application, me, peer) {
-  const { id } = await one(db, `INSERT INTO mercasport_v2.conversations (site_application_id)
+  const conversation = await one(db, `INSERT INTO mercasport_v2.conversations (site_application_id)
     VALUES ($1) RETURNING id::text`, [application]);
   await db.query(`INSERT INTO mercasport_v2.conversation_participants (conversation_id,account_id)
-    VALUES ($1,$2),($1,$3)`, [id, me, peer]);
-  return id;
+    VALUES ($1,$2),($1,$3)`, [conversation.id, me, peer]);
+  return conversation.id;
 }
+
+// ----- Les messages -----
 
 // Filtre la période côté SQL, sans perdre les microsecondes à travers une Date JS.
 // Un membre réinvité ne reçoit ni les anciens messages ni les citations antérieures.
@@ -54,6 +66,7 @@ const visible = `($3::bigint IS NULL OR EXISTS (
   SELECT 1 FROM mercasport_v2.active_team_members a WHERE a.team_id=$3 AND a.account_id=$2
   AND m.created_at>=a.started_at))`;
 
+// Ce que la page reçoit pour un message : seulement ce qui le concerne.
 function messageData(row) {
   const result = { id: row.id, body: row.body, mine: row.mine, created_at: row.created_at };
   if (row.reply_to) result.reply_to = row.reply_to;
@@ -66,6 +79,8 @@ function messageData(row) {
 }
 
 const returning = 'id::text, body, true AS mine, created_at, reply_to::text';
+
+// « key » : un numéro choisi par la page. Si l'envoi arrive deux fois (réseau coupé), le message n'est écrit qu'une fois.
 async function send(db, req, { body, reply, key }) {
   const thread = await resolveThread(db, req, true);
   if (thread.blocked) throw new HttpError(403, 'Envoi désactivé pour cette discussion.');
@@ -89,15 +104,16 @@ async function send(db, req, { body, reply, key }) {
     VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()) RETURNING ${returning}`, [...scope, body, reply, key]));
 }
 
+// limits compte les envois : voir backend/limits.js.
 module.exports = (pool, limits) => {
   const router = express.Router();
-  const auth = [requireLogin, requireVerified];
   const throttle = async user => {
     if (await limits.tooMany('chat', user.id)) throw new HttpError(429, 'Trop de messages. Réessaie dans une minute.');
   };
 
-  router.get('/my/conversations', ...auth, async (req, res) => {
-    const { rows } = await pool.query(`SELECT a.application_id, a.title, a.sport_code, a.name,
+  // Les discussions privées, la plus récente en premier.
+  router.get('/my/conversations', requireMember, async (req, res) => {
+    const conversations = await all(pool, `SELECT a.application_id, a.title, a.sport_code, a.name,
       recent.body, recent.created_at, (
         SELECT count(*)::int FROM mercasport_v2.messages m WHERE m.conversation_id=a.conversation_id
           AND m.id>coalesce(cp.last_read_id,0) AND m.sender_account_id<>$1
@@ -107,18 +123,19 @@ module.exports = (pool, limits) => {
       LEFT JOIN LATERAL (SELECT m.body, m.created_at FROM mercasport_v2.messages m
                          WHERE m.conversation_id=a.conversation_id ORDER BY m.id DESC LIMIT 1) recent ON true
       WHERE a.account_id=$1 ORDER BY recent.created_at DESC NULLS LAST, a.application_id DESC`, [req.user.id]);
-    res.json({ conversations: rows });
+    res.json({ conversations });
   });
 
-  router.get(PATHS, ...auth, async (req, res) => {
+  // Lire une page de messages : les derniers, ceux d'avant (« before ») ou ceux arrivés depuis (« after »).
+  router.get(PATHS, requireMember, async (req, res) => {
     const { before, after } = req.query;
-    if (before !== undefined && after !== undefined) throw new HttpError(400, 'Identifiant invalide.');
+    if (before !== undefined && after !== undefined) throw invalidId();
     const newer = after !== undefined;
     const cursor = before === undefined && !newer ? null : bigId(before ?? after);
     const thread = await resolveThread(pool, req);
     const flags = thread.blocked ? { blocked: true, blocked_by_me: Boolean(thread.mine) } : {};
     if (!thread.conversation) return res.json({ messages: [], has_more: false, ...flags });
-    const { rows } = await pool.query(`SELECT m.id::text, m.body, m.sender_account_id=$2 AS mine, m.created_at,
+    const rows = await all(pool, `SELECT m.id::text, m.body, m.sender_account_id=$2 AS mine, m.created_at,
           m.kind, m.event_id::text, parent.id::text AS reply_to,
           CASE WHEN $3::bigint IS NOT NULL THEN coalesce(u.first_name,c.name) END AS author
         FROM mercasport_v2.messages m
@@ -134,20 +151,19 @@ module.exports = (pool, limits) => {
     res.json({ messages: newer ? messages : messages.reverse(), has_more: rows.length > PAGE, ...flags });
   });
 
-  router.post(PATHS, ...auth, async (req, res) => {
+  router.post(PATHS, requireMember, async (req, res) => {
     const body = text(req.body, 'body', 'Message', { max: 2000 });
     if (body.includes('\0')) throw new HttpError(400, 'JSON invalide.', 'body');
     const reply = req.body.reply_to == null ? null : bigId(req.body.reply_to);
     const key = req.body.client_id ?? null;
-    if (key !== null && (typeof key !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key))) {
-      throw new HttpError(400, 'Identifiant invalide.');
-    }
+    if (key !== null && (typeof key !== 'string' || !UUID.test(key))) throw invalidId();
     await throttle(req.user);
     const message = await transaction(pool, db => send(db, req, { body, reply, key }));
     res.status(201).json(message);
   });
 
-  router.post(PATHS.map(path => path + '/read'), ...auth, async (req, res) => {
+  // « J'ai lu jusqu'à ce message » : ce qui reste après lui compte comme non lu.
+  router.post(PATHS.map(path => path + '/read'), requireMember, async (req, res) => {
     const thread = await resolveThread(pool, req);
     const read = await one(pool, `INSERT INTO mercasport_v2.conversation_participants AS cp
         (conversation_id, account_id,last_read_id)
@@ -155,11 +171,12 @@ module.exports = (pool, limits) => {
       WHERE m.conversation_id=$1 AND m.id=$4 AND ${visible}
       ON CONFLICT (conversation_id,account_id) DO UPDATE SET last_read_id=greatest(cp.last_read_id,excluded.last_read_id)
       RETURNING last_read_id`, [thread.conversation || null, req.user.id, thread.team?.id || null, bigId(req.body?.id)]);
-    if (!read) unavailable();
+    if (!read) throw unavailable();
     res.sendStatus(204);
   });
 
-  router.put(PRIVATE + '/block', ...auth, async (req, res) => {
+  // Bloquer ou débloquer l'autre personne : plus personne n'écrit dans la discussion.
+  router.put(PRIVATE + '/block', requireMember, async (req, res) => {
     if (typeof req.body?.blocked !== 'boolean') throw new HttpError(400, 'JSON invalide.');
     await transaction(pool, async db => {
       const { peer } = await resolveThread(db, req, true);
@@ -170,7 +187,8 @@ module.exports = (pool, limits) => {
     res.sendStatus(204);
   });
 
-  router.post('/teams/:teamId/share-calendar', ...auth, async (req, res) => {
+  // Poster le calendrier de l'équipe dans son groupe.
+  router.post('/teams/:teamId/share-calendar', requireMember, async (req, res) => {
     await throttle(req.user);
     await transaction(pool, async db => {
       const team = await teamAccess(db, req.user, req.params.teamId, { staff: true, lock: true });
@@ -178,5 +196,6 @@ module.exports = (pool, limits) => {
     });
     res.sendStatus(201);
   });
+
   return router;
 };

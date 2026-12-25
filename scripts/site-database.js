@@ -1,6 +1,8 @@
+// Installe les tables du site dans une base vide, ou la suite dans une base plus ancienne.
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Le contenu d'un fichier du dossier database/.
 const read = file => fs.readFileSync(path.join(__dirname, '../database', file), 'utf8');
 
 // La démo, les tests et l'installation utilisent les mêmes migrations, dans cet ordre.
@@ -25,10 +27,19 @@ async function installSite(db, { existingV2 = false, after } = {}) {
     if (!RESUME.includes(after)) throw new Error('Migration inconnue : ' + after);
     start = migrations.findIndex(file => file.startsWith(`v2/${after}_`)) + 1;
   }
-  const scripts = migrations.slice(start).map(file => read(file).replace(/^BEGIN;\s*$/m, '').replace(/^COMMIT;\s*$/m, ''));
+  // Chaque fichier a son propre BEGIN et son COMMIT. On les enlève pour une seule grande transaction : tout, ou rien.
+  const scripts = migrations.slice(start)
+    .map(file => read(file).replace(/^BEGIN;\s*$/m, '').replace(/^COMMIT;\s*$/m, ''));
   const sql = ['BEGIN;', ...scripts, 'COMMIT;'].join('\nSET LOCAL search_path = public, pg_catalog;\n');
-  if (db.exec) await db.exec(sql);
-  else await db.query(sql);
+  if (db.exec) await db.exec(sql);          // PGlite : la démo et les tests
+  else await db.query(sql);                 // PostgreSQL
 }
 
-module.exports = { installSite, RESUME };
+// Une base en mémoire (PGlite) pour la démo : les tables, puis des clubs, des joueurs, des annonces et des équipes fictifs.
+async function installDemo(db) {
+  await installSite(db);
+  await db.exec(read('seed.sql'));
+  await db.exec(read('demo-teams.sql'));
+}
+
+module.exports = { read, installSite, installDemo, RESUME };

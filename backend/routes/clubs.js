@@ -2,8 +2,11 @@
 const express = require('express');
 const { requireRole, requireLogin, requireVerified } = require('../auth');
 const { HttpError, bigId } = require('../validate');
+const { one, all } = require('../queries');
 const { IS_OPEN } = require('../open-ads');
 const { readReport, saveReport } = require('../reports');
+
+const noSuchClub = () => new HttpError(404, 'Ce club n’existe pas.');
 
 // limits compte les essais : voir backend/limits.js.
 module.exports = (pool, limits) => {
@@ -13,17 +16,16 @@ module.exports = (pool, limits) => {
   router.get('/clubs/:id', requireLogin, async (req, res) => {
     const clubId = bigId(req.params.id);
     const isMine = String(req.user.club_id) === clubId;
-    const find = async table =>
-      (await pool.query(`SELECT id, name, city, description FROM ${table} WHERE id = $1`, [clubId])).rows[0];
+    const find = table => one(pool, `SELECT id, name, city, description FROM ${table} WHERE id = $1`, [clubId]);
 
     let club = await find('visible_clubs');
     const isVisible = Boolean(club);
     // Un club relit sa page avant d'être validé, et un admin voit tout.
     if (!club && (isMine || req.user.role === 'admin')) club = await find('clubs');
-    if (!club) throw new HttpError(404, 'Ce club n’existe pas.');
+    if (!club) throw noSuchClub();
 
     // Les sports où il a une équipe inscrite ou une annonce ouverte. Sur une page visible, seulement les sports validés.
-    const { rows: sports } = await pool.query(`
+    const sports = await all(pool, `
       SELECT sports.code, sports.label, count(ads.id)::int AS open_ads
       FROM club_ad_sports c
       JOIN sports ON sports.code = c.sport_code
@@ -40,8 +42,7 @@ module.exports = (pool, limits) => {
   router.post('/clubs/:id/reports', requireRole('player', 'club'), requireVerified, async (req, res) => {
     const clubId = bigId(req.params.id);
     const report = readReport(req.body);
-    const club = await pool.query('SELECT id FROM visible_clubs WHERE id = $1', [clubId]);
-    if (!club.rows[0]) throw new HttpError(404, 'Ce club n’existe pas.');
+    if (!await one(pool, 'SELECT id FROM visible_clubs WHERE id = $1', [clubId])) throw noSuchClub();
     await saveReport(pool, limits, req.user.id, { club_id: clubId }, report, 'Tu as déjà signalé ce club.');
     res.status(201).json({ ok: true });
   });

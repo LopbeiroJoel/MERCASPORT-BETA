@@ -1,7 +1,8 @@
 // La convocation d'un match de football. Les règles sont dans backend/convocations.js.
 const express = require('express');
-const { requireLogin, requireVerified } = require('../auth');
+const { requireMember } = require('../auth');
 const { HttpError } = require('../validate');
+const { all } = require('../queries');
 const { transaction } = require('../transaction');
 const { matchAccess } = require('../team-access');
 const { sendAlert } = require('../alerts');
@@ -21,12 +22,12 @@ async function save(db, { eventId, teamId }, { revision, send, meets_at, place, 
   await db.query(`
     INSERT INTO mercasport_v2.convocations (event_id, sent, team_id, revision, meets_at, place, message)
     VALUES ($1,$2,$3,$4,$5,$6,$7)`, [eventId, send, teamId, revision + 1, meets_at, place, message]);
-  const { rows } = await db.query(`
+  const saved = await all(db, `
     INSERT INTO mercasport_v2.convocation_players (event_id, sent, team_id, membership_id)
     SELECT $1, $2, team_id, membership_id FROM mercasport_v2.active_team_members
     WHERE team_id=$3 AND role='PLAYER' AND membership_id=ANY($4::bigint[])
     RETURNING membership_id`, [eventId, send, teamId, players]);
-  if (rows.length !== players.length) throw new HttpError(400, 'Choisis uniquement des joueurs actifs de cette équipe.');
+  if (saved.length !== players.length) throw new HttpError(400, 'Choisis uniquement des joueurs actifs de cette équipe.');
 }
 
 // sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js. limits compte les essais : voir backend/limits.js.
@@ -37,27 +38,28 @@ module.exports = (pool, sendLink, limits) => {
   // sent_to : combien de joueurs viennent de recevoir la convocation. to_warn : ceux que le club doit prévenir lui-même.
   // Ils ne sont plus convoqués, ils ont déjà reçu trois e-mails en 24 heures pour ce match, ou l'envoi a échoué.
   async function alertPlayers(match, before, after) {
-    const { rows } = await pool.query(`
+    const people = await all(pool, `
       SELECT membership_id::text AS player, account_id::text AS account FROM mercasport_v2.active_team_members
       WHERE membership_id=ANY($1::bigint[])`, [toAlert(before, after)]);
-    const sent = await Promise.all(rows.map(async ({ player, account }) => {
+    const sent = await Promise.all(people.map(async ({ player, account }) => {
       if (await limits.tooMany('convocationAlert', account, match.eventId)) return false;
       const changed = Boolean(before?.players.includes(player));
       return sendAlert(pool, sendLink, account, 'convocation', { ...match, ...after, changed });
     }));
     const removed = before ? before.players.filter(player => !after.players.includes(player)) : [];
-    const missed = rows.filter((row, i) => !sent[i]).map(row => row.player);
-    return { sent_to: rows.length - missed.length, to_warn: [...removed, ...missed] };
+    const missed = people.filter((person, i) => !sent[i]).map(person => person.player);
+    return { sent_to: people.length - missed.length, to_warn: [...removed, ...missed] };
   }
 
-  router.get(PATH, requireLogin, requireVerified, async (req, res) => {
+  router.get(PATH, requireMember, async (req, res) => {
     res.json(await transaction(pool, async db => {
       const { eventId, staff } = await footballMatch(db, req, false);
       return { convocation: await readConvocation(db, eventId, staff) };
     }));
   });
 
-  router.put(PATH, requireLogin, requireVerified, async (req, res) => {
+  // Enregistrer un brouillon, ou envoyer la convocation à l'équipe (« send: true »).
+  router.put(PATH, requireMember, async (req, res) => {
     const { match, before, after } = await transaction(pool, async db => {
       const match = await footballMatch(db, req, true);
       const data = convocationData(req.body, match.starts_at);

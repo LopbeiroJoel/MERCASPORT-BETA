@@ -1,15 +1,23 @@
+// Les équipes : la liste, les membres, et les deux façons d'y entrer (une invitation, ou un lien et une demande).
+// Le calendrier, les convocations, les compositions et les scores ont chacun leur fichier.
 const express = require('express');
-const { randomBytes, createHash } = require('node:crypto');
-const { requireLogin, requireVerified, requireRole } = require('../auth');
+const { requireRole, requireVerified, requireMember } = require('../auth');
 const { HttpError, bigId, text, choice, email } = require('../validate');
+const { one, all } = require('../queries');
 const { transaction } = require('../transaction');
+const { newToken, isToken, fingerprint } = require('../tokens');
 const { TEAM, teamAccess } = require('../team-access');
 
-const hash = token => createHash('sha256').update(token).digest('hex');
 const absent = () => new HttpError(404, 'Invitation indisponible.');
 const denied = () => new HttpError(403, 'Action réservée au responsable du club.');
-const one = async (db, sql, args) => (await db.query(sql, args)).rows[0];
 
+// Lit le jeton d'un lien d'invitation et renvoie son empreinte.
+function inviteToken(body) {
+  if (!isToken(body?.token)) throw absent();
+  return fingerprint(body.token);
+}
+
+// Fait entrer un compte dans l'équipe, puis ferme ses autres invitations et demandes pour cette équipe.
 async function addMember(db, invite, account) {
   // Deux responsables peuvent traiter la même demande depuis deux appareils.
   // Le verrou du compte protège aussi les inscriptions dans deux équipes différentes.
@@ -33,24 +41,27 @@ async function addMember(db, invite, account) {
     WHERE i.team_id=$1 AND i.id=r.invitation_id AND r.account_id=$2 AND r.resolved_at IS NULL`, [invite.team_id, account]);
 }
 
+// limits compte les invitations : voir backend/limits.js.
 module.exports = (pool, limits) => {
   const router = express.Router();
-  const auth = [requireLogin, requireVerified];
   const playerOnly = [requireRole('player'), requireVerified];
   async function throttle(user) {
     if (await limits.tooMany('teamInvite', user.id)) throw new HttpError(429, 'Trop de demandes. Réessaie plus tard.');
   }
-  router.get('/my/teams', ...auth, async (req, res) => {
-    const params = [req.user.id];
-    const teams = (await pool.query(`
+
+  // ----- Les équipes -----
+
+  // Mes équipes, avec le nombre de messages non lus dans leur groupe, et les invitations reçues.
+  router.get('/my/teams', requireMember, async (req, res) => {
+    const teams = await all(pool, `
       SELECT t.*, (SELECT count(*)::int FROM mercasport_v2.conversations c
         JOIN mercasport_v2.messages m ON m.conversation_id=c.id
         LEFT JOIN mercasport_v2.conversation_participants cp ON cp.conversation_id=c.id AND cp.account_id=$1
         WHERE c.team_kind='GROUP' AND c.team_id=t.id::bigint AND m.created_at>=t.started_at
           AND m.sender_account_id<>$1 AND m.id>coalesce(cp.last_read_id,0)) AS unread
-      FROM (${TEAM}) t ORDER BY t.club_name,t.sport_code,t.name`, params)).rows;
-    const invitations = (await pool.query(`SELECT id::text, name,club_name,sport_code,role,issuer,expires_at
-      FROM mercasport_v2.open_team_invitations WHERE recipient_id=$1 ORDER BY expires_at`, params)).rows;
+      FROM (${TEAM}) t ORDER BY t.club_name,t.sport_code,t.name`, [req.user.id]);
+    const invitations = await all(pool, `SELECT id::text, name,club_name,sport_code,role,issuer,expires_at
+      FROM mercasport_v2.open_team_invitations WHERE recipient_id=$1 ORDER BY expires_at`, [req.user.id]);
     res.json({ teams, invitations });
   });
 
@@ -66,35 +77,40 @@ module.exports = (pool, limits) => {
     res.status(201).json(team);
   });
 
-  router.get('/teams/:teamId', ...auth, async (req, res) => {
+  // Une équipe et ses membres. Le staff reçoit aussi les liens ouverts et les demandes à traiter.
+  router.get('/teams/:teamId', requireMember, async (req, res) => {
     const team = await teamAccess(pool, req.user, req.params.teamId);
     // Le poste principal des joueurs sert au staff à préparer un match : les autres joueurs ne le reçoivent pas.
-    const members = (await pool.query(`SELECT m.account_id::text, m.member_name AS name, m.role, m.membership_id::text,
+    const members = await all(pool, `SELECT m.account_id::text, m.member_name AS name, m.role, m.membership_id::text,
         m.account_id=$2 AS mine, CASE WHEN $3 AND m.role='PLAYER' THEN p.code END AS position
         FROM mercasport_v2.active_team_members m
         LEFT JOIN mercasport_v2.player_profiles cv ON cv.account_id=m.account_id AND cv.sport_code=m.sport_code
         LEFT JOIN mercasport_v2.position_aliases p ON p.v2_sport=cv.sport_code AND p.v2_code=cv.preferred_position_code
         WHERE m.team_id=$1 AND m.membership_id IS NOT NULL ORDER BY m.role, m.member_name`,
-    [team.id, req.user.id, team.staff])).rows;
+    [team.id, req.user.id, team.staff]);
     const result = { team, members };
     if (team.staff) {
-      result.links = (await pool.query(`SELECT id::text,expires_at FROM mercasport_v2.open_team_invitations
+      result.links = await all(pool, `SELECT id::text,expires_at FROM mercasport_v2.open_team_invitations
         WHERE team_id=$1 AND token_hash IS NOT NULL AND (created_by=$2 OR $3) ORDER BY expires_at`,
-      [team.id, req.user.id, team.role === 'MANAGER'])).rows;
-      result.requests = (await pool.query(`SELECT r.invitation_id::text, r.account_id::text,
+      [team.id, req.user.id, team.role === 'MANAGER']);
+      result.requests = await all(pool, `SELECT r.invitation_id::text, r.account_id::text,
           concat_ws(' ',p.first_name,p.last_name) AS name FROM mercasport_v2.team_requests r
         JOIN mercasport_v2.open_team_invitations i ON i.id=r.invitation_id
         JOIN public.players p ON p.user_id=r.account_id
-        WHERE i.team_id=$1 AND r.resolved_at IS NULL ORDER BY r.created_at`, [team.id])).rows;
+        WHERE i.team_id=$1 AND r.resolved_at IS NULL ORDER BY r.created_at`, [team.id]);
     }
     res.json(result);
   });
 
-  router.post('/teams/:teamId/invitations', ...auth, async (req, res) => {
+  // ----- Entrer dans une équipe -----
+
+  // Inviter quelqu'un par son e-mail, ou créer un lien à partager (« link: true »).
+  // Le lien est montré une seule fois : la base ne garde que l'empreinte de son jeton.
+  router.post('/teams/:teamId/invitations', requireMember, async (req, res) => {
     const role = choice(req.body, 'role', 'Rôle', ['PLAYER', 'COACH']);
     const direct = req.body.link !== true;
     const address = direct ? email(req.body) : null;
-    const token = direct ? null : randomBytes(32).toString('hex');
+    const token = direct ? null : newToken();
     await throttle(req.user);
     await transaction(pool, async db => {
       const team = await teamAccess(db, req.user, req.params.teamId, { staff: true, lock: true });
@@ -111,13 +127,14 @@ module.exports = (pool, limits) => {
               WHERE team_id=$1 AND role=$4 AND recipient_id=u.id)`, [...args, address]);
       } else {
         await db.query(`INSERT INTO mercasport_v2.team_invitations
-          (team_id,created_by,issuer_membership_id,role,token_hash) VALUES ($1,$2,$3,$4,$5)`, [...args, hash(token)]);
+          (team_id,created_by,issuer_membership_id,role,token_hash) VALUES ($1,$2,$3,$4,$5)`, [...args, fingerprint(token)]);
       }
     });
     res.status(direct ? 202 : 201).json(direct ? { ok: true } : { token });
   });
 
-  router.post('/team-invitations/:id/answer', ...playerOnly, async (req, res) => {
+  // Répondre à une invitation reçue.
+  router.post('/team-invitations/:id/answer', playerOnly, async (req, res) => {
     const decision = choice(req.body, 'decision', 'Réponse', ['ACCEPT', 'DECLINE']);
     const args = [bigId(req.params.id), req.user.id];
     await transaction(pool, async db => {
@@ -132,28 +149,26 @@ module.exports = (pool, limits) => {
     res.sendStatus(204);
   });
 
-  router.post('/team-invitations/preview', ...playerOnly, async (req, res) => {
-    const { token } = req.body || {};
-    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) throw absent();
+  // Avec un lien : voir de quelle équipe il s'agit, puis demander à y entrer.
+  router.post('/team-invitations/preview', playerOnly, async (req, res) => {
     const team = await one(pool, `SELECT name,club_name,sport_code FROM mercasport_v2.open_team_invitations
-      WHERE token_hash=$1`, [hash(token)]);
+      WHERE token_hash=$1`, [inviteToken(req.body)]);
     if (!team) throw absent();
     res.json(team);
   });
 
-  router.post('/team-requests', ...playerOnly, async (req, res) => {
+  router.post('/team-requests', playerOnly, async (req, res) => {
     await throttle(req.user);
-    const { token } = req.body || {};
-    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) throw absent();
     const request = await one(pool, `INSERT INTO mercasport_v2.team_requests (invitation_id,account_id)
       SELECT i.id,$2 FROM mercasport_v2.open_team_invitations i WHERE i.token_hash=$1
       AND NOT EXISTS (SELECT 1 FROM mercasport_v2.active_team_members a WHERE a.team_id=i.team_id AND a.account_id=$2)
-      ON CONFLICT DO NOTHING RETURNING invitation_id`, [hash(token), req.user.id]);
+      ON CONFLICT DO NOTHING RETURNING invitation_id`, [inviteToken(req.body), req.user.id]);
     if (!request) throw absent();
     res.sendStatus(202);
   });
 
-  router.post('/teams/:teamId/requests/:inviteId/:accountId', ...auth, async (req, res) => {
+  // Le staff accepte ou refuse une demande venue d'un lien.
+  router.post('/teams/:teamId/requests/:inviteId/:accountId', requireMember, async (req, res) => {
     const { teamId, inviteId, accountId } = req.params;
     const decision = choice(req.body, 'decision', 'Réponse', ['ACCEPT', 'DECLINE']);
     await transaction(pool, async db => {
@@ -168,7 +183,8 @@ module.exports = (pool, limits) => {
     res.sendStatus(204);
   });
 
-  router.delete('/teams/:teamId/invitations/:id', ...auth, async (req, res) => {
+  // Désactiver un lien.
+  router.delete('/teams/:teamId/invitations/:id', requireMember, async (req, res) => {
     await transaction(pool, async db => {
       const team = await teamAccess(db, req.user, req.params.teamId, { staff: true, lock: true });
       const closed = await one(db, `UPDATE mercasport_v2.team_invitations SET closed_at=now()
@@ -179,7 +195,8 @@ module.exports = (pool, limits) => {
     res.sendStatus(204);
   });
 
-  router.delete('/teams/:teamId/members/:id', ...auth, async (req, res) => {
+  // Quitter l'équipe, ou en retirer quelqu'un. Un entraîneur ne retire que des joueurs.
+  router.delete('/teams/:teamId/members/:id', requireMember, async (req, res) => {
     await transaction(pool, async db => {
       const team = await teamAccess(db, req.user, req.params.teamId, { lock: true });
       const removed = await one(db, `UPDATE mercasport_v2.team_memberships
@@ -191,5 +208,6 @@ module.exports = (pool, limits) => {
     });
     res.sendStatus(204);
   });
+
   return router;
 };

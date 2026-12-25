@@ -1,6 +1,7 @@
 // La convocation d'un match de football : qui vient, à quelle heure et où.
 // Le staff prépare un brouillon. L'équipe ne voit que la dernière convocation envoyée.
-const { HttpError, bigId } = require('./validate');
+const { HttpError, bigId, isRevision } = require('./validate');
+const { one } = require('./queries');
 const { instant, plainText } = require('./calendar');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,7 +11,7 @@ const DAY = 24 * 60 * 60 * 1000;
 // un brouillon enregistré depuis ne change rien pour l'équipe.
 // Les joueurs partis de l'équipe ne sont plus dans la liste.
 async function readConvocation(db, eventId, draft) {
-  const { rows } = await db.query(`
+  const convocation = await one(db, `
     SELECT c.revision, c.sent, c.meets_at, c.place, c.message,
            COALESCE(e.rescheduled_at > min(c.saved_at) OVER (), false) AS outdated,
            ARRAY(SELECT m.membership_id::text FROM mercasport_v2.convocation_players p
@@ -20,13 +21,13 @@ async function readConvocation(db, eventId, draft) {
     FROM mercasport_v2.convocations c JOIN mercasport_v2.team_events e ON e.id = c.event_id
     WHERE c.event_id = $1 AND (c.sent OR $2)
     ORDER BY c.revision DESC LIMIT 1`, [eventId, draft]);
-  return rows[0] ?? null;
+  return convocation ?? null;
 }
 
 // Vérifie la demande du staff. Un brouillon peut être incomplet ; un envoi demande une heure, un lieu et un joueur.
 function convocationData(body, kickoff) {
   const { revision, players, send } = body || {};
-  if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(players) || typeof send !== 'boolean') {
+  if (!isRevision(revision) || !Array.isArray(players) || typeof send !== 'boolean') {
     throw new HttpError(400, 'JSON invalide.');
   }
   const empty = body.meets_at === null || body.meets_at === '';

@@ -1,6 +1,9 @@
+// La composition d'un match : la formation, les titulaires et les remplaçants. Les règles sont dans backend/lineups.js.
+// Le staff prépare un brouillon. L'équipe ne voit que la dernière composition partagée (« published »).
 const express = require('express');
-const { requireLogin, requireVerified } = require('../auth');
+const { requireMember } = require('../auth');
 const { HttpError } = require('../validate');
+const { one, all } = require('../queries');
 const { transaction } = require('../transaction');
 const { matchAccess, shareTeamMessage } = require('../team-access');
 const { formations, validateLineup } = require('../lineups');
@@ -8,9 +11,10 @@ const { readConvocation } = require('../convocations');
 
 const PATH = '/teams/:teamId/events/:eventId/lineup';
 
+// La feuille du match : la dernière version pour le staff, la dernière partagée pour les joueurs. null s'il n'y en a pas.
 async function readLineup(db, { eventId, staff, sport }) {
   const options = formations(sport);
-  const { rows: [sheet] } = await db.query(`
+  const sheet = await one(db, `
     SELECT revision, formation, published_revision, published_formation
     FROM mercasport_v2.lineups WHERE event_id=$1`, [eventId]);
   if (!sheet || (!staff && !sheet.published_revision)) return { formations: options, lineup: null };
@@ -18,9 +22,7 @@ async function readLineup(db, { eventId, staff, sport }) {
   const revision = published ? sheet.published_revision : sheet.revision;
   const formation = (published ? sheet.published_formation : sheet.formation) || options[0].code;
   const layout = options.find(option => option.code === formation);
-  const starters = Array(layout.slots.length).fill(null);
-  const bench = [];
-  const { rows } = await db.query(`
+  const entries = await all(db, `
     SELECT e.slot, e.starter, m.membership_id::text AS membership
     FROM mercasport_v2.lineup_entries e
     JOIN mercasport_v2.active_team_members m ON m.membership_id=e.team_membership_id
@@ -31,10 +33,12 @@ async function readLineup(db, { eventId, staff, sport }) {
   // et les autres convoqués sont remplaçants. Une composition plus ancienne, sans convocation, se lit comme avant.
   const convocation = sport === 'FOOTBALL' ? await readConvocation(db, eventId, staff) : null;
   const called = convocation?.players;
-  for (const entry of rows) {
-    if (called && !called.includes(entry.membership)) continue;
-    if (entry.starter && entry.slot <= starters.length) starters[entry.slot - 1] = entry.membership;
-    else if (!called) bench.push(entry.membership);
+  const starters = Array(layout.slots.length).fill(null);
+  const bench = [];
+  for (const { slot, starter, membership } of entries) {
+    if (called && !called.includes(membership)) continue;
+    if (starter && slot <= starters.length) starters[slot - 1] = membership;
+    else if (!called) bench.push(membership);
   }
   if (called) bench.push(...called.filter(player => !starters.includes(player)));
   return { formations: options, lineup: { formation, revision, published, starters, bench } };
@@ -52,10 +56,11 @@ async function checkConvocation(db, eventId, entries, publish) {
   }
 }
 
+// Enregistre la feuille. Renvoie true si elle est partagée avec l'équipe.
 async function saveLineup(db, { eventId, teamId, sport }, body) {
   const { revision, formation, entries, publish } = validateLineup(sport, body);
-  const { rows } = await db.query('SELECT revision FROM mercasport_v2.lineups WHERE event_id=$1', [eventId]);
-  if ((rows[0]?.revision ?? 0) !== revision) {
+  const latest = await one(db, 'SELECT revision FROM mercasport_v2.lineups WHERE event_id=$1', [eventId]);
+  if ((latest?.revision ?? 0) !== revision) {
     throw new HttpError(409, 'La composition a changé. Recharge-la avant de la modifier.');
   }
   if (sport === 'FOOTBALL') await checkConvocation(db, eventId, entries, publish);
@@ -71,7 +76,7 @@ async function saveLineup(db, { eventId, teamId, sport }, body) {
   // Enregistrer un brouillon ne remplace jamais la feuille visible du groupe.
   await db.query('DELETE FROM mercasport_v2.lineup_entries WHERE event_id=$1 AND ($2 OR NOT published)',
     [eventId, publish]);
-  const inserted = await db.query(`
+  const saved = await all(db, `
     INSERT INTO mercasport_v2.lineup_entries
       (event_id, team_id, sport_code, team_membership_id, account_id, slot, starter, position_code, published)
     SELECT $1, m.team_id, m.sport_code, m.id, m.account_id, e.slot, e.position IS NOT NULL, p.v2_code, $3
@@ -84,7 +89,7 @@ async function saveLineup(db, { eventId, teamId, sport }, body) {
       AND (e.position IS NULL OR p.v2_code IS NOT NULL)
     ORDER BY m.id FOR SHARE OF m, a
     RETURNING slot`, [eventId, teamId, publish, JSON.stringify(entries)]);
-  if (inserted.rows.length !== entries.length) {
+  if (saved.length !== entries.length) {
     throw new HttpError(400, 'Choisis uniquement des joueurs actifs de cette équipe.');
   }
   return publish;
@@ -92,22 +97,25 @@ async function saveLineup(db, { eventId, teamId, sport }, body) {
 
 module.exports = pool => {
   const router = express.Router();
-  router.get(PATH, requireLogin, requireVerified, async (req, res) => {
+
+  router.get(PATH, requireMember, async (req, res) => {
     res.json(await transaction(pool, async db => readLineup(db, await matchAccess(db, req, false))));
   });
-  router.put(PATH, requireLogin, requireVerified, async (req, res) => {
-    const data = await transaction(pool, async db => {
+
+  // Enregistrer un brouillon, ou partager la composition avec l'équipe (« publish: true »).
+  router.put(PATH, requireMember, async (req, res) => {
+    res.json(await transaction(pool, async db => {
       const match = await matchAccess(db, req, true);
-      const publish = await saveLineup(db, match, req.body);
-      if (publish) {
+      const shared = await saveLineup(db, match, req.body);
+      if (shared) {
         // Le groupe reçoit un lien, sans conserver de nom ni de copie de la feuille.
         await shareTeamMessage(db, match.teamId, req.user.id, {
           kind: 'LINEUP', eventId: match.eventId, body: 'Composition publiée.',
         });
       }
       return readLineup(db, match);
-    });
-    res.json(data);
+    }));
   });
+
   return router;
 };
