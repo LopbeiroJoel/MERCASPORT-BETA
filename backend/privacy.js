@@ -28,6 +28,10 @@ async function exportData(pool, user) {
       JOIN mercasport_v2.team_invitations i ON i.id=r.invitation_id WHERE r.account_id=$1`, [user.id]),
     attendance: await all(`SELECT event_id,team_id,status,responded_at FROM mercasport_v2.event_attendance
       WHERE account_id=$1 ORDER BY responded_at`, [user.id]),
+    convocations: await all(`SELECT c.event_id,c.team_id,c.meets_at,c.place,c.message FROM mercasport_v2.convocations c
+      JOIN mercasport_v2.convocation_players p ON p.event_id=c.event_id AND p.sent=c.sent
+      JOIN mercasport_v2.team_memberships m ON m.id=p.membership_id
+      WHERE m.account_id=$1 AND c.sent ORDER BY c.event_id`, [user.id]),
     lineups: await all(`SELECT event_id,team_id,starter,slot,position_code FROM mercasport_v2.lineup_entries
       WHERE account_id=$1 AND published ORDER BY event_id`, [user.id]),
     goals: await all(`SELECT g.event_id,g.team_id,g.goal_index,g.scorer_id=m.id AS scored,g.assist_id=m.id AS assisted

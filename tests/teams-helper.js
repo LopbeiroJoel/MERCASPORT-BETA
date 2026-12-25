@@ -35,19 +35,29 @@ async function setupTeam(t) {
   const { id: teamId } = await one("INSERT INTO mercasport_v2.teams (club_id,sport_code,name) VALUES ($1,'FOOTBALL','A') RETURNING id::text", [clubId]);
   await db.query("SELECT mercasport_v2.submit_club_verification($1,'FOOTBALL',$2,'AFFILIATION','FFF','123')", [clubId, manager.id]);
   await db.query("SELECT mercasport_v2.review_club_verification(id,$1,'APPROVED','Justificatif vérifié',NULL,'VALID') FROM mercasport_v2.club_verifications", [admin.id]);
-  for (const [member, role] of [[coach, 'COACH'], [player, 'PLAYER']]) {
+  const join = async (person, role) => {
     const row = await one(`INSERT INTO mercasport_v2.team_memberships (team_id, sport_code, account_id, role)
-      VALUES ($1,'FOOTBALL',$2,$3) RETURNING id::text`, [teamId, member.id, role]);
-    member.membership_id = row.id;
-  }
-  const app = createApp(db, { sendMail: async () => {} });
+      VALUES ($1,'FOOTBALL',$2,$3) RETURNING id::text`, [teamId, person.id, role]);
+    return Object.assign(person, { membership_id: row.id });
+  };
+  await join(coach, 'COACH');
+  await join(player, 'PLAYER');
+  const teammate = async name => join(await account(name), 'PLAYER');   // un joueur de plus dans l'équipe
+  const mails = [];                                                      // les e-mails que le site aurait envoyés
+  const refused = new Set();                                             // les adresses que le service d'e-mails refuse
+  const app = createApp(db, {
+    sendMail: async mail => {
+      if (refused.has(mail.to)) throw new Error('Adresse refusée');
+      mails.push(mail);
+    },
+  });
   server = await new Promise(resolve => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
   const request = (user, method, path, body) => fetch('http://127.0.0.1:' + server.address().port + path, {
     method, headers: { Cookie: user?.cookie || '', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  return { db, teamId, clubId, manager, coach, player, outsider, admin, request, account };
+  return { db, teamId, clubId, manager, coach, player, outsider, admin, request, account, teammate, mails, refused };
 }
 
 module.exports = { setupTeam };

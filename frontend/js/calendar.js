@@ -44,6 +44,7 @@ function editor(base, reload, event) {
     note(t("Heure locale de ton appareil ({zone}).", { zone: dates.resolvedOptions().timeZone })),
     el("div", { class: "field-row" }, dateField("starts_at", t("Début")), dateField("ends_at", t("Fin"))),
     event ? note(t("Si l’horaire change, les membres devront confirmer à nouveau leur présence.")) : null,
+    event?.called_up ? note(t("La convocation est déjà envoyée : renvoie-la si l’horaire change.")) : null,
     field(t("Lieu"), el("input", { name: "location", value: event?.location, maxlength: 250 })),
     field(t("Consignes"), el("textarea", { name: "notes", rows: 3, maxlength: 1500 }, event?.notes)));
   onSubmit(edit, async data => {
@@ -152,13 +153,19 @@ function eventRow(event, ctx, base, reload) {
     const roster = members.filter(member => member.membership_id);
     const lookup = new Map(event.attendance.map(reply => [reply.account_id, reply.status]));
     const mine = roster.find(m => m.membership_id === team.membership_id);
-    const count = event.attendance.filter(reply => reply.status === "COMING").length;
-    details.append(lazyDetails(t("Présences ({n}/{total})", { n: count, total: roster.length }),
-      () => el("ul", {}, ...roster.map(member => el("li", {}, t("{name} : {answer}", { name: member.name, answer: answers[lookup.get(member.account_id)] ?? t("Sans réponse") }))))));
-    if (mine && Date.parse(event.ends_at) > Date.now()) {
+    // Une fois la convocation envoyée, seuls les joueurs convoqués sont attendus, et ils répondent par oui ou par non.
+    const answersCall = member => event.called_up && member.role === "PLAYER";
+    const expected = roster.filter(member => !answersCall(member) || event.called_up.includes(member.membership_id));
+    const count = expected.filter(member => lookup.get(member.account_id) === "COMING").length;
+    const status = member => expected.includes(member) ? answers[lookup.get(member.account_id)] ?? t("Sans réponse") : t("Non convoqué");
+    details.append(lazyDetails(t("Présences ({n}/{total})", { n: count, total: expected.length }),
+      () => el("ul", {}, ...roster.map(member => el("li", {}, t("{name} : {answer}", { name: member.name, answer: status(member) }))))));
+    if (mine && !expected.includes(mine)) actions.append(el("p", {}, t("Tu n’es pas convoqué pour ce match.")));
+    else if (mine && Date.parse(event.ends_at) > Date.now()) {
+      const choices = Object.entries(answers).filter(([value]) => value !== "MAYBE" || !answersCall(mine));
       const select = el("select", { name: "status", required: true },
         el("option", { value: "" }, t("Choisir")),
-        ...Object.entries(answers).map(([value, label]) => el("option", { value, selected: value === lookup.get(mine.account_id) }, label)));
+        ...choices.map(([value, label]) => el("option", { value, selected: value === lookup.get(mine.account_id) }, label)));
       const reply = form(t("Enregistrer"), field(t("Ma présence"), select));
       onSubmit(reply, async data => {
         await api("PUT", path + "/attendance", { ...data, revision: event.revision });
@@ -167,7 +174,8 @@ function eventRow(event, ctx, base, reload) {
       actions.append(reply);
     }
     if (event.kind === "MATCH") {
-      actions.append(button(t("Composition"), () => ctx.open("composition", event.id)));
+      actions.append(button(team.sport_code === "FOOTBALL" ? t("Convocation et composition") : t("Composition"),
+        () => ctx.open("composition", event.id)));
       if (Date.parse(event.starts_at) <= Date.now()) details.append(scoreDetails(path, ctx));
     }
     if (team.staff) {

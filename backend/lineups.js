@@ -29,7 +29,9 @@ function formations(sport) {
 }
 
 function validateLineup(sport, body) {
-  const { formation, revision, starters, bench, publish } = body || {};
+  const { formation, revision, starters, publish } = body || {};
+  // Au football, les remplaçants sont les autres joueurs convoqués : ceux de la demande ne sont pas lus.
+  const bench = sport === 'FOOTBALL' ? [] : body?.bench;
   const layout = formations(sport).find(option => option.code === formation);
   if (!layout || !Array.isArray(starters) || starters.length !== layout.slots.length
       || !Array.isArray(bench) || typeof publish !== 'boolean'

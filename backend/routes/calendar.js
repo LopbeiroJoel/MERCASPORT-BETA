@@ -10,6 +10,7 @@ const ITEM = BASE + '/:eventId';
 const FIELDS = 'id::text, kind, title, starts_at, ends_at, location, notes, cancelled_at, revision';
 
 // Les réponses d'un ancien membre ne réapparaissent pas s'il revient dans l'équipe.
+// called_up : les joueurs de la convocation envoyée (backend/convocations.js), ou null s'il n'y en a pas.
 async function readEvents(db, teamId, { id = null, kind = null, active = false } = {}) {
   const { rows } = await db.query(`
     SELECT ${FIELDS}, COALESCE((
@@ -17,7 +18,13 @@ async function readEvents(db, teamId, { id = null, kind = null, active = false }
       FROM mercasport_v2.event_attendance a
       JOIN mercasport_v2.active_team_members m ON m.membership_id=a.team_membership_id
       WHERE a.event_id=e.id AND (e.rescheduled_at IS NULL OR a.responded_at >= e.rescheduled_at)
-    ),'[]') AS attendance
+    ),'[]') AS attendance, (
+      SELECT COALESCE(json_agg(m.membership_id::text ORDER BY m.membership_id) FILTER (WHERE m.membership_id IS NOT NULL),'[]')
+      FROM mercasport_v2.convocations c
+      LEFT JOIN mercasport_v2.convocation_players p ON p.event_id=c.event_id AND p.sent
+      LEFT JOIN mercasport_v2.active_team_members m ON m.membership_id=p.membership_id
+      WHERE c.event_id=e.id AND c.sent GROUP BY c.event_id
+    ) AS called_up
     FROM mercasport_v2.team_events e
     WHERE team_id=$1 AND ($2::bigint IS NULL OR e.id=$2) AND ($3::text IS NULL OR kind=$3)
       AND (NOT $4::boolean OR (cancelled_at IS NULL AND ends_at > now()))
@@ -133,6 +140,11 @@ module.exports = pool => {
     const event = await currentEvent(db, team.id, req.params.eventId, { editable: true, revision: req.body?.revision });
     if (Date.parse(event.ends_at) <= Date.now()) throw new HttpError(409, 'Cet événement est terminé.');
     const status = choice(req.body, 'status', 'Présence', ['COMING', 'NOT_COMING', 'MAYBE']);
+    // Un match avec une convocation envoyée : seuls les joueurs convoqués répondent, par oui ou par non.
+    if (event.called_up && team.role === 'PLAYER') {
+      if (!event.called_up.includes(team.membership_id)) throw new HttpError(403, 'Tu n’es pas convoqué pour ce match.');
+      if (status === 'MAYBE') throw new HttpError(400, 'Réponds « Présent » ou « Absent » à une convocation.', 'status');
+    }
     await db.query(`
       INSERT INTO mercasport_v2.event_attendance (team_id,event_id,team_membership_id,account_id,status,responded_at)
       VALUES ($1,$2,$3,$4,$5,clock_timestamp())

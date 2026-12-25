@@ -68,6 +68,20 @@ BEGIN
   INSERT INTO team_events (team_id, kind, title, starts_at, ends_at, location)
     VALUES (team,'MATCH','Réveil Sportif du Lundi – Racing des Quais',kickoff,kickoff+interval '2 hours',
             'Stade des Saules, Strasbourg') RETURNING id INTO fixture;
+  -- Un deuxième match, sans convocation : pour en envoyer une depuis le début.
+  INSERT INTO team_events (team_id, kind, title, starts_at, ends_at, location)
+    VALUES (team,'MATCH','Entente des Blés – Réveil Sportif du Lundi',kickoff+interval '7 days',
+            kickoff+interval '7 days 2 hours','Stade des Blés, Obernai');
+
+  -- La convocation du premier match, déjà envoyée aux 12 joueurs. Thomas n'a pas encore répondu, et un titulaire est absent.
+  INSERT INTO convocations (event_id, sent, team_id, revision, meets_at, place, message)
+    VALUES (fixture,true,team,1,kickoff-interval '75 minutes','Stade des Saules','Maillot orange.');
+  INSERT INTO convocation_players (event_id, sent, team_id, membership_id)
+    SELECT fixture,true,team,id FROM team_memberships WHERE team_id=team AND role='PLAYER';
+  INSERT INTO event_attendance (event_id, team_id, team_membership_id, account_id, status)
+    SELECT fixture,team,m.id,u.id,CASE WHEN r.slot=6 THEN 'NOT_COMING' ELSE 'COMING' END
+    FROM demo_roster r JOIN public.users u USING (email)
+    JOIN team_memberships m ON m.team_id=team AND m.account_id=u.id WHERE r.slot NOT IN (8, 10);
 
   INSERT INTO lineups (event_id, team_id, sport_code, revision, formation, published_revision, published_formation)
     VALUES (fixture,team,'FOOTBALL',1,'4-3-3',1,'4-3-3');

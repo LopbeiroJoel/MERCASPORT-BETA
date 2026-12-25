@@ -11,7 +11,7 @@ const migrations = [
   'v2/009_player_cv_details.sql', 'v2/010_messages.sql', 'v2/011_ads_limits.sql',
   'v2/012_teams.sql', 'v2/013_calendar.sql', 'v2/014_lineups.sql',
   'v2/015_scores.sql', 'v2/016_team_kind.sql', 'v2/017_ad_edits.sql',
-  'v2/018_club_reports.sql', 'v2/019_reported_text.sql',
+  'v2/018_club_reports.sql', 'v2/019_reported_text.sql', 'v2/020_convocations.sql',
 ];
 
 // Les migrations d'où l'on peut reprendre : '007' à l'avant-dernière.

@@ -1,25 +1,12 @@
 const express = require('express');
 const { requireLogin, requireVerified } = require('../auth');
-const { HttpError, bigId } = require('../validate');
+const { HttpError } = require('../validate');
 const { transaction } = require('../transaction');
-const { teamAccess, shareTeamMessage } = require('../team-access');
+const { matchAccess, shareTeamMessage } = require('../team-access');
 const { formations, validateLineup } = require('../lineups');
+const { readConvocation } = require('../convocations');
 
 const PATH = '/teams/:teamId/events/:eventId/lineup';
-
-// Le verrou du match protège aussi la toute première création, avant qu’une
-// ligne existe dans lineups. L’annulation et les éditions sont sérialisées.
-async function matchAccess(db, req, edit) {
-  const teamId = bigId(req.params.teamId);
-  const eventId = bigId(req.params.eventId);
-  const team = await teamAccess(db, req.user, teamId, { staff: edit, lock: edit });
-  const { rows } = await db.query(`
-    SELECT id FROM mercasport_v2.team_events
-    WHERE team_id=$1 AND id=$2 AND kind='MATCH' AND cancelled_at IS NULL
-    FOR ${edit ? 'UPDATE' : 'SHARE'}`, [teamId, eventId]);
-  if (!rows.length) throw new HttpError(404, 'Ce match est indisponible.');
-  return { teamId, eventId, sport: team.sport_code, staff: team.staff };
-}
 
 async function readLineup(db, { eventId, staff, sport }) {
   const options = formations(sport);
@@ -40,11 +27,29 @@ async function readLineup(db, { eventId, staff, sport }) {
     WHERE e.event_id=$1 AND e.published=$2
       AND m.started_at <= now()
     ORDER BY e.slot`, [eventId, published]);
+  // Au football, la composition suit la convocation : un joueur retiré de la liste laisse son poste libre,
+  // et les autres convoqués sont remplaçants. Une composition plus ancienne, sans convocation, se lit comme avant.
+  const convocation = sport === 'FOOTBALL' ? await readConvocation(db, eventId, staff) : null;
+  const called = convocation?.players;
   for (const entry of rows) {
+    if (called && !called.includes(entry.membership)) continue;
     if (entry.starter && entry.slot <= starters.length) starters[entry.slot - 1] = entry.membership;
-    else bench.push(entry.membership);
+    else if (!called) bench.push(entry.membership);
   }
+  if (called) bench.push(...called.filter(player => !starters.includes(player)));
   return { formations: options, lineup: { formation, revision, published, starters, bench } };
+}
+
+// Au football, on choisit les titulaires parmi les convoqués, et l'équipe reçoit la convocation avant la composition.
+async function checkConvocation(db, eventId, entries, publish) {
+  const convocation = await readConvocation(db, eventId, true);
+  if (!convocation) throw new HttpError(400, 'Enregistre d’abord la convocation de ce match.');
+  if (publish && !convocation.sent) {
+    throw new HttpError(400, 'Envoie d’abord la convocation : la composition montre les joueurs convoqués.');
+  }
+  if (entries.some(entry => !convocation.players.includes(entry.membership))) {
+    throw new HttpError(409, 'Un titulaire n’est plus convoqué. Recharge ce match.');
+  }
 }
 
 async function saveLineup(db, { eventId, teamId, sport }, body) {
@@ -53,6 +58,7 @@ async function saveLineup(db, { eventId, teamId, sport }, body) {
   if ((rows[0]?.revision ?? 0) !== revision) {
     throw new HttpError(409, 'La composition a changé. Recharge-la avant de la modifier.');
   }
+  if (sport === 'FOOTBALL') await checkConvocation(db, eventId, entries, publish);
   await db.query(`
     INSERT INTO mercasport_v2.lineups AS l
       (event_id, team_id, sport_code, revision, formation, published_revision, published_formation)

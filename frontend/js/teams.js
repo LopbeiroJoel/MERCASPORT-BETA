@@ -26,6 +26,7 @@ const tabs = {
   effectif: t("Effectif"), invitations: t("Invitations"), calendrier: t("Calendrier"),
   composition: t("Compositions"), groupe: t("Discussion de groupe"),
 };
+const tabName = (tab, team) => tab === "composition" && team.sport_code === "FOOTBALL" ? t("Convocations et compositions") : tabs[tab];
 const roles = { MANAGER: t("Responsable du club"), COACH: t("Entraîneur"), PLAYER: t("Joueur") };
 const date = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short" });
 const sportName = code => sports.find(sport => sport.code === code.toLowerCase())?.label || code;
@@ -226,16 +227,16 @@ function staffInvitations(container, { team, links, requests }, created) {
   }
 }
 
-function teamNavigation(teamId, selected, count, unread) {
+function teamNavigation(team, selected, count, unread) {
   const nav = el("nav", { class: "team-tabs", "aria-label": t("Mon espace équipe") });
-  for (const [tab, text] of Object.entries(tabs)) {
-    const link = el("a", { href: address(teamId, tab), "aria-current": tab === selected ? "page" : null }, text);
+  for (const tab of Object.keys(tabs)) {
+    const link = el("a", { href: address(team.id, tab), "aria-current": tab === selected ? "page" : null }, tabName(tab, team));
     if (tab === "invitations" && count) link.append(" (" + count + ")");
     if (tab === "groupe" && unread) link.append(" (" + unread + ")");
     link.addEventListener("click", event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      navigate(teamId, tab);
+      navigate(team.id, tab);
     });
     nav.append(link);
   }
@@ -275,8 +276,8 @@ async function load({ created, focusTab = false } = {}) {
     ctx.open = (name, eventId) => navigate(team.id, name, eventId);
     const panel = el("div", { class: "team-panel" });
     view.replaceChildren(teamPicker(teams, team, tab),
-      teamNavigation(team.id, tab, invitations.length + (ctx.requests?.length || 0), selected.unread),
-      el("h2", {}, tabs[tab]), panel);
+      teamNavigation(team, tab, invitations.length + (ctx.requests?.length || 0), selected.unread),
+      el("h2", {}, tabName(tab, team)), panel);
     if (focusTab) view.querySelector(".team-tabs [aria-current]").focus({ preventScroll: true });
     if (tab === "effectif") roster(panel, ctx);
     if (tab === "invitations") {

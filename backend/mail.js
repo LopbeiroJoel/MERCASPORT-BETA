@@ -70,7 +70,13 @@ function registrationOrigin() {
 // ----- Les messages -----
 // Les durées doivent rester celles de TOKEN_HOURS, dans backend/auth.js.
 // text(lien, valeurs) : les valeurs viennent de la route (titre de l'annonce, nom du club...).
+// « page » et « subject » peuvent aussi être une fonction des valeurs, quand ils changent à chaque envoi.
 // « settings » est toujours fourni : l'adresse du profil, où l'on coupe les alertes.
+
+// Une date et une heure pour un e-mail, à l'heure de Paris : le serveur, lui, peut être réglé sur un autre pays.
+const inParis = (date, lang, options) => new Date(date).toLocaleString(lang, { timeZone: 'Europe/Paris', ...options });
+const day = (date, lang) => inParis(date, lang, { dateStyle: 'long' });
+const hour = (date, lang) => inParis(date, lang, { hour: '2-digit', minute: '2-digit' });
 
 // La fin de chaque alerte : pourquoi on la reçoit, et où la couper.
 const ALERT_END = {
@@ -306,6 +312,40 @@ ${ALERT_END.en(v.settings)}`,
     },
   },
 
+  // La convocation d'un match (backend/routes/convocations.js), seulement au joueur convoqué. Le rendez-vous et le message
+  // sont privés : ce sont ceux que le club a écrits pour son équipe. changed : ce joueur l'avait déjà reçue, elle a changé.
+  convocation: {
+    page: v => `equipes.html?team=${v.teamId}&event=${v.eventId}#composition`,
+    fr: {
+      subject: v => `${v.changed ? 'Convocation modifiée' : 'Tu es convoqué'} : ${v.title}`,
+      text: (link, v) => `Bonjour,
+
+${v.club} ${v.changed ? 'a modifié ta convocation' : 'te convoque'} pour le match du ${day(v.starts_at, 'fr-FR')} à ${hour(v.starts_at, 'fr-FR')}.
+
+Rendez-vous : ${hour(v.meets_at, 'fr-FR')}, ${v.place}.${v.message && `
+Message du club : ${v.message}`}
+
+Dis au club si tu seras là :
+${link}
+
+${ALERT_END.fr(v.settings)}`,
+    },
+    en: {
+      subject: v => `${v.changed ? 'Your call-up has changed' : 'You have been called up'}: ${v.title}`,
+      text: (link, v) => `Hello,
+
+${v.club} has ${v.changed ? 'changed your call-up' : 'called you up'} for the match on ${day(v.starts_at, 'en-GB')} at ${hour(v.starts_at, 'en-GB')}.
+
+Meeting: ${hour(v.meets_at, 'en-GB')}, ${v.place}.${v.message && `
+Message from the club: ${v.message}`}
+
+Tell the club if you will be there:
+${link}
+
+${ALERT_END.en(v.settings)}`,
+    },
+  },
+
   // ----- Un admin a retiré un texte du club (backend/routes/admin.js).
   // L'e-mail donne la raison écrite par l'admin. Il ne dit pas s'il y a eu un signalement : le club chercherait qui l'a envoyé.
   adRemoved: {
@@ -409,14 +449,15 @@ function createMailer(injected) {
   return async function sendLink(kind, to, token, lang, values = {}) {
     const { page, ...versions } = MESSAGES[kind];
     const message = versions[lang] || versions.fr;
+    const read = part => (typeof part === 'function' ? part(values) : part);
     const send = kind === 'registration' ? registration : regular;
     try {
       const origin = kind === 'registration' ? registrationUrl() : defaultOrigin();
-      const target = new URL(page, origin + '/');
+      const target = new URL(read(page), origin + '/');
       if (kind === 'registration' && values.retour) target.searchParams.set('retour', values.retour);
       if (token) target.hash = token;
       const link = target.href;
-      await send({ to, subject: message.subject, text: message.text(link, { ...values, settings: `${origin}/profil.html` }) });
+      await send({ to, subject: read(message.subject), text: message.text(link, { ...values, settings: `${origin}/profil.html` }) });
       return true;
     } catch (error) {
       // Une exception réseau peut contenir le lien, la réponse distante ou des identifiants.

@@ -15,6 +15,21 @@ async function teamAccess(db, user, teamId, { staff = false, lock = false } = {}
   return rows[0];
 }
 
+// Le match d'une équipe, pour sa convocation et sa composition. edit : pour le modifier, réservé au staff.
+// Le verrou du match protège aussi la toute première création, avant qu'une ligne existe :
+// l'annulation et les éditions passent l'une après l'autre.
+async function matchAccess(db, req, edit) {
+  const teamId = bigId(req.params.teamId);
+  const eventId = bigId(req.params.eventId);
+  const team = await teamAccess(db, req.user, teamId, { staff: edit, lock: edit });
+  const { rows } = await db.query(`
+    SELECT title, starts_at FROM mercasport_v2.team_events
+    WHERE team_id=$1 AND id=$2 AND kind='MATCH' AND cancelled_at IS NULL
+    FOR ${edit ? 'UPDATE' : 'SHARE'}`, [teamId, eventId]);
+  if (!rows.length) throw new HttpError(404, 'Ce match est indisponible.');
+  return { teamId, eventId, sport: team.sport_code, staff: team.staff, club: team.club_name, ...rows[0] };
+}
+
 async function groupThread(db, teamId, accountId) {
   await db.query(`INSERT INTO mercasport_v2.conversations (team_id,team_kind)
     VALUES ($1,'GROUP') ON CONFLICT DO NOTHING`, [teamId]);
@@ -36,4 +51,4 @@ async function shareTeamMessage(db, teamId, accountId, { kind, eventId, body }) 
   return rows[0];
 }
 
-module.exports = { TEAM, teamAccess, groupThread, shareTeamMessage };
+module.exports = { TEAM, teamAccess, matchAccess, groupThread, shareTeamMessage };

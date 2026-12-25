@@ -1,5 +1,5 @@
--- Réservé au nouveau projet de démo. Exécuter avec son propriétaire après 019.
--- Déjà exécuté après 015 ? Le relancer après 016, 017, 018 et 019 : il ajoute seulement les droits qui manquent.
+-- Réservé au nouveau projet de démo. Exécuter avec son propriétaire après 020.
+-- Déjà exécuté après 015 ? Le relancer après 020 : il ajoute seulement les droits qui manquent.
 -- Le rôle de connexion est un rôle Neon sans administration, créé avec
 -- lecture du seul schéma vide preview_scope. Ne pas ajouter aux migrations.
 BEGIN;
@@ -40,6 +40,8 @@ GRANT SELECT, INSERT, UPDATE(resolved_at) ON team_requests TO mercasport_chat_ap
 GRANT SELECT, INSERT, UPDATE, DELETE ON registration_limits TO mercasport_chat_app;
 GRANT SELECT, INSERT, UPDATE ON team_events, event_attendance, lineups, match_scores TO mercasport_chat_app;
 GRANT SELECT, INSERT, DELETE ON lineup_entries, match_goals, private_blocks TO mercasport_chat_app;
+-- DELETE : chaque enregistrement d'une convocation remplace la version précédente.
+GRANT SELECT, INSERT, DELETE ON convocations, convocation_players TO mercasport_chat_app;
 GRANT SELECT, INSERT, UPDATE(created_at) ON conversations TO mercasport_chat_app;
 GRANT SELECT, INSERT, UPDATE(last_read_id) ON conversation_participants TO mercasport_chat_app;
 GRANT SELECT, INSERT ON messages TO mercasport_chat_app;

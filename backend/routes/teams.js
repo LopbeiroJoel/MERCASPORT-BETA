@@ -68,9 +68,14 @@ module.exports = (pool, limits) => {
 
   router.get('/teams/:teamId', ...auth, async (req, res) => {
     const team = await teamAccess(pool, req.user, req.params.teamId);
-    const members = (await pool.query(`SELECT account_id::text, member_name AS name, role, membership_id::text,
-        account_id=$2 AS mine FROM mercasport_v2.active_team_members
-        WHERE team_id=$1 AND membership_id IS NOT NULL ORDER BY role, member_name`, [team.id, req.user.id])).rows;
+    // Le poste principal des joueurs sert au staff à préparer un match : les autres joueurs ne le reçoivent pas.
+    const members = (await pool.query(`SELECT m.account_id::text, m.member_name AS name, m.role, m.membership_id::text,
+        m.account_id=$2 AS mine, CASE WHEN $3 AND m.role='PLAYER' THEN p.code END AS position
+        FROM mercasport_v2.active_team_members m
+        LEFT JOIN mercasport_v2.player_profiles cv ON cv.account_id=m.account_id AND cv.sport_code=m.sport_code
+        LEFT JOIN mercasport_v2.position_aliases p ON p.v2_sport=cv.sport_code AND p.v2_code=cv.preferred_position_code
+        WHERE m.team_id=$1 AND m.membership_id IS NOT NULL ORDER BY m.role, m.member_name`,
+    [team.id, req.user.id, team.staff])).rows;
     const result = { team, members };
     if (team.staff) {
       result.links = (await pool.query(`SELECT id::text,expires_at FROM mercasport_v2.open_team_invitations

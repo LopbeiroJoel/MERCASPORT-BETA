@@ -1,6 +1,6 @@
 # Calendrier et résultats de l’équipe
 
-Le responsable du club et les entraîneurs peuvent ajouter, modifier, annuler ou partager un événement dans le groupe. Les joueurs et les entraîneurs indiquent leur propre disponibilité. Les réponses et l’agenda sont réservés aux membres actifs. Les contrôles utilisent le mandat du club, sa validation dans le sport et l’appartenance à l’équipe.
+Le responsable du club et les entraîneurs peuvent ajouter, modifier, annuler ou partager un événement dans le groupe. Les joueurs et les entraîneurs indiquent leur propre disponibilité. Les réponses et l’agenda sont réservés aux membres actifs. Au football, le staff peut aussi convoquer les joueurs d’un match : voir le [guide des équipes](teams.md). Les contrôles utilisent le mandat du club, sa validation dans le sport et l’appartenance à l’équipe.
 
 ## Ajouter les matchs d’une saison
 
@@ -40,11 +40,11 @@ Toutes les routes exigent une session vérifiée. Le préfixe commun est `/teams
 | Méthode et chemin | Fonction |
 | --- | --- |
 | `GET /events` | Liste chronologique et `fff_url`. Les paramètres `kind=MATCH` et `active=1` limitent les résultats par type et aux événements non annulés en cours ou à venir. |
-| `GET /events/:eventId` | Détail et réponses des membres actifs. |
+| `GET /events/:eventId` | Détail et réponses des membres actifs. `called_up` donne les joueurs de la convocation envoyée, ou `null`. |
 | `POST /events` | Création avec `kind`, `title`, `starts_at` et `ends_at`. `location` et `notes` sont facultatifs. Les dates ISO comportent un fuseau explicite. |
 | `PATCH /events/:eventId` | Modification partielle. Le type reste fixe. Un changement d’horaire exige de nouvelles réponses de présence. Retirer un éventuel résultat avant de reporter à une date future. |
 | `POST /events/:eventId/cancel` | Annulation définitive conservée dans le calendrier. |
-| `PUT /events/:eventId/attendance` | Statut personnel `COMING`, `NOT_COMING` ou `MAYBE` jusqu’à la fin de l’événement. |
+| `PUT /events/:eventId/attendance` | Statut personnel `COMING`, `NOT_COMING` ou `MAYBE` jusqu’à la fin de l’événement. Une fois la convocation envoyée, un joueur non convoqué reçoit `403`, et `MAYBE` est refusé aux joueurs convoqués. |
 | `POST /events/:eventId/share` | Lien vers l’événement dans la discussion de l’équipe. |
 | `POST /events/import` | Corps `{csv, confirm}`. Utiliser `false` pour l’aperçu puis `true` pour l’écriture transactionnelle. |
 | `PUT /calendar/fff` | Champ `url` pour enregistrer le lien ou chaîne vide pour le retirer. |

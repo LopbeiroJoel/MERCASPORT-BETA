@@ -25,6 +25,7 @@ const LIMITS = {
   report:            { max: 10, minutes: DAY },    // signalements d'un compte
   answerAlert:       { max: 2, minutes: DAY },     // e-mails « le club a répondu », pour une même candidature
   applicationAlert:  { max: 2, minutes: DAY },     // e-mails « nouvelle candidature », pour un même joueur sur une même annonce
+  convocationAlert:  { max: 3, minutes: DAY },     // e-mails « tu es convoqué », pour un même joueur et un même match
 };
 
 // ----- L'empreinte -----

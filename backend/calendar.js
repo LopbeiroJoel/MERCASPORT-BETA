@@ -14,25 +14,27 @@ function instant(value, field) {
   return iso;
 }
 
+// Un texte sans caractère invisible. lines : les retours à la ligne sont permis.
+function plainText(values, name, label, { max, optional = false, lines = false }) {
+  const raw = values[name];
+  if (raw !== undefined && (typeof raw !== 'string' || !raw.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw)
+      || (!lines && /[\r\n]/.test(raw)))) throw new HttpError(400, 'Texte invalide.', name);
+  return text(values, name, label, { max, optional });
+}
+
 function eventData(body, current) {
   if (!body || Array.isArray(body) || typeof body !== 'object') throw new HttpError(400, 'JSON invalide.');
   const values = { ...current, ...body };
   const kind = choice(values, 'kind', 'Type d’événement', kinds);
   if (current && kind !== current.kind) throw new HttpError(400, 'Le type de cet événement ne peut plus changer.', 'kind');
-  const field = (name, label, max, optional = false) => {
-    const raw = values[name];
-    if (raw !== undefined && (typeof raw !== 'string' || !raw.isWellFormed() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw)
-        || (name !== 'notes' && /[\r\n]/.test(raw)))) throw new HttpError(400, 'Texte invalide.', name);
-    return text(values, name, label, { max, optional });
-  };
   const starts_at = instant(values.starts_at, 'starts_at');
   const ends_at = instant(values.ends_at, 'ends_at');
   if (ends_at <= starts_at) throw new HttpError(400, 'La fin doit suivre le début.', 'ends_at');
   return {
     kind, starts_at, ends_at,
-    title: field('title', 'Titre', 120),
-    location: field('location', 'Lieu', 250, true),
-    notes: field('notes', 'Consignes', 1500, true),
+    title: plainText(values, 'title', 'Titre', { max: 120 }),
+    location: plainText(values, 'location', 'Lieu', { max: 250, optional: true }),
+    notes: plainText(values, 'notes', 'Consignes', { max: 1500, optional: true, lines: true }),
   };
 }
 
@@ -108,4 +110,4 @@ function iCalendar(events) {
   return lines.map(fold).join('\r\n');
 }
 
-module.exports = { eventData, kinds, fffURL, parseFixtures, iCalendar };
+module.exports = { eventData, kinds, fffURL, parseFixtures, iCalendar, instant, plainText };

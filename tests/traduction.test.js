@@ -41,7 +41,7 @@ test('scripts : chaque t("...") est traduit, et aucun texte accentué n’est ou
     // plural(3, "offre") traduit aussi son deuxième texte.
     for (const text of [...matches(code, /\bt\("([^"]*)"/g), ...matches(code, /\bplural\([^"()]*(?:\([^()]*\)[^"()]*)*, "([^"]+)"\)/g)]) if (!(text in EN)) missing.push(`${file} : ${text}`);
     // Un texte français écrit sans t(...) resterait en français.
-    for (const [literal, before] of [...code.matchAll(/(\bt\(|tMessage\([^"`]*)?("[^"\n]*"|`[^`]*`)/g)].map(match => [match[2], match[1]])) {
+    for (const [literal, before] of [...code.matchAll(/(\bt\(|\b(?:tMessage|plural)\([^"`]*)?("[^"\n]*"|`[^`]*`)/g)].map(match => [match[2], match[1]])) {
       if (ACCENTS.test(literal) && !before && literal !== '"Français"') missing.push(`${file} : ${literal} n’est pas dans t(...)`);
     }
   }
@@ -56,7 +56,7 @@ test('base et serveur : postes, divisions et messages d’erreur sont traduits',
   const football = matches(schema, /\('football', '([A-Z]{2,3})', '[A-ZÉ][^']*', \d+\)/g).filter(code => !/\d/.test(code));
   assert.deepEqual(football.filter(code => !EN_CODES.football[code]), []);
 
-  const files = ['backend/app.js', 'backend/auth.js', 'backend/validate.js', 'backend/reports.js', ...list('backend/routes', '.js')];
+  const files = [...list('backend', '.js'), ...list('backend/routes', '.js')];
   const messages = files.flatMap(file => matches(withoutComments(read(file)), /(?:HttpError\(\d+, |error: |\? |: )'([^']+[.])'/g));
   // Les messages qui contiennent une adresse : `... envoyé à ${mail}.` correspond à « ... envoyé à {email}. »
   messages.push(...files.flatMap(file => matches(withoutComments(read(file)), /message: `([^`]+)`/g)).map(text => text.replace(/\$\{[^}]+\}/, '{email}')));

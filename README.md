@@ -36,6 +36,14 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : la convocation d'un match de football
+
+- **Ce qui change :** au football, l'onglet « Compositions » devient « Convocations et compositions ». Le club ou l'entraîneur coche les joueurs, donne l'heure et le lieu de rendez-vous, ajoute un message s'il veut, puis envoie. Chaque joueur convoqué reçoit un e-mail, sauf s'il a coupé ses alertes, et répond « Présent » ou « Absent ». Le club voit les réponses à côté des noms. Il choisit ensuite les titulaires parmi les convoqués : les autres sont remplaçants. Le basket, le volley et le handball gardent l'écran d'avant.
+- **Bon à savoir :** changer le rendez-vous ou le message prévient tous les convoqués, ajouter un joueur ne prévient que lui. Un joueur retiré ne reçoit pas d'e-mail : le site rappelle son nom au club, qui doit le prévenir.
+- **Pour essayer :** connecte-toi avec `reveil@mercasport.example`, ouvre « Mon espace équipe », puis « Convocations et compositions ». Choisis le deuxième match, coche des joueurs dont Thomas Lapin, donne une heure et un lieu, puis envoie : l'e-mail s'affiche dans le terminal. Connecte-toi ensuite avec `thomas@mercasport.example` pour répondre. Le premier match a déjà sa convocation et sa composition, avec un titulaire absent.
+- **Dans le code :** les règles sont dans `backend/convocations.js`, les adresses dans `backend/routes/convocations.js`, les deux écrans dans `frontend/js/convocations.js`, et la composition dans `frontend/js/lineups.js`. L'e-mail est dans `backend/mail.js`. Le détail est dans le [guide des équipes](docs/teams.md).
+- **Si tu as déjà une base de données :** il lui manque la migration 020, voir « Avec une vraie base PostgreSQL », plus bas. Sans elle, le calendrier et les compositions des équipes ne marchent plus.
+
 ### 25 décembre 2026 : « Se déconnecter » à côté de « Profil »
 
 - **Ce qui change :** une fois connecté, on peut se déconnecter en haut de page, à côté de « Profil ». Le lien reste aussi dans les trois traits. Sur téléphone, il est seulement là : les deux boutons ne tiennent pas côte à côte.
@@ -182,9 +190,11 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `019_reported_text.sql` |
+| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `020_convocations.sql` |
 | Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
 | Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
+| La convocation d'un match de football | `backend/convocations.js`, `backend/routes/convocations.js`, `frontend/js/convocations.js`, règles dans le [guide des équipes](docs/teams.md) |
+| La composition d'un match | `backend/lineups.js`, `backend/routes/lineups.js`, `frontend/js/lineups.js` |
 | Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
@@ -230,7 +240,7 @@ Le compte de service `mercasport_chat_app` reçoit les droits de [preview-access
 **Avant d'y publier cette version, la base `mercasport_chat_test` est à mettre à jour.** Elle s'arrête à la migration 015 : sans la suite, la page des offres répond par une erreur. Deux étapes, avec le propriétaire de la base :
 
 1. `npm run db:setup -- --after-015`, avec l'adresse de cette base dans `DATABASE_URL_V2` le temps de la commande ;
-2. relancer [preview-access.sql](database/preview-access.sql), qui ajoute les droits pour modifier une annonce, retirer une candidature et signaler un club.
+2. relancer [preview-access.sql](database/preview-access.sql), qui ajoute les droits pour modifier une annonce, retirer une candidature, signaler un club et convoquer les joueurs d'un match.
 
 Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
 
@@ -246,6 +256,11 @@ sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
 
 applications ─── mercasport_v2.conversations ─── mercasport_v2.messages
+
+mercasport_v2.teams ─── team_events ──┬── event_attendance   (les réponses « Présent » ou « Absent »)
+                                      ├── convocations ─── convocation_players
+                                      └── lineups ─── lineup_entries   (les compositions)
+
 mercasport_v2.registration_limits (compteurs d’essais temporaires)
 ```
 
@@ -381,6 +396,7 @@ et une phrase pour l'admin qui lit un signalement. Il lit dessous l'ancien titre
 | Signalements | 10 en 24 heures | compte |
 | E-mails « le club a répondu » | 2 en 24 heures | candidature |
 | E-mails « nouvelle candidature » | 2 en 24 heures | joueur et annonce |
+| E-mails « tu es convoqué » | 3 en 24 heures | joueur et match |
 | Messages, privés ou de groupe | 90 par minute | compte |
 | Invitations et demandes pour rejoindre une équipe | 60 par heure | compte |
 
@@ -491,7 +507,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /onboarding?sport=football`, `PUT /onboarding` | joueur ou club | lire ou enregistrer un CV, inscrire le club et sa première équipe |
 | `GET /applications/:id/messages`, `POST /applications/:id/messages` | joueur et club concernés | discuter après acceptation de la candidature |
 | `GET /my/conversations` | joueur ou club | ses discussions privées, avec les messages non lus |
-| `GET /my/teams`, `/teams/...` | membres de l'équipe | l'effectif, les invitations, le calendrier, les compositions, les résultats et le groupe : voir le [guide des équipes](docs/teams.md) et le [guide du calendrier](docs/calendar.md) |
+| `GET /my/teams`, `/teams/...` | membres de l'équipe | l'effectif, les invitations, le calendrier, les convocations, les compositions, les résultats et le groupe : voir le [guide des équipes](docs/teams.md) et le [guide du calendrier](docs/calendar.md) |
 | `GET /auth/me` | tous | qui est connecté (`null` sinon), et si son e-mail est confirmé (`verified`) |
 | `POST /auth/verify-email` | détenteur du lien | confirmer un changement d'adresse |
 | `POST /auth/forgot-password` | tous | recevoir un lien ; même réponse que le compte existe ou non |
@@ -541,7 +557,7 @@ Une seule commande suffit : elle installe toutes les migrations qui suivent cell
    | Ta base | Commande |
    |---|---|
    | vide | `npm run db:setup` |
-   | déjà installée ; la dernière migration est par exemple la 011 | `npm run db:setup -- --after-011` (de `007` à `018`) |
+   | déjà installée ; la dernière migration est par exemple la 011 | `npm run db:setup -- --after-011` (de `007` à `019`) |
    | une V2 qui a seulement les migrations 001 à 005, avec un schéma public disponible | `npm run db:setup -- --existing-v2` |
 
    Tout s'installe en une seule **transaction** : si une étape échoue, rien n'est modifié. Fais une sauvegarde
@@ -565,6 +581,7 @@ Pour tester avec des données fictives, utilise `npm run demo` sur ton ordinateu
 | 017 | la date de modification d'une annonce |
 | 018 | les signalements de clubs |
 | 019 | le texte tel qu'il était au moment du signalement ; pour un signalement déjà reçu, il est repris si l'annonce n'a pas changé depuis |
+| 020 | la convocation d'un match de football ; les compositions déjà enregistrées restent visibles |
 
 Pour les trois champs de la migration 009 (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
 du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
@@ -620,7 +637,7 @@ Brevo dispose de trois secondes pour répondre. Une alerte facultative qui écho
 
 ### Les alertes
 
-`backend/alerts.js` envoie une alerte, une seule par action :
+`backend/alerts.js` envoie une alerte, une seule par action et par personne :
 
 | Quand | À qui | Lien |
 |---|---|---|
@@ -628,11 +645,12 @@ Brevo dispose de trois secondes pour répondre. Une alerte facultative qui écho
 | Un joueur retire une candidature que le club avait acceptée | le club | `club.html` |
 | Le club accepte ou refuse (seulement si la réponse change, et 2 fois par jour au plus ; « remettre en attente » n'envoie rien) | le joueur | `candidatures.html` |
 | Un admin valide ou refuse un club (seulement si le statut change) | le club | `club.html` ou `profil.html` |
+| Un club envoie une convocation, ou la change (3 fois par jour au plus, pour un même joueur et un même match) | les joueurs concernés | `equipes.html`, sur ce match |
 | Un admin retire une annonce (pas si elle l'était déjà) | le club, même sans alertes | `club.html` |
 | Un admin efface la présentation d'un club | le club, même sans alertes | `profil.html` |
 
 Une alerte ne contient jamais le nom, l'e-mail ou le téléphone de l'autre personne : seulement le titre de l'annonce,
-le nom du club et un lien vers le site. Elle part dans la langue de la dernière visite de la personne qui la reçoit,
+le nom du club et un lien vers le site. Pour une convocation : le match, le rendez-vous et le message du club. Elle part dans la langue de la dernière visite de la personne qui la reçoit,
 et seulement si elle a gardé les alertes (profil, colonne `users.email_alerts`), si son adresse est confirmée et si son
 compte n'est pas bloqué. Les e-mails de sécurité (confirmer l'adresse, mot de passe oublié, avertissement avant
 suppression) partent toujours. Les deux dernières lignes du tableau aussi : le club doit savoir que son texte n'est plus en ligne.
@@ -650,3 +668,5 @@ Ces deux e-mails donnent la raison écrite par l'admin et l'adresse de l'équipe
 - Les noms de divisions varient selon les ligues : ceux de `schema.sql` sont à vérifier avec des clubs de basket, volley et handball.
 - Une personne invitée dans une équipe par un lien, et qui crée son compte, doit rouvrir ce lien après son inscription : le secret du lien ne quitte pas l'onglet où elle l'a ouvert.
 - La messagerie privée s'ouvre seulement après une candidature acceptée.
+- La convocation existe seulement pour le football, et le rendez-vous est toujours le jour du match.
+- Un joueur retiré d'une convocation ne reçoit pas d'e-mail : le club voit son nom et le prévient lui-même. Déplacer ou annuler un match n'envoie pas d'e-mail non plus : après un changement d'horaire, le club doit renvoyer la convocation.
