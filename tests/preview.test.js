@@ -183,6 +183,28 @@ test('aperçu de la V2 : accueil, sports, connexion fictive et offres sans accè
     assert.equal(data.team.staff, true);
     assert.equal(data.members.filter(member => member.role === 'PLAYER').length, 12);
   }
+  await t.test('le club multisport a une équipe de basket, de volley et de handball, avec une composition à modifier', async () => {
+    const loggedIn = await post('/auth/login', { email: 'ill@mercasport.example', password: 'mercasport' });
+    const session = loggedIn.headers.get('set-cookie').split(';')[0];
+    const { teams } = await get('/my/teams', session);
+    assert.deepEqual(teams.map(item => item.sport_code), ['BASKET', 'HANDBALL', 'VOLLEY']);
+    for (const { id } of teams) {
+      const { members } = await get('/teams/' + id, session);
+      const { events } = await get(`/teams/${id}/events?kind=MATCH&active=1`, session);
+      assert.equal(events.length, 1);
+      const { formations: [formation], lineup } = await get(`/teams/${id}/events/${events[0].id}/lineup`, session);
+      assert.equal(lineup.published, true);
+      // Chaque titulaire est à son poste. Il y a des remplaçants, et des joueurs hors de la feuille.
+      const position = player => members.find(member => member.membership_id === player)?.position;
+      assert.deepEqual(lineup.starters.map(position), formation.slots.map(slot => slot.position));
+      assert.equal(lineup.bench.length, 2);
+      assert.equal(members.filter(member => member.role === 'PLAYER').length, lineup.starters.length + 4);
+    }
+    // Un club qui a une équipe ne montre que ses sports validés : ses annonces restent en ligne.
+    const { profile } = await get('/auth/me', session);
+    const { sports } = await get('/clubs/' + profile.id);
+    assert.deepEqual(sports.map(sport => [sport.code, sport.open_ads]), [['basket', 2], ['volley', 2], ['handball', 3]]);
+  });
   assert.equal((await fetch(url + '/account', { method: 'DELETE', headers: { cookie } })).status, 403);
 
   for (const [email, role] of [['autre@example.org', 'player'], ['admin@mercasport.example', 'admin']]) {

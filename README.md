@@ -26,7 +26,7 @@ Les comptes de démo ci-dessous ont déjà une adresse confirmée.
 | Entraîneur de cette équipe | `joel@mercasport.example` | `mercasport` |
 | Club de cette équipe | `reveil@mercasport.example` | `mercasport` |
 | Club de football | `cerf-volant@mercasport.example` | `mercasport` |
-| Club multisport | `ill@mercasport.example` | `mercasport` |
+| Club multisport, avec une équipe de basket, de volley et de handball | `ill@mercasport.example` | `mercasport` |
 | Club en attente | `trois-ponts@mercasport.example` | `mercasport` |
 | Admin | `admin@mercasport.example` | `mercasport` |
 
@@ -36,10 +36,16 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : une équipe de basket, de volley et de handball dans la démo
+
+- **Ce qui change :** la démo n'avait qu'une équipe de football. L'Omnisports de l'Ill a maintenant une équipe dans chacun des trois autres sports, avec ses joueurs, un match et une composition déjà partagée. Tous les noms sont inventés. Comme tout club qui a des équipes, il publie seulement dans ses sports : le football ne lui est plus proposé.
+- **Pour essayer :** relance `npm run demo` et connecte-toi avec `ill@mercasport.example`. Ouvre « Mon espace équipe », puis « Compositions », et choisis Adam Vertbois comme pivot : Oscar Montclar prend sa place de meneur. Le choix « Équipe » mène au volley et au handball. Pour voir le côté du joueur, connecte-toi avec `basket1@mercasport.example`, `volley1@mercasport.example` ou `handball1@mercasport.example`, et le même mot de passe.
+- **Dans le code :** les équipes sont dans `database/demo-teams.sql`, et `tests/preview.test.js` vérifie qu'elles sont prêtes à essayer. Ce fichier remplit une base temporaire : aucune base existante ne change.
+
 ### 25 décembre 2026 : échanger deux joueurs au basket, au volley et au handball
 
 - **Ce qui change :** l'échange du football marche aussi dans les trois autres sports. À chaque poste, le club ou l'entraîneur peut choisir n'importe quel joueur de l'équipe, même déjà placé. Un titulaire échange son poste avec celui qu'il remplace. Un remplaçant coché entre, et le joueur qui sort prend sa place parmi les remplaçants. Un joueur qui n'était pas sur la feuille entre aussi, et celui qu'il remplace en sort. Chaque liste montre d'abord les joueurs libres, puis les titulaires et les remplaçants.
-- **Pour essayer :** la démo n'a qu'une équipe de football, où l'échange marche déjà. Pour les trois autres sports, il faut une équipe avec ses joueurs et un match.
+- **Pour essayer :** avec les équipes ajoutées à la démo à l'étape d'après, juste au-dessus.
 - **Dans le code :** une seule règle pour les quatre sports, dans `frontend/js/placement.js`. Les listes sont dans `frontend/js/lineups.js`. Le détail est dans le [guide des équipes](docs/teams.md).
 
 ### 25 décembre 2026 : échanger deux joueurs dans la composition
@@ -218,7 +224,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `frontend/mon-parcours.html` |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
 | Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
-| Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/queries.sql` |
+| Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/demo-teams.sql` (les équipes), `database/queries.sql` |
 | L'assemblage du serveur | `backend/app.js` |
 | Les mots de passe, la connexion et les liens envoyés par e-mail | `backend/auth.js` |
 | Le texte des e-mails et leur envoi | `backend/mail.js` |
