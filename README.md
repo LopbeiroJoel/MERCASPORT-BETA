@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : échanger deux joueurs au basket, au volley et au handball
+
+- **Ce qui change :** l'échange du football marche aussi dans les trois autres sports. À chaque poste, le club ou l'entraîneur peut choisir n'importe quel joueur de l'équipe, même déjà placé. Un titulaire échange son poste avec celui qu'il remplace. Un remplaçant coché entre, et le joueur qui sort prend sa place parmi les remplaçants. Un joueur qui n'était pas sur la feuille entre aussi, et celui qu'il remplace en sort. Chaque liste montre d'abord les joueurs libres, puis les titulaires et les remplaçants.
+- **Pour essayer :** la démo n'a qu'une équipe de football, où l'échange marche déjà. Pour les trois autres sports, il faut une équipe avec ses joueurs et un match.
+- **Dans le code :** une seule règle pour les quatre sports, dans `frontend/js/placement.js`. Les listes sont dans `frontend/js/lineups.js`. Le détail est dans le [guide des équipes](docs/teams.md).
+
 ### 25 décembre 2026 : échanger deux joueurs dans la composition
 
 - **Ce qui change :** au football, le club ou l'entraîneur peut choisir n'importe quel convoqué à chaque poste, même s'il est déjà placé. Les deux joueurs échangent alors leur place : si le milieu passe buteur, le buteur devient milieu. Avant, un joueur déjà placé était grisé. Chaque liste sépare les titulaires et les remplaçants, pour savoir d'avance si le choix fait un échange. Le basket, le volley et le handball ne changent pas.
