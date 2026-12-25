@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { requireAccount } from "./layout.js";
 import { t } from "./i18n.js";
-import { el, plural, since, onSubmit, REASONS, CONFIRM_REMOVAL, showFailure } from "./ui.js";
+import { el, plural, since, reasonTool, removalTool, REASONS, showFailure } from "./ui.js";
 
 const find = id => document.getElementById(id);
 const ROLES = { player: t("Joueur"), club: t("Club"), admin: t("Admin") };
@@ -30,14 +30,14 @@ function clubItem(club) {
   const fieldKey = club.id + "-" + (club.verification_id || "club");
   // On renvoie le nom et le site affichés : le serveur refuse si le club les a changés entre-temps.
   const answer = data => api("PATCH", "/admin/clubs/" + club.id, { ...data, verification_id: club.verification_id, name: club.name, website: club.website });
-  const refusal = el("form", { method: "post", novalidate: "" },
-    el("p", { class: "form-error", role: "alert", hidden: "" }),
-    el("div", { class: "field" },
-      el("label", { for: "note-" + fieldKey }, t("Raison du refus")),
-      el("textarea", { id: "note-" + fieldKey, name: "note", rows: 3, maxlength: 500, required: "", "aria-describedby": `note-${fieldKey}-hint` }),
-      el("small", { id: `note-${fieldKey}-hint` }, t("Le club la lira, pour pouvoir corriger sa fiche."))),
-    el("button", { type: "submit", class: "button" }, t("Confirmer le refus")));
-  onSubmit(refusal, async data => { await answer({ status: "rejected", note: data.note }); await showAll(); });
+  const refusal = () => reasonTool({
+    key: fieldKey, name: "note",
+    title: t("Refuser le club"),
+    label: t("Raison du refus"),
+    hint: t("Le club la lira, pour pouvoir corriger sa fiche."),
+    confirm: t("Confirmer le refus"),
+    send: async note => { await answer({ status: "rejected", note }); await showAll(); },
+  });
 
   return el("li", { class: "admin-item" },
     el("div", {},
@@ -56,7 +56,7 @@ function clubItem(club) {
       club.status === "rejected" ? el("p", {}, t("Raison du refus : {note}", { note: club.review_note })) : null),
     el("div", { class: "admin-actions" },
       club.status === "approved" ? null : button(t("Valider le club"), () => answer({ status: "approved" }), "button"),
-      club.status === "rejected" ? null : el("details", {}, el("summary", {}, t("Refuser le club")), refusal)));
+      club.status === "rejected" ? null : refusal()));
 }
 
 async function showClubs() {
@@ -93,11 +93,15 @@ function presentation({ reported_text: before, description: now }) {
 
 function clubReportItem(report) {
   const { club: name, club_id, description } = report;
-  // Le serveur refuse si le club a changé ce texte depuis : on n'efface que ce qu'on a lu.
-  const erase = async () => {
-    if (!confirm(t("Effacer la présentation de {name} ? Le club sera prévenu par e-mail, et il pourra en écrire une autre.", { name }))) return;
-    await api("DELETE", `/admin/clubs/${club_id}/description`, { description });
-  };
+  const erase = () => reasonTool({
+    key: report.id,
+    title: t("Effacer la présentation"),
+    label: t("Raison"),
+    hint: t("Le club la recevra par e-mail, et il pourra écrire une autre présentation. Ne dis pas qui a fait un signalement."),
+    confirm: t("Confirmer l’effacement"),
+    // Le serveur refuse si le club a changé ce texte depuis : on n'efface que ce qu'on a lu.
+    send: async reason => { await api("DELETE", `/admin/clubs/${club_id}/description`, { description, reason }); await showAll(); },
+  });
   return el("li", { class: "admin-item" },
     el("div", {},
       el("h3", {}, el("a", { href: "fiche-club.html?id=" + club_id }, name)),
@@ -105,7 +109,7 @@ function clubReportItem(report) {
       report.details ? el("p", { class: "prose" }, report.details) : null,
       ...presentation(report),
       reportedBy(report)),
-    reportActions(report, description ? button(t("Effacer la présentation"), erase, "button") : null));
+    reportActions(report, description ? erase() : null));
 }
 
 // Le texte signalé, à déplier. Il l'est déjà si le club l'a changé : le lien du titre mène au nouveau texte.
@@ -132,8 +136,7 @@ function reportItem(report) {
       report.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ce signalement.")) : null,
       reportedAd(report),
       reportedBy(report)),
-    reportActions(report, report.closed_by_admin ? null
-      : button(t("Retirer l’annonce"), async () => { if (confirm(CONFIRM_REMOVAL)) await api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }); }, "button")));
+    reportActions(report, report.closed_by_admin ? null : removalTool(report.ad_id, report.id, showAll)));
 }
 
 async function showReports() {

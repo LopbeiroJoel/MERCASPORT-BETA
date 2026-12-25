@@ -80,8 +80,8 @@ const ALERT_END = {
 
 // La fin des deux e-mails de décision : ils partent toujours, donc sans lien pour les couper.
 const DECISION_END = {
-  fr: `Si tu penses que c'est une erreur, ou pour savoir pourquoi, écris-nous : ${CONTACT_EMAIL}`,
-  en: `If you think this is a mistake, or to find out why, write to us: ${CONTACT_EMAIL}`,
+  fr: `Si tu penses que c'est une erreur, écris-nous : ${CONTACT_EMAIL}`,
+  en: `If you think this is a mistake, write to us: ${CONTACT_EMAIL}`,
 };
 
 const MESSAGES = {
@@ -307,7 +307,7 @@ ${ALERT_END.en(v.settings)}`,
   },
 
   // ----- Un admin a retiré un texte du club (backend/routes/admin.js).
-  // L'e-mail ne dit pas s'il y a eu un signalement : le club chercherait qui l'a envoyé.
+  // L'e-mail donne la raison écrite par l'admin. Il ne dit pas s'il y a eu un signalement : le club chercherait qui l'a envoyé.
   adRemoved: {
     page: 'club.html',
     fr: {
@@ -315,6 +315,8 @@ ${ALERT_END.en(v.settings)}`,
       text: (link, v) => `Bonjour,
 
 L'équipe de MercaSport a retiré ton annonce « ${v.title} ». Les joueurs ne la voient plus, et tu ne peux ni la modifier ni la rouvrir.
+
+Raison : ${v.reason}
 
 Les candidatures déjà reçues restent dans ton espace club :
 ${link}
@@ -326,6 +328,8 @@ ${DECISION_END.fr}`,
       text: (link, v) => `Hello,
 
 The MercaSport team has removed your opening “${v.title}”. Players can no longer see it, and you cannot edit or reopen it.
+
+Reason: ${v.reason}
 
 The applications you already received are still in your club area:
 ${link}
@@ -339,7 +343,9 @@ ${DECISION_END.en}`,
       subject: 'La présentation de ton club a été effacée',
       text: (link, v) => `Bonjour,
 
-L'équipe de MercaSport a effacé la présentation de ${v.club}. Rien d'autre ne change pour ton club ni pour tes annonces.
+L'équipe de MercaSport a effacé la présentation de ${v.club}. Raison : ${v.reason}
+
+Rien d'autre ne change pour ton club ni pour tes annonces.
 
 Tu peux écrire une nouvelle présentation dans ton profil :
 ${link}
@@ -350,7 +356,9 @@ ${DECISION_END.fr}`,
       subject: 'The text about your club was erased',
       text: (link, v) => `Hello,
 
-The MercaSport team has erased the text about ${v.club}. Nothing else changes for your club or your openings.
+The MercaSport team has erased the text about ${v.club}. Reason: ${v.reason}
+
+Nothing else changes for your club or your openings.
 
 You can write a new one in your profile:
 ${link}

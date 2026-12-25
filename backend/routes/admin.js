@@ -63,6 +63,9 @@ function flag(body, field) {
   return body[field];
 }
 
+// La raison d'un retrait : obligatoire, et envoyée au club telle quelle.
+const readReason = body => text(body, 'reason', 'Raison', { max: 500 });
+
 // sendLink envoie un e-mail : voir backend/mail.js et backend/alerts.js.
 module.exports = (pool, sendLink) => {
   const router = express.Router();
@@ -141,11 +144,12 @@ module.exports = (pool, sendLink) => {
   // si le club l'a changé entre-temps, on refuse, pour ne pas effacer un texte que l'admin n'a pas lu.
   // Les signalements de ce club restent à traiter : effacer un texte ne règle pas « faux club ».
   router.delete('/clubs/:id/description', async (req, res) => {
+    const reason = readReason(req.body);
     const { rows: [club] } = await pool.query(`
       UPDATE clubs SET description = '' WHERE id = $1 AND description = $2 AND description <> ''
       RETURNING id, name, user_id`, [bigId(req.params.id), String(req.body?.description)]);
     if (!club) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
-    await sendAlert(pool, sendLink, club.user_id, 'descriptionErased', { club: club.name }, { always: true });
+    await sendAlert(pool, sendLink, club.user_id, 'descriptionErased', { club: club.name, reason }, { always: true });
     res.json({ id: club.id });
   });
 
@@ -186,9 +190,10 @@ module.exports = (pool, sendLink) => {
   // ----- Annonces -----
 
   // Lever le retrait ne rouvre pas une annonce clôturée et n'allonge pas sa durée.
-  // Le club est prévenu du retrait, une seule fois : pas si l'annonce était déjà retirée.
+  // Un retrait demande une raison. Le club est prévenu une seule fois : pas si l'annonce était déjà retirée.
   router.patch('/ads/:id', async (req, res) => {
     const isOpen = flag(req.body, 'is_open');
+    const reason = isOpen ? '' : readReason(req.body);
     const adId = id(req.params.id);
     const { rows } = await pool.query(`
       WITH before AS (
@@ -207,7 +212,7 @@ module.exports = (pool, sendLink) => {
     });
     if (!rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
     const { title, club_id, user_id, just_removed, ...ad } = rows[0];
-    if (just_removed) await sendAlert(pool, sendLink, user_id, 'adRemoved', { title }, { always: true });
+    if (just_removed) await sendAlert(pool, sendLink, user_id, 'adRemoved', { title, reason }, { always: true });
     res.json(ad);
   });
 

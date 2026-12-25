@@ -326,7 +326,7 @@ test('modifier une annonce : le contenu change, pas le sport, les dates ni les c
   assert.deepEqual(await state(), { is_open: false, is_expired: true });
 
   // Retirée par un admin : le club ne peut plus y toucher.
-  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } });
+  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false, reason: 'Essai de retrait.' } });
   assert.equal((await edit(ad)).status, 403);
 });
 
@@ -913,7 +913,7 @@ test('signaler, puis retirer l’annonce : le club ne peut pas la rouvrir', asyn
   assert.equal(listed.reporter, 'lea@test.fr');
   assert.equal(listed.club, 'FC Test');
 
-  assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } })).status, 200);
+  assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false, reason: 'Essai de retrait.' } })).status, 200);
   assert.ok((await search('/ads')).every(item => item.id !== adId));
   assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
   assert.ok((await call('GET', '/admin/reports', { who: 'admin' })).body.every(item => item.ad_id !== adId)); // classé
@@ -987,7 +987,7 @@ test('signaler un club : une fois tant que l’admin n’a pas répondu, et de n
 test('effacer la présentation d’un club : l’admin seulement, et seulement le texte qu’il a lu', async () => {
   const clubId = await demoClub('Handball de la Bruche');
   await db.query('UPDATE clubs SET description = $1 WHERE id = $2', ['Texte insultant.', clubId]);
-  const erase = (who, description) => call('DELETE', `/admin/clubs/${clubId}/description`, { who, body: { description } });
+  const erase = (who, description) => call('DELETE', `/admin/clubs/${clubId}/description`, { who, body: { description, reason: 'Contenu insultant.' } });
   const shown = async () => (await view('/clubs/' + clubId)).body.description;
   await call('POST', `/clubs/${clubId}/reports`, { who: 'player', body: { reason: 'abusive' } });
   assert.equal((await clubReports(clubId))[0].description, 'Texte insultant.');
@@ -1044,7 +1044,7 @@ test('signalement : l’admin lit le texte tel qu’il a été signalé, même s
   await call('POST', `/clubs/${clubId}/reports`, { who: 'player', body: { reason: 'abusive' } });
   await write('Texte corrigé.');
   assert.deepEqual(await texts(), [null, 'Texte signalé.', 'Texte corrigé.']);
-  await call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description: 'Texte corrigé.' } });
+  await call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description: 'Texte corrigé.', reason: 'Contenu insultant.' } });
   assert.deepEqual(await texts(), [null, 'Texte signalé.', '']);
 });
 
@@ -1340,30 +1340,45 @@ test('annonce retirée ou présentation effacée : le club reçoit un e-mail, m�
   const adId = (await call('POST', '/ads', { who: 'moderated', body: { ...ad, title: 'Annonce à retirer' } })).body.id;
   await call('POST', `/ads/${adId}/reports`, { who: 'player', body: { reason: 'scam', details: 'Commentaire secret.' } });
   assert.equal((await call('PATCH', '/auth/alerts', { who: 'moderated', body: { email_alerts: false } })).status, 200);
-  const remove = is_open => mailsDuring(async () => assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open } })).status, 200));
+  const remove = is_open => mailsDuring(async () => assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open, reason: 'Le texte demande de l’argent.' } })).status, 200));
+
+  // Sans raison, rien ne se passe : ni retrait, ni e-mail.
+  assert.equal((await mailsDuring(async () => {
+    for (const reason of [undefined, '   ', 'a'.repeat(501)]) {
+      const refused = await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false, reason } });
+      assert.deepEqual([refused.status, refused.body.field], [400, 'reason']);
+    }
+  })).length, 0);
+  assert.equal((await view('/ads/' + adId)).body.is_open, true);
 
   let [mail, ...others] = await remove(false);
   assert.deepEqual([mail.to, others.length], ['modere@test.fr', 0]);
   assert.match(mail.subject, /retirée/);
-  for (const part of ['« Annonce à retirer »', '/club.html', 'mercasport.contact@gmail.com']) assert.ok(mail.text.includes(part), part);
+  for (const part of ['« Annonce à retirer »', 'Raison : Le texte demande de l’argent.', '/club.html', 'mercasport.contact@gmail.com']) assert.ok(mail.text.includes(part), part);
   // Le club ne sait pas qu'on l'a signalé, ni qui l'a fait.
   for (const secret of ['lea@test.fr', 'Léa', 'secret', 'signal']) assert.ok(!mail.text.includes(secret), secret);
   assert.equal((await remove(false)).length, 0);             // déjà retirée : pas de deuxième e-mail
   assert.equal((await remove(true)).length, 0);
+  assert.equal((await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: true } })).status, 200);   // rétablir : sans raison
 
   const clubId = await demoClub('Club Modéré');
-  const erase = description => mailsDuring(() => call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description } }));
+  const erase = (description, reason = 'Contenu insultant.') =>
+    mailsDuring(() => call('DELETE', `/admin/clubs/${clubId}/description`, { who: 'admin', body: { description, reason } }));
   assert.equal((await erase('Un autre texte.')).length, 0);  // refusé : rien n'a été effacé
   await db.query('UPDATE clubs SET description = $1 WHERE id = $2', ['Texte à effacer.', clubId]);
+  assert.equal((await erase('Texte à effacer.', '')).length, 0);
+  assert.equal((await view('/clubs/' + clubId)).body.description, 'Texte à effacer.');   // sans raison : toujours là
   [mail, ...others] = await erase('Texte à effacer.');
   assert.deepEqual([mail.to, others.length], ['modere@test.fr', 0]);
   assert.match(mail.text, /présentation de Club Modéré/);
+  assert.match(mail.text, /Raison : Contenu insultant\./);
   assert.match(mail.text, /\/profil\.html#description/);
   assert.equal((await erase('')).length, 0);                 // il n'y avait plus rien à effacer
 
   await db.query("UPDATE users SET lang = 'en' WHERE email = 'modere@test.fr'");
   [mail] = await remove(false);
   assert.match(mail.subject, /removed/);
+  assert.match(mail.text, /Reason: Le texte demande de l’argent\./);
   await remove(true);
   await db.query("UPDATE users SET is_blocked = true WHERE email = 'modere@test.fr'");
   assert.equal((await remove(false)).length, 0);             // compte bloqué : aucun e-mail
@@ -1729,7 +1744,7 @@ test('annonce de plus de 60 jours : elle disparaît du site, et le club peut la 
   assert.deepEqual([reopened.status, reopened.body.is_open], [200, true]);
   assert.ok((await search('/ads')).some(item => item.id === adId));
   // Retirée par un admin puis trop vieille : le club ne peut pas la rouvrir.
-  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false } });
+  await call('PATCH', '/admin/ads/' + adId, { who: 'admin', body: { is_open: false, reason: 'Essai de retrait.' } });
   await db.query("UPDATE ads SET open_until = now() - INTERVAL '1 minute' WHERE id = $1", [adId]);
   assert.equal((await call('PATCH', '/ads/' + adId, { who: 'club', body: { is_open: true } })).status, 403);
 });
@@ -1757,7 +1772,7 @@ test('20 annonces ouvertes par club et sport : publier, rouvrir et rétablir res
   assert.equal((await setOpen(ids[0], true)).status, 200);
   assert.equal((await setOpen(ids[1], true)).status, 409);
   // Un admin ne peut pas non plus la dépasser en rétablissant une annonce.
-  assert.equal((await call('PATCH', '/admin/ads/' + ids[2], { who: 'admin', body: { is_open: false } })).status, 200);
+  assert.equal((await call('PATCH', '/admin/ads/' + ids[2], { who: 'admin', body: { is_open: false, reason: 'Essai de retrait.' } })).status, 200);
   assert.equal((await setOpen(ids[1], true)).status, 200);
   assert.equal((await call('PATCH', '/admin/ads/' + ids[2], { who: 'admin', body: { is_open: true } })).status, 409);
   await call('DELETE', '/account', { who: 'busyClub', body: { password: player.password } });

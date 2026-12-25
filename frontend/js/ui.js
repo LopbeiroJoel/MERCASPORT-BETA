@@ -38,9 +38,6 @@ export function since(isoDate) {
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
 
-// Demandé à l'admin avant de retirer une annonce : l'e-mail au club ne se rattrape pas.
-export const CONFIRM_REMOVAL = t("Retirer cette annonce ? Le club sera prévenu par e-mail.");
-
 // Les motifs de signalement d'une annonce ou d'un club.
 export const REASONS = {
   fake: t("Fausse annonce ou faux club"),
@@ -209,6 +206,32 @@ export function reportTool(url, title, thanks) {
   });
   return box;
 }
+
+// Une décision de l'admin que le club doit comprendre : la raison est obligatoire, et le club la reçoit.
+// key : un numéro, pour que chaque champ de la page ait son propre nom. send(raison) : l'action.
+// name : le nom du champ, celui que le serveur donne quand il refuse la raison.
+export function reasonTool({ key, title, label, hint, confirm, send, name = "reason" }) {
+  const id = `${name}-${key}`;
+  const form = el("form", { method: "post", novalidate: "" },
+    el("p", { class: "form-error", role: "alert", hidden: "" }),
+    el("div", { class: "field" },
+      el("label", { for: id }, label),
+      el("textarea", { id, name, rows: 3, maxlength: 500, required: "", "aria-describedby": id + "-hint" }),
+      el("small", { id: id + "-hint" }, hint)),
+    el("button", { type: "submit", class: "button" }, confirm));
+  onSubmit(form, data => send(data[name]));
+  return el("details", {}, el("summary", {}, title), form);
+}
+
+// Le même formulaire dans le panel et sur la page de l'annonce. after : ce qu'on fait une fois l'annonce retirée.
+export const removalTool = (adId, key, after) => reasonTool({
+  key,
+  title: t("Retirer l’annonce"),
+  label: t("Raison du retrait"),
+  hint: t("Le club la recevra par e-mail. Ne dis pas qui a fait un signalement."),
+  confirm: t("Confirmer le retrait"),
+  send: async reason => { await api("PATCH", "/admin/ads/" + adId, { is_open: false, reason }); await after(); },
+});
 
 // On garde les filtres de la recherche. Une adresse extérieure, une page de connexion
 // ou une page réservée à un autre rôle ne peut pas servir de destination.

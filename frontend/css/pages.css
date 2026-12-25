@@ -223,7 +223,7 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
   .ad-tools summary { padding-block: 0.6rem; }
   .ad-tools details[open] > summary { margin-bottom: 0.25rem; }
   .applicants { margin-inline: 0; }
-  .applicants summary, .candidate summary { padding-block: 0.6rem; }
+  .applicants summary, .candidate summary, .admin-actions summary { padding-block: 0.6rem; }
 }
 
 /* ----- Profil : adresse e-mail et mot de passe ----- */

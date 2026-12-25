@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports } from "./layout.js";
 import { lang, t, tPosition } from "./i18n.js";
-import { el, bib, since, onSubmit, messageDraft, reportTool, STATUS, TEAMS, CONFIRM_REMOVAL } from "./ui.js";
+import { el, bib, since, onSubmit, messageDraft, reportTool, removalTool, STATUS, TEAMS } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 
@@ -97,23 +97,24 @@ async function showForm(ad) {
 // Pour un admin : retirer l'annonce, ou la rétablir.
 function showAdminTools(ad) {
   const error = el("p", { class: "form-error", role: "alert", hidden: "" });
-  // Une annonce clôturée par le club, ou trop vieille, peut encore être retirée : le club ne pourra plus la rouvrir.
-  const button = el("button", {
+  const restore = () => el("button", {
     type: "button", class: "button",
     onclick: async () => {
-      if (!ad.closed_by_admin && !confirm(CONFIRM_REMOVAL)) return;
       try {
-        await api("PATCH", "/admin/ads/" + ad.id, { is_open: ad.closed_by_admin });
+        await api("PATCH", "/admin/ads/" + ad.id, { is_open: true });
         location.reload();
       } catch (problem) {
         error.textContent = problem.message;
         error.hidden = false;
       }
     },
-  }, ad.closed_by_admin ? t("Rétablir l’annonce") : t("Retirer l’annonce"));
+  }, t("Rétablir l’annonce"));
   apply.replaceChildren(
-    ad.is_visible ? "" : el("p", {}, t("Annonce invisible : ce club n’est pas validé, ou son compte est bloqué.")),
-    error, button);
+    ad.closed_by_admin ? el("p", {}, t("Cette annonce a été retirée par l’équipe de MercaSport."))
+      : ad.is_visible ? "" : el("p", {}, t("Annonce invisible : ce club n’est pas validé, ou son compte est bloqué.")),
+    error,
+    // Une annonce clôturée par le club, ou trop vieille, peut encore être retirée : le club ne pourra plus la rouvrir.
+    ad.closed_by_admin ? restore() : removalTool(ad.id, ad.id, () => location.reload()));
 }
 
 // Signaler l'annonce à un admin.

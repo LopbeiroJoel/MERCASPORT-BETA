@@ -70,7 +70,7 @@ test('annonces multisports : dossiers, quota par sport et échéance indépendan
   assert.equal(await total(), 21);
 
   const { id } = (await call('GET', '/ads?sport=football')).ads[0];
-  const moderate = (is_open, expected) => call('PATCH', '/admin/ads/' + id, { is_open }, expected);
+  const moderate = (is_open, expected) => call('PATCH', '/admin/ads/' + id, { is_open, reason: 'Essai de retrait.' }, expected);
   const change = is_open => call('PATCH', '/ads/' + id, { is_open });
   const expiry = async () => (await db.query('SELECT open_until FROM ads WHERE id=$1', [id])).rows[0].open_until;
   await moderate(false);

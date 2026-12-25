@@ -36,10 +36,16 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : une raison obligatoire avant chaque retrait
+
+- **Ce qui change :** pour retirer une annonce ou effacer la présentation d'un club, l'admin écrit pourquoi (500 caractères au plus). Le club lit cette raison dans l'e-mail. Ce champ remplace la fenêtre de confirmation. Rétablir une annonce ne demande rien.
+- **Pour essayer :** compte admin, « Administration ». Déplie « Retirer l'annonce » et confirme sans rien écrire : le site refuse. Écris une raison, puis confirme : elle est dans l'e-mail, affiché dans le terminal.
+- **Dans le code :** `reasonTool` et `removalTool` dans `frontend/js/ui.js`, partagés par le panel, la page d'une annonce et « Refuser le club » ; `readReason` dans `backend/routes/admin.js`. La base ne change pas.
+
 ### 25 décembre 2026 : le club est prévenu, et l'admin lit l'ancien texte
 
-- **Ce qui change :** quand un admin retire une annonce ou efface la présentation d'un club, le club reçoit un e-mail, même s'il a coupé ses alertes. Dans « Administration », chaque signalement montre le texte tel qu'il était quand on l'a signalé, même si le club l'a changé depuis. Avant de retirer une annonce, le site demande confirmation, car l'e-mail part tout de suite.
-- **Pour essayer :** compte admin, « Administration ». L'annonce de l'Olympique des Moulins a changé depuis son signalement : l'ancien texte est affiché dessous, et le titre mène au nouveau. Clique ensuite sur « Retirer l'annonce » : l'e-mail s'affiche dans le terminal.
+- **Ce qui change :** quand un admin retire une annonce ou efface la présentation d'un club, le club reçoit un e-mail, même s'il a coupé ses alertes. Dans « Administration », chaque signalement montre le texte tel qu'il était quand on l'a signalé, même si le club l'a changé depuis.
+- **Pour essayer :** compte admin, « Administration ». L'annonce de l'Olympique des Moulins a changé depuis son signalement : l'ancien texte est affiché dessous, et le titre mène au nouveau. Retire ensuite l'annonce : l'e-mail s'affiche dans le terminal.
 - **Dans le code :** le texte signalé est copié par `saveReport` (`backend/reports.js`) dans `reports.reported_title` et `reports.reported_text` ; les e-mails `adRemoved` et `descriptionErased` sont dans `backend/mail.js`, et l'option `always` dans `backend/alerts.js`.
 - **Si tu as déjà une base de données :** il lui manque la migration 019, voir « Avec une vraie base PostgreSQL », plus bas. Sans elle, signaler ne marche plus.
 
@@ -279,7 +285,7 @@ le mot de passe oublié, « Qui sommes-nous ? » et les pages légales. Le menu 
 Une personne signale un club une seule fois tant que l'admin n'a pas répondu, puis elle peut recommencer : un club reste des années sur le site.
 Dans son espace, l'admin lit la présentation signalée, celle d'aujourd'hui si elle a changé, et choisit :
 
-- **Effacer la présentation** : le club reste en ligne, il est prévenu par e-mail, et le signalement reste à traiter. Si le club a changé son texte entre-temps, le serveur refuse : l'admin n'efface que ce qu'il a lu.
+- **Effacer la présentation** : le club reste en ligne, il reçoit un e-mail avec la raison écrite par l'admin, et le signalement reste à traiter. Si le club a changé son texte entre-temps, le serveur refuse : l'admin n'efface que ce qu'il a lu.
 - **Bloquer le compte** : la page et les annonces disparaissent.
 - **Classer** : il n'y avait rien à signaler, ou c'est réglé.
 
@@ -478,9 +484,9 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `PATCH /applications/:id` | club | accepter ou refuser |
 | `POST /ads/:id/reports`, `POST /clubs/:id/reports` | joueur ou club, e-mail confirmé | signaler une annonce ou un club |
 | `GET /admin/clubs?status=`, `PATCH /admin/clubs/:id` | admin | lister, valider ou refuser les clubs |
-| `DELETE /admin/clubs/:id/description` | admin | effacer la présentation d'un club (`{ description }` : le texte que l'admin a lu) |
+| `DELETE /admin/clubs/:id/description` | admin | effacer la présentation d'un club (`{ description, reason }` : le texte que l'admin a lu, et la raison, obligatoire) |
 | `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements : `ad_id` pour une annonce, `club_id` pour un club ; `edited_since` dit si l'annonce a changé depuis |
-| `PATCH /admin/ads/:id` | admin | retirer ou rétablir une annonce |
+| `PATCH /admin/ads/:id` | admin | retirer (`{ is_open: false, reason }`, raison obligatoire) ou rétablir (`{ is_open: true }`) une annonce |
 | `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
 Codes de réponse : `200` réussi, `201` créé, `400` champ invalide, `401` pas connecté,
@@ -602,12 +608,13 @@ le nom du club et un lien vers le site. Elle part dans la langue de la dernière
 et seulement si elle a gardé les alertes (profil, colonne `users.email_alerts`), si son adresse est confirmée et si son
 compte n'est pas bloqué. Les e-mails de sécurité (confirmer l'adresse, mot de passe oublié, avertissement avant
 suppression) partent toujours. Les deux dernières lignes du tableau aussi : le club doit savoir que son texte n'est plus en ligne.
-Ces deux e-mails donnent l'adresse de l'équipe, mais ne disent pas qu'il y a eu un signalement. Le réglage figure dans « Télécharger mes données ».
+Ces deux e-mails donnent la raison écrite par l'admin et l'adresse de l'équipe, mais ne disent pas qu'il y a eu un signalement. Le réglage figure dans « Télécharger mes données ».
 
 ## Limites connues
 
 - Un signalement garde le titre et le texte d'une annonce, pas sa division ni son poste. L'admin ne le voit plus une fois le signalement classé.
-- L'e-mail « ton annonce a été retirée » ne donne pas la raison : le club doit écrire à l'équipe. Il n'y a pas d'e-mail quand un admin rétablit une annonce.
+- La raison d'un retrait est seulement dans l'e-mail : le site ne la garde pas. Si l'e-mail n'arrive pas, le club voit que son annonce est retirée, sans savoir pourquoi. Elle n'est pas traduite.
+- Il n'y a pas d'e-mail quand un admin rétablit une annonce.
 - Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
 - Un club qui a coupé ses alertes n'est pas prévenu quand un joueur accepté se retire : il voit seulement que la candidature n'est plus là.
 - L'e-mail « un joueur a retiré sa candidature » ne dit pas lequel, car nos e-mails ne donnent jamais de nom. Un club qui avait accepté plusieurs joueurs doit regarder qui reste dans sa liste.
