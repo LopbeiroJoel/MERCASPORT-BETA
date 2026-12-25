@@ -56,7 +56,7 @@ module.exports = (pool, sendLink, limits) => {
              coalesce(ads.edited_at > applications.created_at, false) AS edited_since,
              ads.id AS ad_id, ads.title, ads.division, ads.team_kind, ${IS_OPEN} AS is_open, ads.sport_code, ads.position_code,
              positions.label AS position, divisions.label AS division_label,
-             sports.label AS sport, clubs.name AS club, clubs.city,
+             sports.label AS sport, clubs.id AS club_id, clubs.name AS club, clubs.city,
              visible_clubs.id IS NOT NULL AS is_visible
       FROM applications
       JOIN ads       ON ads.id = applications.ad_id

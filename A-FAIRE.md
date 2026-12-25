@@ -108,7 +108,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] Modifier une annonce : un club corrige l'équipe, le poste, la division, le titre ou la description sans la clôturer.
 - [x] Les équipes de Joel (effectif, calendrier, compositions, résultats, groupe), sa messagerie et sa recherche, dans le menu de `v2`.
 - [x] Retirer sa candidature : un joueur annule, et le club ne la voit plus. S'il l'avait acceptée, il est prévenu.
-- [ ] Une page par club : sa présentation (écrite dans le profil, jamais montrée aujourd'hui) et ses annonces ouvertes. Le nom du club y mène.
+- [x] Une page par club : sa présentation, ses sports et ses annonces ouvertes. Le nom du club y mène, et on peut signaler un club.
 - [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.
 - [ ] L'aperçu d'un lien partagé (titre, texte et image sur WhatsApp ou Instagram). Une annonce étant réservée aux inscrits, l'aperçu montre le site, pas l'annonce.
 

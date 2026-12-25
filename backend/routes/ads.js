@@ -3,6 +3,7 @@ const express = require('express');
 const { requireRole, requireLogin, requireVerified } = require('../auth');
 const { HttpError, text, choice, id, bigId, sportFields } = require('../validate');
 const { OPEN_DAYS, IS_OPEN, IS_EXPIRED, TOO_MANY_OPEN } = require('../open-ads');
+const { readReport, saveReport } = require('../reports');
 
 const PAGE_SIZE = 20;          // le nombre d'offres par page
 const MAX_FAVORITES = 500;     // le nombre de favoris qu'on accepte de chercher d'un coup
@@ -217,20 +218,10 @@ module.exports = (pool, limits) => {
   // Signaler une annonce. Il faut un compte confirmé : cela évite les signalements en masse.
   router.post('/ads/:id/reports', requireRole('player', 'club'), requireVerified, async (req, res) => {
     const adId = id(req.params.id);
-    const reason = choice(req.body, 'reason', 'Motif', ['fake', 'abusive', 'scam', 'other']);
-    const details = text(req.body, 'details', 'Précisions', { max: 1000, optional: true });
+    const report = readReport(req.body);
     const ad = await pool.query(`${selectAd()} WHERE ads.id = $1`, [adId]);
     if (!ad.rows[0]) throw new HttpError(404, 'Cette annonce n’existe pas.');
-    if (await limits.tooMany('report', req.user.id)) {
-      throw new HttpError(429, 'Tu as envoyé 10 signalements en 24 heures, le maximum. Réessaie demain, ou écris-nous si c’est urgent.');
-    }
-    try {
-      await pool.query('INSERT INTO reports (ad_id, user_id, reason, details) VALUES ($1, $2, $3, $4)',
-        [adId, req.user.id, reason, details]);
-    } catch (error) {
-      if (error.code === '23505') throw new HttpError(409, 'Tu as déjà signalé cette annonce.');
-      throw error;
-    }
+    await saveReport(pool, limits, req.user.id, { ad_id: adId }, report, 'Tu as déjà signalé cette annonce.');
     res.status(201).json({ ok: true });
   });
 

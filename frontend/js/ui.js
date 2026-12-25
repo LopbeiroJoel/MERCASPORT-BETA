@@ -38,7 +38,7 @@ export function since(isoDate) {
 
 export const STATUS = { pending: t("En attente"), accepted: t("Acceptée"), rejected: t("Refusée") };
 
-// Les motifs de signalement d'une annonce.
+// Les motifs de signalement d'une annonce ou d'un club.
 export const REASONS = {
   fake: t("Fausse annonce ou faux club"),
   scam: t("Demande d’argent ou arnaque"),
@@ -62,12 +62,13 @@ const TEAM_LINE = { women: t("équipe féminine"), men: t("équipe masculine"), 
 export const teamLevel = ad => [t(ad.division_label), TEAM_LINE[ad.team_kind]].filter(Boolean).join(", ");
 
 // Une ligne de la liste d'annonces. showSport ajoute le nom du sport, quand la liste les mélange.
-export function adRow(ad, showSport) {
+// showClub = false : sur la page d'un club, son nom et sa ville sont déjà le titre.
+export function adRow(ad, showSport, showClub = true) {
   return el("li", { class: "keep" },
     el("a", { class: "ad-row", href: `offre.html?id=${ad.id}` },
       el("span", { class: "division", "aria-hidden": "true" }, ad.division),
       bib(ad.position_code, ad.sport_code),
-      el("div", {}, el("h3", {}, ad.title), el("p", {}, positionForReaders(ad), `${teamLevel(ad)}, ${ad.club}, ${ad.city}`)),
+      el("div", {}, el("h3", {}, ad.title), el("p", {}, positionForReaders(ad), showClub ? `${teamLevel(ad)}, ${ad.club}, ${ad.city}` : teamLevel(ad))),
       el("div", { class: "side" }, showSport ? el("p", { class: "sport-name" }, t(ad.sport)) : null, el("p", {}, since(ad.created_at)))),
     heartButton(ad));
 }
@@ -182,11 +183,35 @@ export function onSubmit(form, send) {
   });
 }
 
+// « Signaler cette annonce », « Signaler ce club » : le même formulaire à déplier.
+// url : où l'envoyer. thanks : le message qui remplace le formulaire une fois parti.
+export function reportTool(url, title, thanks) {
+  const form = el("form", { method: "post", novalidate: "" },
+    el("p", { class: "form-error", role: "alert", hidden: "" }),
+    el("div", { class: "field" },
+      el("label", { for: "reason" }, t("Motif")),
+      el("select", { id: "reason", name: "reason", required: "" },
+        el("option", { value: "" }, t("Choisir")),
+        ...Object.entries(REASONS).map(([code, label]) => el("option", { value: code }, label)))),
+    el("div", { class: "field" },
+      el("label", { for: "details" }, t("Précisions (facultatif)")),
+      el("textarea", { id: "details", name: "details", rows: 4, maxlength: 1000 })),
+    el("button", { class: "button quiet", type: "submit" }, t("Envoyer le signalement")));
+  const box = el("details", {}, el("summary", {}, title), form);
+  onSubmit(form, async data => {
+    await api("POST", url, data);
+    const done = el("p", { role: "status", tabindex: "-1" }, thanks);
+    box.replaceWith(done);
+    done.focus();                                      // le bouton n'est plus là : le clavier et le lecteur d'écran repartent d'ici
+  });
+  return box;
+}
+
 // On garde les filtres de la recherche. Une adresse extérieure, une page de connexion
 // ou une page réservée à un autre rôle ne peut pas servir de destination.
 export function nextPage(role) {
   const wanted = new URLSearchParams(location.search).get("retour") || "";
-  const allowed = ["index", "offre", "offres", "sport", "profil"];
+  const allowed = ["index", "offre", "offres", "sport", "profil", "fiche-club"];
   if (role === "club" || role === "player") {
     allowed.push("messages");
     // Les liens d'invitation contiennent un secret. Seuls les onglets publics

@@ -36,6 +36,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : une page par club, et « Signaler ce club »
+
+- **Ce qui change :** chaque club validé a sa page : son nom, sa ville, sa présentation, ses sports et ses annonces ouvertes. La présentation était déjà dans le profil, mais personne ne la voyait. On ouvre cette page depuis le nom du club, sur une annonce ou dans « Mes candidatures ». Un club voit la sienne avec « Voir ma page », dans « Mes annonces ». En bas de la page, « Signaler ce club » prévient l'admin, qui peut effacer la présentation, bloquer le compte ou classer le signalement.
+- **Pour essayer :** compte joueur, « Voir les offres », cherche « Ill », ouvre une annonce, puis le nom du club. Ensuite, compte admin, « Administration » : le FC Coquelicot est signalé. Et compte « Club de football », « Mes annonces », « Voir ma page ».
+- **Dans le code :** `frontend/fiche-club.html` et `frontend/js/fiche-club.js` ; `GET /clubs/:id` et `POST /clubs/:id/reports` dans `backend/routes/clubs.js` ; ce que les signalements d'annonces et de clubs ont en commun dans `backend/reports.js` et `reportTool` (`frontend/js/ui.js`). Les règles sont dans « La page d'un club ».
+- **Si tu as déjà une base de données :** il lui manque la migration 018, voir « Avec une vraie base PostgreSQL », plus bas. Sans elle, signaler une annonce ne marche plus.
+
 ### 24 décembre 2026 : « CV sportif » n'est plus collé à « Accepter »
 
 - **Ce qui change :** dans l'espace club, le lien « CV sportif » d'un joueur est séparé des boutons « Accepter » et « Refuser », et plus haut sur téléphone. On risquait d'appuyer sur le mauvais.
@@ -137,7 +144,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 
 | Je cherche | Fichier |
 |---|---|
-| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `017_ad_edits.sql` |
+| Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `018_club_reports.sql` |
 | Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
 | Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
 | Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
@@ -153,6 +160,8 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les en-têtes de sécurité | `backend/headers.js`, et la même liste dans `vercel.json` |
 | Publier ou modifier une annonce (un seul formulaire) | `frontend/publier.html`, `frontend/js/publier.js`, `backend/routes/ads.js` |
 | Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/016_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
+| La page d'un club | `frontend/fiche-club.html`, `frontend/js/fiche-club.js`, `backend/routes/clubs.js` (à ne pas confondre avec `club.html`, « Mes annonces ») |
+| Les signalements d'annonces et de clubs | `backend/reports.js`, `reportTool` dans `frontend/js/ui.js`, `database/v2/018_club_reports.sql` |
 | La durée d'une annonce (60 jours) | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/app.js` |
@@ -183,7 +192,7 @@ Le compte de service `mercasport_chat_app` reçoit les droits de [preview-access
 **Avant d'y publier cette version, la base `mercasport_chat_test` est à mettre à jour.** Elle s'arrête à la migration 015 : sans la suite, la page des offres répond par une erreur. Deux étapes, avec le propriétaire de la base :
 
 1. `npm run db:setup -- --after-015`, avec l'adresse de cette base dans `DATABASE_URL_V2` le temps de la commande ;
-2. relancer [preview-access.sql](database/preview-access.sql), qui ajoute les droits pour modifier une annonce et retirer une candidature.
+2. relancer [preview-access.sql](database/preview-access.sql), qui ajoute les droits pour modifier une annonce, retirer une candidature et signaler un club.
 
 Le navigateur conserve le rôle choisi entre les instances du même déploiement pendant huit heures au maximum. Chaque compilation de l’aperçu renouvelle la clé de signature côté serveur. Les déploiements de production et les autres branches utilisent toujours PostgreSQL et les sessions habituelles.
 
@@ -193,7 +202,7 @@ Le navigateur conserve le rôle choisi entre les instances du même déploiement
 users ─── sessions
   ├────── tokens   (les liens envoyés par e-mail)
   ├────── players ─── applications ─── ads
-  └────── clubs ────────────────────────┴── reports   (les signalements d'annonces)
+  └────── clubs ────────────────────────┴── reports   (les signalements d'annonces et de clubs)
 
 sports ──┬── positions   (utilisés par players et ads)
          └── divisions   (utilisées par ads)
@@ -244,6 +253,28 @@ le mot de passe oublié, « Qui sommes-nous ? » et les pages légales. Le menu 
 - **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide.
 
 À savoir : les moteurs de recherche ne voient que la page d'entrée, et un lien partagé mène d'abord à elle.
+
+## La page d'un club
+
+`fiche-club.html?id=12` montre un club aux personnes connectées. Sans numéro, un club voit sa propre page.
+
+| Qui regarde | Ce qu'il voit |
+|---|---|
+| un joueur, un autre club | la page, si le club est validé et pas bloqué ; sinon, « Ce club n'existe pas » |
+| le club lui-même | sa page, même avant d'être validé, avec un lien pour écrire sa présentation |
+| un admin | toutes les pages, avec une phrase si elle est invisible pour les autres |
+
+- **Les sports** sont ceux où le club a une équipe inscrite ou une annonce ouverte, et seulement les sports validés.
+- **Jamais sur cette page :** le nom et le rôle du responsable, et le site du club. Le profil promet qu'ils ne sont pas publiés, et un test vérifie la liste exacte de ce que le serveur envoie.
+- **Changer sa présentation** ne redemande pas de vérification, contrairement au nom et au site. C'est pour cela qu'on peut signaler un club.
+
+**Signaler un club.** Les motifs et la limite sont les mêmes que pour une annonce (10 par 24 heures, les deux ensemble).
+Une personne signale un club une seule fois tant que l'admin n'a pas répondu, puis elle peut recommencer : un club reste des années sur le site.
+Dans son espace, l'admin lit la présentation du jour et choisit :
+
+- **Effacer la présentation** : le club reste en ligne, et le signalement reste à traiter. Si le club a changé son texte entre-temps, le serveur refuse : l'admin n'efface que ce qu'il a lu.
+- **Bloquer le compte** : la page et les annonces disparaissent.
+- **Classer** : il n'y avait rien à signaler, ou c'est réglé.
 
 ## Postuler avec son CV
 
@@ -334,7 +365,7 @@ ne passent pas par Express : la même liste est donc dans `vercel.json`. `npm te
 Un club validé qui change de nom ou de site repasse en attente. Sans cette règle, il pourrait se faire valider
 puis prendre le nom d'un autre club.
 
-Dans le même espace, un admin lit les signalements, retire une annonce (le club ne peut pas la rouvrir)
+Dans le même espace, un admin lit les signalements, retire une annonce (le club ne peut pas la rouvrir), efface la présentation d'un club
 et bloque un compte (déconnecté tout de suite, annonces et candidatures masquées).
 
 Créer un admin, sur une vraie base :
@@ -358,7 +389,7 @@ La page `confidentialite.html` explique aux visiteurs ce que le site garde, pour
 - **Retirer ma candidature** (« Mes candidatures ») : la candidature et sa discussion sont effacées tout de suite.
 - **Supprimer mon compte** (profil) : mot de passe demandé, puis suppression réelle. La base efface en cascade la fiche,
   les annonces, les candidatures (envoyées ou reçues), leurs discussions, les sessions et les liens e-mail. Un signalement envoyé
-  par ce compte reste pour les admins (motif, date, annonce), sans lien avec la personne et sans son commentaire,
+  par ce compte reste pour les admins (motif, date, annonce ou club), sans lien avec la personne et sans son commentaire,
   qui pouvait contenir un nom ou un téléphone : un déclencheur (« trigger ») de `schema.sql` le vide à chaque
   suppression de compte, quelle qu'en soit la raison. Le dernier admin ne peut pas être supprimé.
 - **Comptes inactifs** : chaque connexion note la date dans `users.last_seen_at`. La commande ci-dessous prévient par e-mail
@@ -410,6 +441,7 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `GET /ads?ids=3,8,21` | connecté | seulement ces annonces : la page « Mes favoris » |
 | `GET /ads/by-position?sport=` | connecté | les 3 dernières annonces de chaque poste, pour la bulle du terrain |
 | `GET /ads/:id` | connecté | lire une annonce |
+| `GET /clubs/:id` | connecté | la page d'un club : nom, ville, présentation, sports ; `is_visible` dit si les autres la voient |
 | `GET /clubs/:id/ads` | connecté | les annonces ouvertes d'un club |
 | `POST /auth/register` | tous | demander ou renvoyer le lien avec `email` et éventuellement `retour` |
 | `POST /auth/registration/check` | détenteur du lien | vérifier le jeton sans le consommer |
@@ -437,9 +469,10 @@ Les titres et descriptions écrits par les clubs ne sont pas traduits : ils rest
 | `PATCH /ads/:id` | club | clôturer, ou rouvrir pour 60 jours |
 | `GET /my/ads`, `GET /ads/:id/applications` | club | ses annonces, les candidatures reçues |
 | `PATCH /applications/:id` | club | accepter ou refuser |
-| `POST /ads/:id/reports` | joueur ou club | signaler une annonce |
+| `POST /ads/:id/reports`, `POST /clubs/:id/reports` | joueur ou club, e-mail confirmé | signaler une annonce ou un club |
 | `GET /admin/clubs?status=`, `PATCH /admin/clubs/:id` | admin | lister, valider ou refuser les clubs |
-| `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements ; `edited_since` dit si l'annonce a changé depuis |
+| `DELETE /admin/clubs/:id/description` | admin | effacer la présentation d'un club (`{ description }` : le texte que l'admin a lu) |
+| `GET /admin/reports`, `PATCH /admin/reports/:id` | admin | lire et classer les signalements : `ad_id` pour une annonce, `club_id` pour un club ; `edited_since` dit si l'annonce a changé depuis |
 | `PATCH /admin/ads/:id` | admin | retirer ou rétablir une annonce |
 | `GET /admin/accounts?q=`, `PATCH /admin/accounts/:id` | admin | chercher, bloquer ou débloquer un compte |
 
@@ -467,7 +500,7 @@ Une seule commande suffit : elle installe toutes les migrations qui suivent cell
    | Ta base | Commande |
    |---|---|
    | vide | `npm run db:setup` |
-   | déjà installée ; la dernière migration est par exemple la 011 | `npm run db:setup -- --after-011` (de `007` à `016`) |
+   | déjà installée ; la dernière migration est par exemple la 011 | `npm run db:setup -- --after-011` (de `007` à `017`) |
    | une V2 qui a seulement les migrations 001 à 005, avec un schéma public disponible | `npm run db:setup -- --existing-v2` |
 
    Tout s'installe en une seule **transaction** : si une étape échoue, rien n'est modifié. Fais une sauvegarde
@@ -489,6 +522,7 @@ Pour tester avec des données fictives, utilise `npm run demo` sur ton ordinateu
 | 015 | les résultats |
 | 016 | l'équipe d'une annonce : féminine, masculine ou mixte |
 | 017 | la date de modification d'une annonce |
+| 018 | les signalements de clubs |
 
 Pour les trois champs de la migration 009 (`available_days`, `motivations` et `honours`), une liste vide efface les valeurs
 du sport concerné. Omettre le champ conserve les réponses déjà enregistrées.
@@ -562,6 +596,7 @@ suppression) partent toujours. Le réglage figure dans « Télécharger mes donn
 ## Limites connues
 
 - Quand un club modifie une annonce signalée, l'admin sait qu'elle a changé, mais l'ancien texte n'est pas gardé.
+- Quand un club change sa présentation après un signalement, l'admin lit seulement le nouveau texte. Et si un admin l'efface, le club n'est pas prévenu.
 - Un club qui accepte, annule, accepte, annule, puis refuse n'envoie que deux e-mails : le joueur lit la dernière réponse sur le site.
 - Un club qui a coupé ses alertes n'est pas prévenu quand un joueur accepté se retire : il voit seulement que la candidature n'est plus là.
 - L'e-mail « un joueur a retiré sa candidature » ne dit pas lequel, car nos e-mails ne donnent jamais de nom. Un club qui avait accepté plusieurs joueurs doit regarder qui reste dans sa liste.

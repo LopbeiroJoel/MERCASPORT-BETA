@@ -56,7 +56,7 @@ test('base et serveur : postes, divisions et messages d’erreur sont traduits',
   const football = matches(schema, /\('football', '([A-Z]{2,3})', '[A-ZÉ][^']*', \d+\)/g).filter(code => !/\d/.test(code));
   assert.deepEqual(football.filter(code => !EN_CODES.football[code]), []);
 
-  const files = ['backend/app.js', 'backend/auth.js', 'backend/validate.js', ...list('backend/routes', '.js')];
+  const files = ['backend/app.js', 'backend/auth.js', 'backend/validate.js', 'backend/reports.js', ...list('backend/routes', '.js')];
   const messages = files.flatMap(file => matches(withoutComments(read(file)), /(?:HttpError\(\d+, |error: |\? |: )'([^']+[.])'/g));
   // Les messages qui contiennent une adresse : `... envoyé à ${mail}.` correspond à « ... envoyé à {email}. »
   messages.push(...files.flatMap(file => matches(withoutComments(read(file)), /message: `([^`]+)`/g)).map(text => text.replace(/\$\{[^}]+\}/, '{email}')));

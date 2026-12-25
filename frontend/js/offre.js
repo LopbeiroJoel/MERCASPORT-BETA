@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { account, sports } from "./layout.js";
 import { lang, t, tPosition } from "./i18n.js";
-import { el, bib, since, onSubmit, messageDraft, STATUS, REASONS, TEAMS } from "./ui.js";
+import { el, bib, since, onSubmit, messageDraft, reportTool, STATUS, TEAMS } from "./ui.js";
 import { applicantLine, availableDays, sportCV } from "./cv.js";
 import { heartButton } from "./favoris.js";
 
@@ -117,23 +117,8 @@ function showAdminTools(ad) {
 
 // Signaler l'annonce à un admin.
 function showReport(ad) {
-  const report = document.getElementById("report");
-  const form = el("form", { method: "post", novalidate: "" },
-    el("p", { class: "form-error", role: "alert", hidden: "" }),
-    el("div", { class: "field" },
-      el("label", { for: "reason" }, t("Motif")),
-      el("select", { id: "reason", name: "reason", required: "" },
-        el("option", { value: "" }, t("Choisir")),
-        ...Object.entries(REASONS).map(([code, label]) => el("option", { value: code }, label)))),
-    el("div", { class: "field" },
-      el("label", { for: "details" }, t("Précisions (facultatif)")),
-      el("textarea", { id: "details", name: "details", rows: 4, maxlength: 1000 })),
-    el("button", { class: "button quiet", type: "submit" }, t("Envoyer le signalement")));
-  onSubmit(form, async data => {
-    await api("POST", `/ads/${ad.id}/reports`, data);
-    report.replaceChildren(el("p", { role: "status" }, t("Signalement envoyé. Merci, on va regarder cette annonce.")));
-  });
-  report.append(el("details", {}, el("summary", {}, t("Signaler cette annonce")), form));
+  document.getElementById("report").append(
+    reportTool(`/ads/${ad.id}/reports`, t("Signaler cette annonce"), t("Signalement envoyé. Merci, on va regarder cette annonce.")));
 }
 
 const isMine = ad => account.role === "club" && account.profile?.id === ad.club_id;
@@ -173,7 +158,7 @@ async function showAd() {
     const ad = await api("GET", "/ads/" + encodeURIComponent(id));
     document.title = `${ad.title}, MercaSport`;
     document.getElementById("ad-title").textContent = ad.title;
-    document.getElementById("ad-club").textContent = `${ad.club}, ${ad.city}`;
+    document.getElementById("ad-club").append(el("a", { href: "fiche-club.html?id=" + ad.club_id }, ad.club), `, ${ad.city}`);
     document.getElementById("ad-club").after(heartButton(ad, { label: true }));
     document.getElementById("ad-description").textContent = ad.description;
     const facts = [

@@ -69,7 +69,36 @@ async function showClubs() {
 
 // ----- Signalements -----
 
+// Un signalement vise une annonce ou un club. En bas de chacun : qui a signalé, et quand.
+const reportedBy = report => el("p", {}, report.reporter
+  ? t("Signalé {date} par {email}.", { date: since(report.created_at), email: report.reporter })
+  : t("Signalé {date}.", { date: since(report.created_at) }));
+const reportActions = (report, main) => el("div", { class: "admin-actions" },
+  main,
+  button(t("Rien à signaler, classer"), () => api("PATCH", "/admin/reports/" + report.id, { is_handled: true })),
+  report.is_blocked ? null : blockButton(report.club_user_id, report.club, true));
+
+function clubReportItem(report) {
+  const { club: name, club_id, description } = report;
+  // Le serveur refuse si le club a changé ce texte depuis : on n'efface que ce qu'on a lu.
+  const erase = async () => {
+    if (!confirm(t("Effacer la présentation de {name} ? Le club ne sera pas prévenu, et il pourra en écrire une autre.", { name }))) return;
+    await api("DELETE", `/admin/clubs/${club_id}/description`, { description });
+  };
+  return el("li", { class: "admin-item" },
+    el("div", {},
+      el("h3", {}, el("a", { href: "fiche-club.html?id=" + club_id }, name)),
+      el("p", {}, t("Club signalé. Motif : {reason}.", { reason: REASONS[report.reason] })),
+      report.details ? el("p", { class: "prose" }, report.details) : null,
+      el("p", { class: "prose" }, description
+        ? t("Sa présentation aujourd’hui : {text}", { text: description })
+        : t("Ce club n’a pas de présentation.")),
+      reportedBy(report)),
+    reportActions(report, description ? button(t("Effacer la présentation"), erase, "button") : null));
+}
+
 function reportItem(report) {
+  if (report.club_id) return clubReportItem(report);
   const state = report.closed_by_admin ? t("Retirée par MercaSport")
     : report.is_expired ? t("Expirée après 60 jours")
     : report.is_open ? null : t("Clôturée par le club");
@@ -80,13 +109,9 @@ function reportItem(report) {
       state ? el("p", {}, state) : null,
       report.details ? el("p", { class: "prose" }, report.details) : null,
       report.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ce signalement.")) : null,
-      el("p", {}, report.reporter
-        ? t("Signalé {date} par {email}.", { date: since(report.created_at), email: report.reporter })
-        : t("Signalé {date}.", { date: since(report.created_at) }))),
-    el("div", { class: "admin-actions" },
-      !report.closed_by_admin ? button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button") : null,
-      button(t("Rien à signaler, classer"), () => api("PATCH", "/admin/reports/" + report.id, { is_handled: true })),
-      report.is_blocked ? null : blockButton(report.club_user_id, report.club, true)));
+      reportedBy(report)),
+    reportActions(report, report.closed_by_admin ? null
+      : button(t("Retirer l’annonce"), () => api("PATCH", "/admin/ads/" + report.ad_id, { is_open: false }), "button")));
 }
 
 async function showReports() {

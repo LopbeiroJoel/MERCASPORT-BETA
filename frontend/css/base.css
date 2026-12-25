@@ -129,6 +129,7 @@ a:hover { color: var(--encre); }
 
 /* ----- Formulaires ----- */
 .field { margin-bottom: 1.15rem; }
+.field :is(input, select, textarea) { scroll-margin-top: 4rem; }   /* un lien vers un champ (profil.html#description) laisse voir son titre */
 .field label, legend { display: block; margin-bottom: 0.3rem; font-weight: 620; }
 .field small { display: block; margin-top: 0.3rem; color: var(--encre-douce); font-size: 0.9rem; }
 input:not([type="radio"], [type="checkbox"]), select, textarea {

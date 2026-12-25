@@ -12,6 +12,7 @@ const registrationRoutes = require('./routes/registration');
 const onboardingRoutes = require('./routes/onboarding');
 const sportRoutes = require('./routes/sports');
 const adRoutes = require('./routes/ads');
+const clubRoutes = require('./routes/clubs');
 const applicationRoutes = require('./routes/applications');
 const messageRoutes = require('./routes/messages');
 const adminRoutes = require('./routes/admin');
@@ -65,6 +66,7 @@ function createApp(pool, { app = express(), demo = false, sendMail, preview = fa
   app.use(onboardingRoutes(pool));
   app.use(sportRoutes(pool));
   app.use(adRoutes(pool, limits));
+  app.use(clubRoutes(pool, limits));
   app.use(applicationRoutes(pool, sendLink, limits));
   app.use(require('./routes/teams')(pool, limits));
   app.use(require('./routes/calendar')(pool));

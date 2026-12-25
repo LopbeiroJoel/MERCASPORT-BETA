@@ -42,8 +42,9 @@ async function exportData(pool, user) {
       FROM mercasport_v2.messages m JOIN mercasport_v2.conversations c ON c.id = m.conversation_id
       WHERE c.site_application_id IS NOT NULL AND m.sender_account_id = $1 ORDER BY m.id`, [user.id]),
     reports: await all(`
-      SELECT reports.created_at, reports.reason, reports.details, reports.is_handled, ads.id AS ad_id, ads.title AS ad_title
-      FROM reports JOIN ads ON ads.id = reports.ad_id
+      SELECT reports.created_at, reports.reason, reports.details, reports.is_handled,
+             ads.id AS ad_id, ads.title AS ad_title, clubs.id AS club_id, clubs.name AS club
+      FROM reports LEFT JOIN ads ON ads.id = reports.ad_id LEFT JOIN clubs ON clubs.id = reports.club_id
       WHERE reports.user_id = $1 ORDER BY reports.created_at`, [user.id]),
   };
   if (user.role === 'player') {
@@ -81,7 +82,7 @@ async function exportData(pool, user) {
 
 // Supprime vraiment le compte. « ON DELETE CASCADE » (voir schema.sql) efface avec lui sa fiche,
 // ses annonces, ses candidatures, celles reçues sur ses annonces, ses sessions et ses liens e-mail.
-// Ses signalements restent (motif, date, annonce), mais sans lien avec la personne (« ON DELETE SET NULL »)
+// Ses signalements restent (motif, date, annonce ou club), mais sans lien avec la personne (« ON DELETE SET NULL »)
 // et sans leur commentaire, vidé par un déclencheur de schema.sql : il pouvait contenir un nom ou un téléphone.
 // Le dernier admin n'est jamais supprimé : sinon plus personne ne pourrait vérifier les clubs.
 // Renvoie false si rien n'a été supprimé.

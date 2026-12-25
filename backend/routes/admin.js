@@ -1,4 +1,4 @@
-// L'espace admin : vérifier les clubs, lire les signalements, retirer une annonce, bloquer un compte.
+// L'espace admin : vérifier les clubs, lire les signalements, retirer une annonce, effacer une présentation, bloquer un compte.
 const express = require('express');
 const { requireRole, closeSessions } = require('../auth');
 const { HttpError, text, choice, id, bigId } = require('../validate');
@@ -137,18 +137,30 @@ module.exports = (pool, sendLink) => {
     res.json({ id: club.id, status });
   });
 
+  // Effacer la présentation d'un club, sans le refuser ni bloquer son compte. La page renvoie le texte qu'elle affichait :
+  // si le club l'a changé entre-temps, on refuse, pour ne pas effacer un texte que l'admin n'a pas lu.
+  // Les signalements de ce club restent à traiter : effacer un texte ne règle pas « faux club ».
+  router.delete('/clubs/:id/description', async (req, res) => {
+    const { rows } = await pool.query("UPDATE clubs SET description = '' WHERE id = $1 AND description = $2 RETURNING id",
+      [bigId(req.params.id), String(req.body?.description)]);
+    if (!rows[0]) throw new HttpError(409, 'Cette fiche vient de changer. Recharge la page pour la relire.');
+    res.json(rows[0]);
+  });
+
   // ----- Signalements -----
 
+  // Une annonce (ad_id) ou un club (club_id). Pour un club, l'admin lit la présentation telle qu'elle est aujourd'hui.
   router.get('/reports', async (req, res) => {
     const { rows } = await pool.query(`
       SELECT reports.id, reports.reason, reports.details, reports.created_at, reporters.email AS reporter,
              coalesce(ads.edited_at > reports.created_at, false) AS edited_since,
              ads.id AS ad_id, ads.title, ${IS_OPEN} AS is_open, ${IS_EXPIRED} AS is_expired,
              ads.closed_by_admin, ads.open_until, ads.sport_code, clubs.name AS club, clubs.user_id AS club_user_id,
+             reports.club_id, CASE WHEN reports.club_id IS NOT NULL THEN clubs.description END AS description,
              owners.is_blocked
       FROM reports
-      JOIN ads             ON ads.id = reports.ad_id
-      JOIN clubs           ON clubs.id = ads.club_id
+      LEFT JOIN ads        ON ads.id = reports.ad_id
+      JOIN clubs           ON clubs.id = coalesce(reports.club_id, ads.club_id)
       JOIN users owners    ON owners.id = clubs.user_id
       LEFT JOIN users reporters ON reporters.id = reports.user_id
       WHERE NOT reports.is_handled
@@ -158,7 +170,11 @@ module.exports = (pool, sendLink) => {
 
   router.patch('/reports/:id', async (req, res) => {
     const { rows } = await pool.query('UPDATE reports SET is_handled = $1 WHERE id = $2 RETURNING id, is_handled',
-      [flag(req.body, 'is_handled'), id(req.params.id)]);
+      [flag(req.body, 'is_handled'), id(req.params.id)]).catch(error => {
+      // La même personne a signalé ce club de nouveau depuis : l'ancien signalement ne revient pas à côté.
+      if (error.code === '23505') throw new HttpError(409, 'Un signalement plus récent a remplacé celui-ci.');
+      throw error;
+    });
     if (!rows[0]) throw new HttpError(404, 'Ce signalement n’existe pas.');
     res.json(rows[0]);
   });

@@ -921,6 +921,119 @@ test('signaler, puis retirer l’annonce : le club ne peut pas la rouvrir', asyn
   assert.ok((await search('/ads')).some(item => item.id === adId));
 });
 
+// ----- La page d'un club, et « Signaler ce club » -----
+
+const demoClub = async name => (await db.query('SELECT id::text FROM clubs WHERE name = $1', [name])).rows[0].id;
+const clubReports = async clubId => (await call('GET', '/admin/reports', { who: 'admin' })).body.filter(item => String(item.club_id) === clubId);
+
+test('page d’un club : nom, ville, présentation et sports, mais jamais le contact ni le site', async () => {
+  const ill = await demoClub('Omnisports de l\'Ill');
+  const { status, body } = await call('GET', '/clubs/' + ill, { who: 'player' });
+  assert.equal(status, 200);
+  // La liste exacte : une information de vérification ajoutée par erreur ferait échouer ce test.
+  assert.deepEqual(Object.keys(body).sort(), ['city', 'description', 'id', 'is_mine', 'is_visible', 'name', 'sports']);
+  assert.deepEqual([body.name, body.city, body.is_visible, body.is_mine], ['Omnisports de l\'Ill', 'Strasbourg', true, false]);
+  // Dans l'ordre des onglets, et sans le football : ce club n'y a ni équipe ni annonce.
+  assert.deepEqual(body.sports, [
+    { code: 'basket', label: 'Basket', open_ads: 2 }, { code: 'volley', label: 'Volley', open_ads: 2 }, { code: 'handball', label: 'Handball', open_ads: 3 },
+  ]);
+  assert.equal((await view('/clubs/abc')).status, 400);
+  assert.equal((await view('/clubs/999999')).status, 404);
+});
+
+test('page d’un club en attente : lui et l’admin la voient, les autres non ; un sport sans annonce y est', async () => {
+  await signUp('pageClub', { ...club, email: 'page-club@test.fr', name: 'Volley Page', sport_code: 'volley', division: 'R1' });
+  const { profile } = (await call('GET', '/auth/me', { who: 'pageClub' })).body;
+  const page = async who => (await call('GET', '/clubs/' + profile.id, { who }));
+  const seen = async () => Promise.all(['player', 'otherClub', 'pageClub', 'admin'].map(async who => (await page(who)).status));
+  assert.deepEqual(await seen(), [404, 404, 200, 200]);
+  const own = (await page('pageClub')).body;
+  assert.deepEqual([own.is_visible, own.is_mine], [false, true]);
+  assert.deepEqual(own.sports, [{ code: 'volley', label: 'Volley', open_ads: 0 }]);
+  assert.equal((await call('POST', `/clubs/${profile.id}/reports`, { who: 'player', body: { reason: 'fake' } })).status, 404);
+
+  assert.equal((await review('page-club@test.fr', 'approved')).status, 200);
+  assert.deepEqual(await seen(), [200, 200, 200, 200]);
+  assert.deepEqual((await page('player')).body.sports, own.sports);
+
+  // Bloqué : la page disparaît, sauf pour l'admin.
+  await db.query("UPDATE users SET is_blocked = true WHERE email = 'page-club@test.fr'");
+  assert.deepEqual([(await page('player')).status, (await page('admin')).status], [404, 200]);
+});
+
+test('signaler un club : une fois tant que l’admin n’a pas répondu, et de nouveau ensuite', async () => {
+  const clubId = await demoClub('Volley des Remparts');
+  const report = (who, body) => call('POST', `/clubs/${clubId}/reports`, { who, body });
+  assert.equal((await report(undefined, { reason: 'fake' })).status, 401);
+  assert.equal((await report('admin', { reason: 'fake' })).status, 403);
+  assert.equal((await report('player', { reason: 'nimporte' })).status, 400);
+  assert.equal((await call('POST', '/clubs/999999/reports', { who: 'player', body: { reason: 'fake' } })).status, 404);
+  assert.equal((await report('player', { reason: 'scam', details: 'La présentation demande de l’argent.' })).status, 201);
+  assert.equal((await report('player', { reason: 'fake' })).status, 409);
+
+  const [listed, ...others] = await clubReports(clubId);
+  assert.equal(others.length, 0);
+  assert.deepEqual([listed.club, listed.reason, listed.reporter, listed.ad_id], ['Volley des Remparts', 'scam', 'lea@test.fr', null]);
+  const dismiss = is_handled => call('PATCH', '/admin/reports/' + listed.id, { who: 'admin', body: { is_handled } });
+  assert.equal((await dismiss(true)).status, 200);
+  assert.deepEqual(await clubReports(clubId), []);
+
+  // Un club reste des années sur le site : sa présentation peut poser problème plus tard.
+  assert.equal((await report('player', { reason: 'abusive' })).status, 201);
+  assert.equal((await dismiss(false)).status, 409);          // l'ancien ne revient pas à côté du nouveau
+  assert.equal((await clubReports(clubId)).length, 1);
+});
+
+test('effacer la présentation d’un club : l’admin seulement, et seulement le texte qu’il a lu', async () => {
+  const clubId = await demoClub('Handball de la Bruche');
+  await db.query('UPDATE clubs SET description = $1 WHERE id = $2', ['Texte insultant.', clubId]);
+  const erase = (who, description) => call('DELETE', `/admin/clubs/${clubId}/description`, { who, body: { description } });
+  const shown = async () => (await view('/clubs/' + clubId)).body.description;
+  await call('POST', `/clubs/${clubId}/reports`, { who: 'player', body: { reason: 'abusive' } });
+  assert.equal((await clubReports(clubId))[0].description, 'Texte insultant.');
+
+  assert.equal((await erase('player', 'Texte insultant.')).status, 403);
+  assert.equal((await erase('club', 'Texte insultant.')).status, 403);
+  assert.equal((await erase('admin', 'Un ancien texte.')).status, 409);
+  assert.equal((await erase('admin')).status, 409);
+  assert.equal(await shown(), 'Texte insultant.');
+  assert.equal((await erase('admin', 'Texte insultant.')).status, 200);
+  assert.equal(await shown(), '');
+  // Le signalement reste à traiter : un faux club n'est pas réglé parce que son texte est effacé.
+  assert.equal((await clubReports(clubId))[0].description, '');
+});
+
+test('signaler un club : dans l’export, sans commentaire après la suppression du compte, effacé avec le club', async () => {
+  await signUp('reporter', { email: 'signaleur@test.fr' });
+  await signUp('reported', { ...club, email: 'signale@test.fr', name: 'Club Signalé' });
+  await review('signale@test.fr', 'approved');
+  const clubId = await demoClub('Club Signalé');
+  await call('POST', `/clubs/${clubId}/reports`, { who: 'reporter', body: { reason: 'fake', details: 'Appelez Temoinunique.' } });
+  const [exported] = (await call('GET', '/my/data', { who: 'reporter' })).body.reports;
+  assert.deepEqual([exported.club, exported.ad_title, exported.details], ['Club Signalé', null, 'Appelez Temoinunique.']);
+  // Le club ne sait pas qui l'a signalé, ni même qu'il l'a été.
+  assert.ok(!JSON.stringify((await call('GET', '/my/data', { who: 'reported' })).body).includes('Temoinunique'));
+
+  await call('DELETE', '/account', { who: 'reporter', body: { password: player.password } });
+  const kept = async () => (await db.query('SELECT user_id, reason, details FROM reports WHERE club_id = $1', [clubId])).rows;
+  assert.deepEqual(await kept(), [{ user_id: null, reason: 'fake', details: '' }]);
+  assert.equal((await call('DELETE', '/account', { who: 'reported', body: { password: club.password } })).status, 200);
+  assert.deepEqual(await kept(), []);
+});
+
+test('un signalement vise une annonce ou un club, jamais les deux ni aucun', async () => {
+  const insert = (ad, clubId) => db.query("INSERT INTO reports (ad_id, club_id, reason) VALUES ($1, $2, 'fake')", [ad, clubId]);
+  await assert.rejects(insert(null, null), { code: '23514' });
+  await assert.rejects(insert(1, await demoClub('Racing des Quais')), { code: '23514' });
+});
+
+test('candidatures : le numéro du club est donné, pour ouvrir sa page', async () => {
+  const adId = (await call('POST', '/ads', { who: 'club', body: ad })).body.id;
+  await call('POST', `/ads/${adId}/applications`, { who: 'player', body: { message } });
+  const mine = (await call('GET', '/my/applications', { who: 'player' })).body.find(item => item.ad_id === adId);
+  assert.equal((await call('GET', '/clubs/' + mine.club_id, { who: 'player' })).body.name, 'FC Test');
+});
+
 test('compte bloqué : déconnecté tout de suite, plus de connexion, annonces et candidatures masquées', async () => {
   const block = async (email, is_blocked) => {
     const found = (await call('GET', '/admin/accounts?q=' + email, { who: 'admin' })).body.find(item => item.email === email);
@@ -1492,6 +1605,8 @@ test('limites : 20 candidatures et 10 signalements en 24 heures', async () => {
   const reportAd = i => call('POST', `/ads/${ads[i].id}/reports`, { who: 'eager', body: { reason: 'other' } });
   assert.deepEqual(new Set(await repeat(10, reportAd)), new Set([201]));
   assert.equal((await reportAd(10)).status, 429);
+  // Les clubs comptent dans la même limite.
+  assert.equal((await call('POST', `/clubs/${ads[10].club_id}/reports`, { who: 'eager', body: { reason: 'other' } })).status, 429);
   await call('DELETE', '/account', { who: 'eager', body: { password: player.password } });
 });
 

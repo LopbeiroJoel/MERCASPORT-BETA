@@ -38,6 +38,7 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
   if (role === "player") add(t("Mon CV sportif"), "mon-parcours.html", "menu");
   if (role === "club") {
     add(t("Mes annonces"), "club.html", "menu", t("Voir les candidatures"));
+    add(t("Voir ma page"), "fiche-club.html", "search", t("Présentation"));
     add(t("Vérification du club"), "profil.html#club_contact_name");
   }
   if (role === "player" || role === "club") {

@@ -36,6 +36,14 @@ function withdrawTool(item, withdrawn) {
     el("summary", { "aria-label": t("Retirer ma candidature : {title}, {club}", item) }, t("Retirer ma candidature")), form);
 }
 
+// « Football, Régional 2, FC Nord. Envoyée hier. » Le nom du club mène à sa page, si elle est visible.
+// t() laisse « {club} » en place : on coupe la phrase à cet endroit, dans les deux langues.
+function describe(item) {
+  const [before, after] = t("{sport}, {division}, {club}. Envoyée {date}.",
+    { sport: t(item.sport), division: teamLevel(item), date: since(item.created_at) }).split("{club}");
+  return [before, item.is_visible ? el("a", { href: "fiche-club.html?id=" + item.club_id }, item.club) : item.club, after];
+}
+
 function applicationItem(item) {
   const chat = item.status === "accepted" && item.is_visible ? chatButton(item.id, item.club, item) : null;
   const state = el("span", { class: `side status ${item.status}` }, STATUS[item.status]);
@@ -63,8 +71,7 @@ function applicationItem(item) {
       bib(item.position_code, item.sport_code),
       el("div", {},
         el("h3", {}, item.is_visible ? el("a", { href: `offre.html?id=${item.ad_id}` }, item.title) : item.title),
-        el("p", {}, positionForReaders(item), t("{sport}, {division}, {club}. Envoyée {date}.",
-          { sport: t(item.sport), division: teamLevel(item), club: item.club, date: since(item.created_at) })),
+        el("p", {}, positionForReaders(item), ...describe(item)),
         item.edited_since ? el("p", {}, t("Le club a modifié cette annonce depuis ta candidature.")) : null,
         chat),
       state),

@@ -35,6 +35,17 @@ SELECT users.id, demo_clubs.name, demo_clubs.city, 'Club amateur de ' || demo_cl
        CASE WHEN demo_clubs.email = 'trois-ponts@mercasport.example' THEN 'pending' ELSE 'approved' END
 FROM demo_clubs JOIN users ON users.email = demo_clubs.email;
 
+-- Leur présentation, lue sur la page du club. Le Volley des Remparts n'en a pas encore, et celle du FC Coquelicot
+-- pose problème : l'admin y trouve un signalement (plus bas).
+UPDATE clubs SET description = CASE name
+  WHEN 'Omnisports de l''Ill' THEN 'Trois sections partagent le même gymnase et le même club-house. On accueille des joueurs du niveau départemental au régional.
+
+Les entraînements ont lieu en semaine, le soir. Viens nous voir avant de postuler si tu hésites.'
+  WHEN 'US Cerf-Volant' THEN 'Un club de village, avec deux équipes seniors et un terrain synthétique. Après l''entraînement du jeudi, tout le monde reste manger.'
+  WHEN 'FC Coquelicot' THEN 'Envoie 50 € au trésorier pour réserver ton essai.'
+  ELSE '' END
+WHERE name IN ('Omnisports de l''Ill', 'US Cerf-Volant', 'FC Coquelicot', 'Volley des Remparts');
+
 -- Les joueurs.
 CREATE TEMP TABLE demo_players (first_name TEXT, last_name TEXT, city TEXT, email TEXT, sport_code TEXT, position_code TEXT, foot TEXT, bio TEXT) ON COMMIT DROP;
 INSERT INTO demo_players VALUES
@@ -373,7 +384,11 @@ JOIN ads     ON ads.club_id = clubs.id AND ads.sport_code = demo_applications.sp
             AND ads.division = demo_applications.division
             AND ads.position_code = demo_applications.position_code;
 
--- Un signalement, pour essayer l'espace admin.
+-- Deux signalements, pour essayer l'espace admin : un club, puis une annonce.
+INSERT INTO reports (club_id, user_id, reason, details)
+SELECT clubs.id, users.id, 'scam', 'Le club demande de l''argent avant l''essai.'
+FROM clubs, users WHERE clubs.name = 'FC Coquelicot' AND users.email = 'matteo@mercasport.example';
+
 INSERT INTO reports (ad_id, user_id, reason, details)
 SELECT ads.id, users.id, 'fake', 'Je connais ce club, il n''a pas d''équipe à ce niveau.'
 FROM ads JOIN clubs ON clubs.id = ads.club_id, users

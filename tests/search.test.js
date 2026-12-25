@@ -45,6 +45,7 @@ test('la recherche conserve les droits du joueur, du club et de l’administrati
     assert.equal(pages.includes('mon-parcours.html'), links === players);
     assert.equal(pages.includes('candidatures.html'), links === players);
     assert.equal(pages.includes('club.html'), links === clubs);
+    assert.equal(pages.includes('fiche-club.html'), links === clubs);
     assert.equal(pages.includes('admin.html'), links === admins);
     assert.equal(pages.includes('messages.html'), links !== admins);
     assert.equal(pages.includes('equipes.html'), links !== admins);

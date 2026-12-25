@@ -1,5 +1,5 @@
--- Réservé au nouveau projet de démo. Exécuter avec son propriétaire après 017.
--- Déjà exécuté après 015 ? Le relancer après 016 et 017 : il ajoute seulement les droits qui manquent.
+-- Réservé au nouveau projet de démo. Exécuter avec son propriétaire après 018.
+-- Déjà exécuté après 015 ? Le relancer après 016, 017 et 018 : il ajoute seulement les droits qui manquent.
 -- Le rôle de connexion est un rôle Neon sans administration, créé avec
 -- lecture du seul schéma vide preview_scope. Ne pas ajouter aux migrations.
 BEGIN;
@@ -22,7 +22,7 @@ GRANT SELECT, INSERT(club_id,sport_code,position_code,division,team_kind,foot,ti
   ON public.ads TO mercasport_chat_app;
 -- DELETE : un joueur retire sa candidature. La base efface elle-même la discussion.
 GRANT SELECT, INSERT(ad_id,player_id,message), UPDATE(status), DELETE ON public.applications TO mercasport_chat_app;
-GRANT INSERT(ad_id,user_id,reason,details) ON public.reports TO mercasport_chat_app;
+GRANT INSERT(ad_id,club_id,user_id,reason,details) ON public.reports TO mercasport_chat_app;
 GRANT UPDATE(email_alerts) ON public.users TO mercasport_chat_app;
 
 SET LOCAL search_path = mercasport_v2, pg_catalog;

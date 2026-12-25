@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Club, MercaSport</title>
+  <meta name="description" content="La présentation d’un club et ses annonces.">
+  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+  <link rel="apple-touch-icon" href="img/icone-telephone.png">
+  <script src="js/lang.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+
+  <main id="main">
+    <div class="wrap section">
+      <p><a id="back" href="offres.html">Retour aux offres</a></p>
+      <p id="status" role="status">Chargement du club…</p>
+      <article id="club" hidden>
+        <div class="ad-detail">
+          <div>
+            <h1 id="club-name"></h1>
+            <p id="club-city" class="ad-detail-club"></p>
+            <div id="club-note"></div>
+            <p id="club-description" class="prose"></p>
+          </div>
+          <aside id="club-sports" aria-labelledby="sports-title">
+            <h2 id="sports-title">Ses sports</h2>
+            <ul class="club-sports"></ul>
+          </aside>
+        </div>
+        <section id="club-ads" class="club-ads" aria-labelledby="ads-title">
+          <h2 id="ads-title">Annonces ouvertes</h2>
+          <ul class="ad-list"></ul>
+          <p id="no-ads" hidden>Ce club n’a pas d’annonce ouverte pour le moment.</p>
+        </section>
+        <div id="report" class="report"></div>
+      </article>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer> <!-- rempli par js/layout.js -->
+  <script type="module" src="js/fiche-club.js"></script>
+</body>
+</html>
