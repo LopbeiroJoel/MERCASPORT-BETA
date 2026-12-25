@@ -1,6 +1,7 @@
 // Une seule liste pour le haut de page, le menu et la recherche. Les liens ne donnent
 // aucun droit : chaque page réservée et chaque route vérifient encore la session.
 // « slot » dit où le lien s'affiche : « main » (le bouton orange), « offers », « account », « menu ».
+// « bar » : le lien est en plus dans la barre du haut, à droite des onglets des sports.
 // Tous sont aussi dans la recherche.
 const identity = text => text;
 
@@ -15,8 +16,8 @@ export const FIXED_SPORTS = [
 
 export function siteLinks({ account, sports = [], currentSport, keepReturn = identity }, t = identity) {
   const links = [];
-  function add(label, href, slot = "search", keywords = "") {
-    links.push({ label, href, slot, keywords });
+  function add(label, href, slot = "search", keywords = "", bar = false) {
+    links.push({ label, href, slot, keywords, bar });
   }
 
   // L'ordre de la liste est celui du menu : « Accueil » en premier.
@@ -25,6 +26,7 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
   // undefined : la session est en cours de chargement ou indisponible. null : visiteur.
   // Un profil à terminer n'ouvre encore aucune rubrique : son rôle ne compte pas.
   const role = account && !account.incomplete ? account.role : null;
+  const club = role === "club";                        // ses trois pages de tous les jours sont aussi dans la barre
 
   // Une seule action principale pour chacun : un joueur suit ses candidatures, un club publie.
   if (account?.incomplete) add(t("Terminer mon profil"), keepReturn("mon-parcours.html"), "main");
@@ -49,13 +51,13 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
   }
   if (role === "player") add(t("Mon CV sportif"), "mon-parcours.html", "menu");
   if (role === "club") {
-    add(t("Mes annonces"), "club.html", "menu", t("Voir les candidatures"));
+    add(t("Mes annonces"), "club.html", "menu", t("Voir les candidatures"), club);
     add(t("Voir ma page"), "fiche-club.html", "search", t("Présentation"));
     add(t("Vérification du club"), "profil.html#club_contact_name");
   }
   if (role === "player" || role === "club") {
-    add(t("Mon espace équipe"), "equipes.html", "menu");
-    add(t("Messagerie privée"), "messages.html", "menu", t("Messages privés chat conversations"));
+    add(t("Mon espace équipe"), "equipes.html", "menu", "", club);
+    add(t("Messagerie privée"), "messages.html", "menu", t("Messages privés chat conversations"), club);
     add(t("Invitations"), "equipes.html#invitations");
     add(t("Calendrier"), "equipes.html#calendrier", "search", t("Agenda matchs entraînements présences scores résultats buteurs passes FFF"));
     add(t("Compositions"), "equipes.html#composition", "search", t("Line-up tactiques titulaires remplaçants convocations"));

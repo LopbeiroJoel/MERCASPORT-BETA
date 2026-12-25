@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : les pages du club en haut de page
+
+- **Ce qui change :** quand un club est connecté, « Mes annonces », « Mon espace équipe » et « Messagerie privée » sont en haut de chaque page, à droite des onglets des sports. La page ouverte est soulignée en orange. Avant, il fallait passer par les trois traits. Quand on ouvre la recherche, son champ prend la place de ces liens, et la rend quand on le referme. Sur téléphone, et sur une tablette tenue debout, la place manque : ils restent seulement dans les trois traits. Rien ne change pour les joueurs.
+- **Pour essayer :** connecte-toi avec `reveil@mercasport.example`, puis clique sur les trois liens.
+- **Dans le code :** dans `siteLinks` (`frontend/js/search.js`), un lien marqué `bar` s'affiche en haut de page, en plus du menu. `drawAccountLinks` le dessine (`frontend/js/layout.js`), et les styles sont dans `frontend/css/base.css` (`header-club`).
+
 ### 25 décembre 2026 : une équipe de basket, de volley et de handball dans la démo
 
 - **Ce qui change :** la démo n'avait qu'une équipe de football. L'Omnisports de l'Ill a maintenant une équipe dans chacun des trois autres sports, avec ses joueurs, un match et une composition déjà partagée. Tous les noms sont inventés. Comme tout club qui a des équipes, il publie seulement dans ses sports : le football ne lui est plus proposé.
@@ -244,7 +250,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les adresses de l'API | `backend/routes/` |
 | L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
-| Les liens du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
+| Les liens du haut de page et du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
 | La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
