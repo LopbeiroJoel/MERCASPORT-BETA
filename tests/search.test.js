@@ -74,12 +74,19 @@ test('la recherche conserve les droits du joueur, du club et de l’administrati
   }
 });
 
-test('un club connecté a ses trois pages dans la barre du haut, et toujours dans le menu pour le téléphone', () => {
-  const pages = ['club.html', 'equipes.html', 'messages.html'];
+test('le club et le joueur ont leurs pages dans la barre du haut, et toujours dans le menu pour le téléphone', () => {
   const bar = account => destinations(siteLinks({ account }).filter(item => item.bar));
-  assert.deepEqual(bar(club), pages);
-  assert.deepEqual(visible(siteLinks({ account: club }), 'menu').filter(page => pages.includes(page)), pages);
-  for (const account of [null, undefined, player, admin, { ...club, incomplete: true }]) assert.deepEqual(bar(account), []);
+  const expected = [
+    [club, ['club.html', 'equipes.html', 'messages.html']],
+    [player, ['mon-parcours.html', 'equipes.html', 'messages.html', 'offres.html?favoris=1']],
+  ];
+  for (const [account, pages] of expected) {
+    assert.deepEqual(bar(account), pages);
+    assert.deepEqual(visible(siteLinks({ account }), 'menu').filter(page => pages.includes(page)), pages);
+  }
+  for (const account of [null, undefined, admin, { ...club, incomplete: true }, { ...player, incomplete: true }]) {
+    assert.deepEqual(bar(account), []);
+  }
 });
 
 test('session inconnue ou profil à terminer : aucune option réservée à un compte complet', () => {

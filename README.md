@@ -36,11 +36,17 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : les pages du joueur en haut de page
+
+- **Ce qui change :** quand un joueur est connecté, « Mon CV sportif », « Mon espace équipe », « Messagerie privée » et « Mes favoris » sont en haut de chaque page, au même endroit que les pages du club. Un entraîneur a les mêmes liens, car son compte est un compte joueur. Sur téléphone, et sur une tablette tenue debout, ils restent dans les trois traits. Dans une petite fenêtre d'ordinateur, trois liens seulement tiennent sur la ligne : « Mes favoris » reste alors dans les trois traits.
+- **Pour essayer :** connecte-toi avec `thomas@mercasport.example`, puis clique sur les quatre liens. Pour remplir « Mes favoris », appuie d'abord sur le cœur d'une annonce.
+- **Dans le code :** les liens marqués `bar` dans `siteLinks` (`frontend/js/search.js`), et les styles `header-pages` dans `frontend/css/base.css`.
+
 ### 25 décembre 2026 : les pages du club en haut de page
 
-- **Ce qui change :** quand un club est connecté, « Mes annonces », « Mon espace équipe » et « Messagerie privée » sont en haut de chaque page, à droite des onglets des sports. La page ouverte est soulignée en orange. Avant, il fallait passer par les trois traits. Quand on ouvre la recherche, son champ prend la place de ces liens, et la rend quand on le referme. Sur téléphone, et sur une tablette tenue debout, la place manque : ils restent seulement dans les trois traits. Rien ne change pour les joueurs.
+- **Ce qui change :** quand un club est connecté, « Mes annonces », « Mon espace équipe » et « Messagerie privée » sont en haut de chaque page, à droite des onglets des sports. La page ouverte est soulignée en orange. Avant, il fallait passer par les trois traits. Quand on ouvre la recherche, son champ prend la place de ces liens, et la rend quand on le referme. Sur téléphone, et sur une tablette tenue debout, la place manque : ils restent seulement dans les trois traits. Les joueurs ont leurs liens à l'étape d'après, juste au-dessus.
 - **Pour essayer :** connecte-toi avec `reveil@mercasport.example`, puis clique sur les trois liens.
-- **Dans le code :** dans `siteLinks` (`frontend/js/search.js`), un lien marqué `bar` s'affiche en haut de page, en plus du menu. `drawAccountLinks` le dessine (`frontend/js/layout.js`), et les styles sont dans `frontend/css/base.css` (`header-club`).
+- **Dans le code :** dans `siteLinks` (`frontend/js/search.js`), un lien marqué `bar` s'affiche en haut de page, en plus du menu. `drawAccountLinks` le dessine (`frontend/js/layout.js`), et les styles sont dans `frontend/css/base.css` (`header-pages`).
 
 ### 25 décembre 2026 : une équipe de basket, de volley et de handball dans la démo
 

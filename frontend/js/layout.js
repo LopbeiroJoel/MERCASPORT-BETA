@@ -54,7 +54,7 @@ const menuError = el("p", { class: "form-error", role: "alert", hidden: true });
 const accountLink = el("div", { class: "account-link" });
 const actions = el("div", { class: "header-actions" }, link("offres.html", t("Voir les offres")));
 const tabList = el("ul", {});
-const clubLinks = el("nav", { class: "header-club", "aria-label": t("Mon club") });   // vide, donc caché, si ce n'est pas un club
+const pageLinks = el("nav", { class: "header-pages", "aria-label": t("Mes pages") });   // vide, donc caché, sauf pour un joueur ou un club
 // La recherche : une loupe au bout des onglets sur ordinateur, un champ en haut du menu sur téléphone.
 const small = matchMedia("(max-width: 56rem)");        // la même taille que dans base.css
 const search = createSearch({ language: switchLanguage, logout }, small);
@@ -74,7 +74,7 @@ function drawHeader() {
     lang: other, title: language, "aria-label": language },
     el("img", { src: `img/drapeau-${other}.svg`, alt: "", width: "30", height: "20" }));
   const sportsLine = el("div", { class: "wrap header-sports" },
-    el("nav", { class: "tabs", "aria-label": "Sports" }, tabList), clubLinks);
+    el("nav", { class: "tabs", "aria-label": "Sports" }, tabList), pageLinks);
   document.getElementById("site-header").replaceChildren(
     el("nav", { class: "wrap header-inner", "aria-label": t("Menu principal") },
       el("div", { class: "header-brand" },
@@ -108,7 +108,7 @@ function drawAccountLinks() {
   const group = name => links.filter(item => item.slot === name);
   actions.replaceChildren(...group("main").map(item => link(item.href, item.label, "button")),
     ...group("offers").map(item => link(item.href, item.label)));
-  clubLinks.replaceChildren(...links.filter(item => item.bar).map(item => link(item.href, item.label)));
+  pageLinks.replaceChildren(...links.filter(item => item.bar).map(item => link(item.href, item.label)));
   // « Se déconnecter » n'est dans la liste que si on est connecté. Il est à côté de « Profil » et dans le menu.
   const signOut = links.find(item => item.action === "logout");
   const logoutButton = className => el("button", { type: "button", class: className, onclick: logout }, signOut.label);

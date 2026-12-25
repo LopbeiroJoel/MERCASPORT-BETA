@@ -26,7 +26,6 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
   // undefined : la session est en cours de chargement ou indisponible. null : visiteur.
   // Un profil à terminer n'ouvre encore aucune rubrique : son rôle ne compte pas.
   const role = account && !account.incomplete ? account.role : null;
-  const club = role === "club";                        // ses trois pages de tous les jours sont aussi dans la barre
 
   // Une seule action principale pour chacun : un joueur suit ses candidatures, un club publie.
   if (account?.incomplete) add(t("Terminer mon profil"), keepReturn("mon-parcours.html"), "main");
@@ -49,22 +48,22 @@ export function siteLinks({ account, sports = [], currentSport, keepReturn = ide
     add(t("Signalements"), "admin.html#reports-title");
     add(t("Comptes"), "admin.html#accounts-title");
   }
-  if (role === "player") add(t("Mon CV sportif"), "mon-parcours.html", "menu");
+  if (role === "player") add(t("Mon CV sportif"), "mon-parcours.html", "menu", "", true);
   if (role === "club") {
-    add(t("Mes annonces"), "club.html", "menu", t("Voir les candidatures"), club);
+    add(t("Mes annonces"), "club.html", "menu", t("Voir les candidatures"), true);
     add(t("Voir ma page"), "fiche-club.html", "search", t("Présentation"));
     add(t("Vérification du club"), "profil.html#club_contact_name");
   }
   if (role === "player" || role === "club") {
-    add(t("Mon espace équipe"), "equipes.html", "menu", "", club);
-    add(t("Messagerie privée"), "messages.html", "menu", t("Messages privés chat conversations"), club);
+    add(t("Mon espace équipe"), "equipes.html", "menu", "", true);
+    add(t("Messagerie privée"), "messages.html", "menu", t("Messages privés chat conversations"), true);
     add(t("Invitations"), "equipes.html#invitations");
     add(t("Calendrier"), "equipes.html#calendrier", "search", t("Agenda matchs entraînements présences scores résultats buteurs passes FFF"));
     add(t("Compositions"), "equipes.html#composition", "search", t("Line-up tactiques titulaires remplaçants convocations"));
     add(t("Discussion de groupe"), "equipes.html#groupe", "search", t("Chat équipe messages du groupe"));
   }
   if (account) {
-    add(t("Mes favoris"), "offres.html?favoris=1", "menu");
+    add(t("Mes favoris"), "offres.html?favoris=1", "menu", "", role === "player");
     add(t("Adresse e-mail"), "profil.html#email-form", "search", t("Changer d’adresse"));
     add(t("Changer de mot de passe"), "profil.html#password-form");
     if (account.role !== "admin") add(t("Alertes par e-mail"), "profil.html#alerts-form");

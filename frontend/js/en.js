@@ -385,6 +385,7 @@ export const EN = {
   "Toutes les offres": "All openings",
   "Mes candidatures": "My applications",
   "Mes annonces": "My openings",
+  "Mes pages": "My pages",
   "Mon profil": "My profile",
   "Se connecter": "Log in",
   "Se déconnecter": "Log out",
