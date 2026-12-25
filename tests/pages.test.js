@@ -38,3 +38,10 @@ test('le menu s’affiche aussi sans compte : aucune de ses parties n’est rés
   assert.ok(!read('js/layout.js').includes('members-only'));
   assert.doesNotMatch(read('css/base.css'), /html:not\(\.member\) #site-header/);
 });
+
+test('bouton de langue : un drapeau pour chaque langue, et son nom en toutes lettres pour les lecteurs d’écran', () => {
+  const button = read('js/layout.js').match(/const languageButton = [\s\S]*?;\n/)[0];
+  assert.match(button, /img\/drapeau-/);
+  assert.match(button, /"aria-label": language/);
+  for (const code of ['fr', 'en']) assert.match(read(`img/drapeau-${code}.svg`), /^<svg /);
+});

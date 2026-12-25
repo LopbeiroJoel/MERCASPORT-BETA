@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : un drapeau pour changer de langue
+
+- **Ce qui change :** en haut de page, un drapeau remplace « English » et « Français ». Il montre la langue proposée : le drapeau britannique quand le site est en français, le drapeau français quand il est en anglais.
+- **Pour essayer :** clique sur le drapeau, puis clique encore pour revenir. Le nom de la langue s'affiche au survol.
+- **Dans le code :** `languageButton` dans `frontend/js/layout.js`, et deux dessins, `drapeau-fr.svg` et `drapeau-en.svg`, dans `frontend/img`. Ce ne sont pas des emojis : `docs/style.md` les évite, et Windows n'affiche pas les emojis de drapeaux.
+
 ### 25 décembre 2026 : « Accueil » en premier dans le menu
 
 - **Ce qui change :** dans les trois traits, « Accueil » est le premier lien sous les sports, avec ou sans compte. Avant, il venait après « Inscription », ou après les liens du compte.
@@ -149,7 +155,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 | Étape 5 : alertes | un e-mail au club pour une candidature, au joueur pour une réponse | réponds à une candidature, puis regarde le terminal |
 | Étape 4 : données personnelles | pages légales, télécharger ses données, supprimer son compte, joueurs dès 18 ans | « Profil », en bas de la page |
 | Étape 3 : vérifier les clubs | un admin valide les clubs, lit les signalements, retire une annonce, bloque un compte | compte admin, « Administration » |
-| Anglais | tout le site en deux langues | le bouton « English » |
+| Anglais | tout le site en deux langues | le drapeau, en haut de page |
 | Étape 2 : e-mails et compte | confirmer son adresse, mot de passe oublié, changer d'e-mail ou de mot de passe | « Mot de passe oublié » : le lien est dans le terminal |
 | Étape 1 | plus de mentions de l'école, des clubs inventés dans la démo | le bas de page |
 | Multisport | football, basket, volley, handball, avec un terrain par sport | les onglets du haut |
@@ -447,7 +453,7 @@ Une fois connecté, l'onglet, le menu, l'accueil, les filtres et les formulaires
 
 ## Français et anglais
 
-Le site s'affiche dans la langue du navigateur. Le bouton du menu (« English » ou « Français ») permet de changer.
+Le site s'affiche dans la langue du navigateur. Le drapeau en haut de page permet de changer : c'est celui de la langue proposée.
 Le français est écrit dans les pages et dans le code ; l'anglais est dans `frontend/js/en.js`.
 
 Pour ajouter un texte :

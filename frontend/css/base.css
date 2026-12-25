@@ -179,7 +179,8 @@ form + p { margin-top: 1.5rem; }
 .header-inner :is(a:not(.button, .wordmark), .link-button):hover { border-color: var(--ligne); }
 .header-inner a[aria-current="page"] { border-color: var(--chasuble); }
 .header-actions a { font-weight: 680; }
-.language .short { display: none; }
+.language { min-width: 2.75rem; justify-content: center; }
+.language img { border-radius: 2px; box-shadow: 0 0 0 1px var(--ligne); }   /* le trait sépare le blanc du drapeau de celui de la page */
 
 /* La liste s'ouvre sous les trois traits sans déplacer le logo ni les onglets des sports. */
 .menu-anchor { position: relative; }
@@ -238,9 +239,6 @@ form + p { margin-top: 1.5rem; }
   .header-actions, .header-account { font-size: 0.935rem; }
   .header-actions { gap: 1rem; }
   .account-link:empty { width: 5.75rem; }
-  .language { min-width: 2.75rem; justify-content: center; }
-  .language span { display: none; }
-  .language .short { display: inline; }
 }
 @media (max-width: 24rem) {
   .header-inner { column-gap: 0.25rem; }

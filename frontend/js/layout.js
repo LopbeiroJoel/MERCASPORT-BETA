@@ -66,11 +66,12 @@ function drawHeader() {
   }, el("span", { "aria-hidden": "true" }));
   menuFrom(toggle, menu);
 
-  // Le bouton est écrit dans la langue proposée.
+  // Le drapeau est celui de la langue proposée. Son nom s'affiche au survol, et les lecteurs d'écran le lisent.
+  const other = lang === "fr" ? "en" : "fr";
   const language = lang === "fr" ? "English" : "Français";
   const languageButton = el("button", { type: "button", class: "link-button language", onclick: switchLanguage,
-    lang: lang === "fr" ? "en" : "fr", "aria-label": language },
-    el("span", {}, language), el("span", { class: "short" }, lang === "fr" ? "EN" : "FR"));
+    lang: other, title: language, "aria-label": language },
+    el("img", { src: `img/drapeau-${other}.svg`, alt: "", width: "30", height: "20" }));
   const sportsLine = el("div", { class: "wrap header-sports" },
     el("nav", { class: "tabs", "aria-label": "Sports" }, tabList));
   document.getElementById("site-header").replaceChildren(
