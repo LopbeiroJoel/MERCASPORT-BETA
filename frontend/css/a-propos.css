@@ -1,37 +1,45 @@
+/* « Qui sommes-nous ? ». Cette page se passe de pages.css : tout ce qui lui est propre est ici. */
+
+/* ----- Les textes ----- */
+
 .wrap.about { max-width: 62.5rem; }
 .about section + section {
-  margin-top: clamp(2rem, 5vw, 3rem);
+  margin-top: clamp(2rem, 5vw, 3rem); padding-top: clamp(2rem, 5vw, 3rem);
   border-top: 1px solid var(--ligne);
-  padding-top: clamp(2rem, 5vw, 3rem);
 }
-.about p, .about details { max-width: 72ch; line-height: 1.75; }
 .about h1 { font-size: clamp(2rem, 5.5vw, 4.4rem); }
 .about h1 span { display: block; color: var(--gazon); }
 .about h2 { margin-bottom: 1.75rem; }
 .about h3 { margin-bottom: 0.75rem; }
-.about .about-lead { max-width: 56ch; line-height: 1.6; font-size: clamp(1.05rem, 2vw, 1.25rem); }
+.about p, .about details { max-width: 72ch; line-height: 1.75; }
+.about .about-lead { max-width: 56ch; font-size: clamp(1.05rem, 2vw, 1.25rem); line-height: 1.6; }
 .about-opening .button { margin-top: 0.75rem; }
+/* Pour les joueurs à gauche, pour les clubs à droite. */
 .about-use { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1.5rem, 6vw, 4rem); }
-.about-use a, .about summary { font-weight: 620; }
-.about summary { width: fit-content; color: var(--gazon); padding-block: 0.5rem; cursor: pointer; }
+.about-use a { font-weight: 620; }
+.about summary { width: fit-content; padding-block: 0.5rem; color: var(--gazon); font-weight: 620; cursor: pointer; }
 .about details ul { list-style: disc; padding-left: 1.25rem; }
 .about li + li { margin-top: 0.6rem; }
+
+/* ----- Les fondateurs ----- */
+
 .founders-portraits {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
   max-width: 37.5rem; margin-bottom: 2rem;
 }
-.founders-portraits figure { text-align: center; margin: 0; }
+.founders-portraits figure { margin: 0; text-align: center; }
+.founders-portraits figcaption { margin-top: 0.75rem; font-weight: 620; }
+.founders-portraits span { display: block; color: var(--encre-douce); font-size: 0.875rem; font-weight: 400; }
 .founder-photo {
-  position: relative; overflow: hidden; width: min(100%, 6.25rem); aspect-ratio: 1;
-  margin-inline: auto; border-radius: var(--rayon); background: var(--fond-doux);
+  position: relative; width: min(100%, 6.25rem); aspect-ratio: 1; margin-inline: auto;
+  overflow: hidden; border-radius: var(--rayon); background: var(--fond-doux);
 }
 .founder-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Cadrage des deux photos verticales conservé depuis la première version. */
 .founder-photo.portrait img {
   position: absolute; left: 50%; top: 50%; width: 132%; height: auto; transform: translate(-50%, -53.65%);
 }
-.founders-portraits figcaption { margin-top: 0.75rem; font-weight: 620; }
-.founders-portraits span { display: block; font-size: 0.875rem; font-weight: 400; color: var(--encre-douce); }
+
 @media (max-width: 40rem) {
   .about-use { grid-template-columns: 1fr; }
   .founders-portraits { gap: 0.75rem; font-size: 0.875rem; }

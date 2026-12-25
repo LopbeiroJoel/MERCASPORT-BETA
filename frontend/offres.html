@@ -14,37 +14,37 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
-  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+<header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
     <div class="wrap section">
       <!-- La même page montre toutes les offres ou les favoris (offres.html?favoris=1) : un seul des deux titres s'affiche. -->
       <h1><span class="offers-title">Les offres</span><span class="favorites-title">Mes favoris</span></h1>
       <form id="filters" class="filters" role="search">
-      <div class="field">
-        <label for="q">Recherche</label>
-        <input id="q" name="q" type="search" placeholder="Club, mot-clé">
-      </div>
-      <div class="field">
-        <label for="sport">Sport</label>
-        <select id="sport" name="sport"><option value="">Tous les sports</option></select>
-      </div>
-      <div class="field">
-        <label for="position">Poste</label>
-        <select id="position" name="position" ><option value="">Tous les postes</option></select>
-      </div>
-      <div class="field">
-        <label for="division">Division</label>
-        <select id="division" name="division" ><option value="">Toutes</option></select>
-      </div>
-      <div class="field">
-        <label for="team">Équipe</label>
-        <select id="team" name="team"><option value="">Toutes</option><option value="women">Féminine</option><option value="men">Masculine</option><option value="mixed">Mixte</option></select>
-      </div>
-      <div class="field">
-        <label for="city">Ville</label>
-        <input id="city" name="city" type="text" placeholder="Colmar">
-      </div>
+        <div class="field">
+          <label for="q">Recherche</label>
+          <input id="q" name="q" type="search" placeholder="Club, mot-clé">
+        </div>
+        <div class="field">
+          <label for="sport">Sport</label>
+          <select id="sport" name="sport"><option value="">Tous les sports</option></select>
+        </div>
+        <div class="field">
+          <label for="position">Poste</label>
+          <select id="position" name="position"><option value="">Tous les postes</option></select>
+        </div>
+        <div class="field">
+          <label for="division">Division</label>
+          <select id="division" name="division"><option value="">Toutes</option></select>
+        </div>
+        <div class="field">
+          <label for="team">Équipe</label>
+          <select id="team" name="team"><option value="">Toutes</option><option value="women">Féminine</option><option value="men">Masculine</option><option value="mixed">Mixte</option></select>
+        </div>
+        <div class="field">
+          <label for="city">Ville</label>
+          <input id="city" name="city" type="text" placeholder="Colmar">
+        </div>
         <button class="button" type="submit">Rechercher</button>
       </form>
       <p id="sports-status" role="alert" hidden></p> <!-- seulement si la liste des sports n'arrive pas -->

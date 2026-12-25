@@ -14,7 +14,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
-  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+<header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
     <div class="wrap section narrow">
@@ -24,39 +24,39 @@
       <form id="form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
         <div class="field-row">
-        <div class="field">
-          <label for="sport_code">Sport</label>
-          <select id="sport_code" name="sport_code" required><option value="">Choisir</option></select>
-        </div>
-        <div class="field">
-          <label for="team_kind">Équipe</label>
-          <select id="team_kind" name="team_kind" required><option value="">Choisir</option><option value="women">Féminine</option><option value="men">Masculine</option><option value="mixed">Mixte</option></select>
-        </div>
+          <div class="field">
+            <label for="sport_code">Sport</label>
+            <select id="sport_code" name="sport_code" required><option value="">Choisir</option></select>
+          </div>
+          <div class="field">
+            <label for="team_kind">Équipe</label>
+            <select id="team_kind" name="team_kind" required><option value="">Choisir</option><option value="women">Féminine</option><option value="men">Masculine</option><option value="mixed">Mixte</option></select>
+          </div>
         </div>
         <div class="field-row wide">
-      <div class="field">
-        <label for="position_code">Poste recherché</label>
-        <select id="position_code" name="position_code" required><option value="">Choisir</option></select>
-      </div>
-      <div class="field">
-        <label for="division">Division de l’équipe</label>
-        <select id="division" name="division" required><option value="">Choisir</option></select>
-      </div>
-      <div class="field">
-        <label for="foot">Pied fort</label>
-        <select id="foot" name="foot" ><option value="">Peu importe</option><option>Droit</option><option>Gauche</option><option>Deux pieds</option></select>
-      </div>
+          <div class="field">
+            <label for="position_code">Poste recherché</label>
+            <select id="position_code" name="position_code" required><option value="">Choisir</option></select>
+          </div>
+          <div class="field">
+            <label for="division">Division de l’équipe</label>
+            <select id="division" name="division" required><option value="">Choisir</option></select>
+          </div>
+          <div class="field">
+            <label for="foot">Pied fort</label>
+            <select id="foot" name="foot"><option value="">Peu importe</option><option>Droit</option><option>Gauche</option><option>Deux pieds</option></select>
+          </div>
         </div>
-      <div class="field">
-        <label for="title">Titre</label>
-        <input id="title" name="title" aria-describedby="title-hint" type="text" minlength="5" maxlength="120" required>
-        <small id="title-hint">Par exemple : Pivot pour l’équipe R2.</small>
-      </div>
-      <div class="field">
-        <label for="description">Description</label>
-        <textarea id="description" name="description" aria-describedby="description-hint" rows="10" minlength="30" maxlength="3000" required></textarea>
-        <small id="description-hint">Le profil recherché, les jours d’entraînement, l’ambiance du groupe.</small>
-      </div>
+        <div class="field">
+          <label for="title">Titre</label>
+          <input id="title" name="title" aria-describedby="title-hint" type="text" minlength="5" maxlength="120" required>
+          <small id="title-hint">Par exemple : Pivot pour l’équipe R2.</small>
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" aria-describedby="description-hint" rows="10" minlength="30" maxlength="3000" required></textarea>
+          <small id="description-hint">Le profil recherché, les jours d’entraînement, l’ambiance du groupe.</small>
+        </div>
         <p id="note">Ton annonce se ferme au bout de 60 jours. Tu pourras la rouvrir depuis « Mes annonces ».</p>
         <div class="actions">
           <button class="button" type="submit">Publier l’annonce</button>

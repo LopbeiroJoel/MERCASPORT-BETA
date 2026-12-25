@@ -36,6 +36,13 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : les styles et les pages, plus faciles à lire
+
+- **Ce qui change :** rien à l'écran. C'est la dernière partie de la remise au propre, après le serveur et les scripts. Les fichiers de styles (couleurs, tailles, mise en page) sont rangés par parties, avec un titre pour chacune. Les règles qui tenaient sur une ligne interminable sont écrites sur plusieurs lignes. Celles qui ne servaient plus sont retirées, et celles écrites deux fois ne le sont plus qu'une. Les pages HTML sont alignées. Pour vérifier, un navigateur a de nouveau ouvert toutes les pages et refait tous les gestes : 1 681 écrans comparés, dont 1 268 aussi image par image.
+- **Pour essayer :** recharge la page dans ton navigateur : tout est comme avant.
+- **Dans le code :** chaque fichier de `frontend/css/` commence par dire ce qu'il contient. En haut de `base.css`, quatre nouvelles variables remplacent des couleurs recopiées : `--bord` (le bord d'un champ), `--chasuble-vide`, `--tonte` (la bande d'herbe foncée du football) et `--ombre`. En haut de `pages.css`, la première partie réunit ce que plusieurs pages partagent (`actions`, `prose`, `facts`, `field-row`).
+- **Trouvé en relisant :** deux défauts plus anciens, sans rapport avec cette remise au propre. Ils ne sont pas corrigés ici, mais notés dans `A-FAIRE.md` : la couleur de l'interrupteur « Me prévenir par e-mail » (étape 7), et un fichier qui manquerait au serveur une fois en ligne (étape 8).
+
 ### 25 décembre 2026 : les scripts des pages, plus faciles à lire
 
 - **Ce qui change :** rien à l'écran. Après le serveur, tous les scripts des pages ont été relus. Les outils recopiés d'une page à l'autre sont écrits une seule fois. Les deux plus longs scripts, le CV et l'espace équipe, sont découpés en fichiers plus courts. Pour vérifier, un navigateur a ouvert toutes les pages et refait les gestes des joueurs, des clubs et de l'admin, avec les anciens scripts et avec les nouveaux : 1 681 écrans comparés, en français et en anglais, sur ordinateur et sur téléphone.
@@ -288,8 +295,8 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les liens du haut de page et du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
 | La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
 | Le dessin des terrains et la place des postes | `frontend/js/courts.js`, et `frontend/js/sport-tile.js` pour les tuiles des sports |
-| Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
-| La mise en page des terrains et des listes | `frontend/css/pages.css` |
+| Les couleurs du site et de chaque sport, la police, les boutons, les champs, le haut et le bas de page | `frontend/css/base.css` |
+| Les styles d'une page | `frontend/css/pages.css` (l'accueil, les terrains, les listes et la plupart des pages). Quelques-unes ont leur fichier : `inscription.css`, `parcours.css` (le CV), `teams.css` et `lineups.css` (l'espace équipe), `messages.css`, `a-propos.css` |
 | La page d'entrée, pour une personne sans compte | la première partie de `frontend/index.html`, `frontend/js/accueil.js` |
 | La fermeture du site aux visiteurs | `closePage` dans `frontend/js/layout.js`, `requireLogin` dans `backend/auth.js` |
 | Une page | `frontend/<page>.html` et `frontend/js/<page>.js` (`accueil.js` pour `index.html`) |

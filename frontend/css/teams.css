@@ -1,30 +1,44 @@
-/* L'espace reprend les champs, les listes et les actions des pages club et profil. */
+/* « Mon espace équipe ». Il reprend les champs, les listes et les actions des autres pages. */
+
 .team-space { overflow-wrap: anywhere; }
 .team-picker, .team-form, .team-row, .team-tabs {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem;
 }
+
+/* ----- Choisir une équipe, ou en créer une ----- */
+
 .team-picker { align-items: baseline; margin-bottom: 1.75rem; }
 .team-picker > .field { width: min(100%, 28rem); }
 .team-picker > details { max-width: 100%; margin-left: auto; }
 .team-picker > details[open] { flex-basis: 100%; }
-.team-picker summary { min-height: 2.75rem; display: list-item; padding-block: 0.5rem; }
-.team-form { align-items: end; margin-block: 1rem; max-width: 48rem; }
-.team-form .form-error { width: 100%; margin: 0; }
+.team-picker summary { display: list-item; min-height: 2.75rem; padding-block: 0.5rem; }
+
+/* ----- Un petit formulaire, sur une ligne ----- */
+
+.team-form { align-items: end; max-width: 48rem; margin-block: 1rem; }
 .team-form .field { flex: 1 1 13rem; }
 .team-picker .field, .team-form .field { min-width: 0; margin-bottom: 0; }
 .team-form > .button { min-height: 2.9rem; padding-block: 0.5rem; }
-.team-tabs { gap: 0.25rem 1.5rem; border-bottom: 1px solid var(--ligne); margin-bottom: 2rem; }
+.team-form .form-error { width: 100%; margin: 0; }
+
+/* ----- Les onglets de l'espace, et leur contenu ----- */
+
+.team-tabs { gap: 0.25rem 1.5rem; margin-bottom: 2rem; border-bottom: 1px solid var(--ligne); }
 .team-tabs a {
-  padding-block: 0.6rem; color: var(--encre); font-weight: 620;
-  text-decoration: none; border-bottom: 3px solid transparent;
+  padding-block: 0.6rem; border-bottom: 3px solid transparent;
+  color: var(--encre); font-weight: 620; text-decoration: none;
 }
 .team-tabs a:hover { border-color: var(--ligne); }
 .team-tabs a[aria-current="page"] { border-color: var(--chasuble); }
 .team-panel { margin-top: 1rem; }
-.team-list { border-top: 2px solid var(--encre); margin-bottom: 1.5rem; }
-.team-row { padding-block: 0.85rem; justify-content: space-between; border-bottom: 1px solid var(--ligne); }
+
+/* ----- Les listes : l'effectif, les invitations, les demandes, les liens ----- */
+
+.team-list { margin-bottom: 1.5rem; border-top: 2px solid var(--encre); }
+.team-row { justify-content: space-between; padding-block: 0.85rem; border-bottom: 1px solid var(--ligne); }
 .team-row > div > span { display: block; color: var(--encre-douce); }
 .team-row .link-button { min-height: 2.75rem; }
+
 @media (max-width: 40rem) {
   .team-picker { gap: 0.4rem 1rem; }
   .team-picker > .field { width: 100%; }

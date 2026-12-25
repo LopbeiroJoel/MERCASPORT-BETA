@@ -1,124 +1,97 @@
+/* La convocation et la composition d'un match, dans « Mon espace équipe » (js/convocations.js et js/lineups.js). */
+
 /* Le message sous les deux boutons, « Enregistrer le brouillon » et « Partager », ne les touche pas. */
 .team-panel .actions + .form-error { margin-top: 1rem; }
 
-/* Au football, « Convocation » et « Composition » sont des h3. Leurs petits titres, des h4, gardent la même écriture. */
-:is(.convocation, .lineup-layout) h4 { font-size: 1.15rem; font-stretch: 118%; font-weight: 780; line-height: 1.1; letter-spacing: -0.01em; }
+/* Au football, « Convocation » et « Composition » sont des h3. Leurs petits titres, des h4, ont la même écriture. */
+:is(.convocation, .lineup-layout) h4 {
+  font-size: 1.15rem; font-stretch: 118%; font-weight: 780; letter-spacing: -0.01em; line-height: 1.1;
+}
 
-/* ----- La convocation (football) ----- */
-/* Une ligne par joueur : toute la ligne coche la case. Sur téléphone, le poste passe sous le nom. */
-.convocation-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  column-gap: 2.5rem;
-  border-top: 2px solid var(--encre);
-  margin-bottom: 1rem;
-}
-.convocation-list label {
-  display: grid;
-  grid-template-columns: 1.2rem minmax(0, 1fr) auto 6.5rem;
-  align-items: center;
-  gap: 0 0.75rem;
-  min-height: 2.75rem;
-  padding-block: 0.45rem;
-  border-bottom: 1px solid var(--ligne);
-  cursor: pointer;
-}
-.convocation-list input { accent-color: var(--gazon); width: 1.2rem; height: 1.2rem; margin: 0; }
-.convocation-list strong { font-weight: 620; }
-.convocation-list span:not(.status) { color: var(--encre-douce); }
-.convocation-list span:last-child { text-align: right; }
+/* ----- La convocation, pour le staff ----- */
+
 .convocation-head { margin: 2rem 0 0.5rem; }
 .convocation-head h3 { margin: 0; }
 .convocation-fields { align-items: start; }
-.convocation-fields textarea { display: block; min-height: 2.9rem; line-height: 1.4; field-sizing: content; }   /* grandit avec le texte */
-/* L'écran du joueur : une colonne, pour lire l'heure et le lieu d'un coup d'œil. */
-.convocation { max-width: 34rem; }
-.convocation h4 { margin: 1.5rem 0 0.6rem; }
-.convocation .facts { margin-bottom: 1.5rem; }
-.convocation .facts dd > span { display: inline-block; text-align: left; white-space: pre-line; }   /* un long message garde ses lignes */
-.convocation-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
-/* La réponse choisie remplit son rectangle : vert pour « Présent », rouge pour « Absent ». */
-.convocation-answer .button[aria-pressed="true"] { background: var(--gazon); border-color: var(--gazon); color: #fff; }
-.convocation-answer .button[aria-pressed="true"][value="NOT_COMING"] { background: var(--rouge); border-color: var(--rouge); }
-@media (max-width: 40rem) {
+.convocation-fields textarea {
+  display: block; min-height: 2.9rem; line-height: 1.4;
+  field-sizing: content;   /* le champ grandit avec le texte */
+}
+/* Une ligne par joueur : toute la ligne coche la case. */
+.convocation-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); column-gap: 2.5rem;
+  margin-bottom: 1rem; border-top: 2px solid var(--encre);
+}
+.convocation-list label {
+  display: grid; grid-template-columns: 1.2rem minmax(0, 1fr) auto 6.5rem; align-items: center;
+  gap: 0 0.75rem; min-height: 2.75rem; padding-block: 0.45rem;
+  border-bottom: 1px solid var(--ligne); cursor: pointer;
+}
+.convocation-list input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--gazon); }
+.convocation-list strong { font-weight: 620; }
+.convocation-list span:not(.status) { color: var(--encre-douce); }
+.convocation-list span:last-child { text-align: right; }
+@media (max-width: 40rem) {   /* le poste passe sous le nom */
   .convocation-list label { grid-template-columns: 1.2rem minmax(0, 1fr) auto; }
   .convocation-list :is(input, span:last-child) { grid-row: 1 / span 2; }
   .convocation-list strong + span { grid-area: 2 / 2; }
 }
 
-/* ----- La composition ----- */
-/* La feuille garde le sens de lecture du téléphone, attaque vers le haut. */
+/* ----- La convocation, pour le joueur : une colonne, pour lire l'heure et le lieu d'un coup d'œil ----- */
+
+.convocation { max-width: 34rem; }
+.convocation h4 { margin: 1.5rem 0 0.6rem; }
+.convocation .facts { margin-bottom: 1.5rem; }
+/* Un long message garde ses lignes. */
+.convocation .facts dd > span { display: inline-block; text-align: left; white-space: pre-line; }
+.convocation-answer { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.5rem; }
+/* La réponse choisie remplit son rectangle : vert pour « Présent », rouge pour « Absent ». */
+.convocation-answer .button[aria-pressed="true"] { background: var(--gazon); border-color: var(--gazon); color: #fff; }
+.convocation-answer .button[aria-pressed="true"][value="NOT_COMING"] {
+  background: var(--rouge); border-color: var(--rouge);
+}
+
+/* ----- La composition : les listes de joueurs à gauche, la feuille de match à droite ----- */
+
 .lineup-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 1.5rem 2.5rem;
-  align-items: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; gap: 1.5rem 2.5rem;
   container-type: inline-size;
 }
 .lineup-layout form { min-width: 0; }
 .lineup-layout :is(h3, h4) { margin: 0 0 0.9rem; }
 .lineup-layout .form-error span { display: block; }   /* un titulaire absent par ligne */
 .lineup-starters, .lineup-bench {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  column-gap: 1rem;
-  margin-bottom: 1rem;
-  overflow-wrap: anywhere;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); column-gap: 1rem;
+  margin-bottom: 1rem; overflow-wrap: anywhere;
 }
-.lineup-starters .field { min-width: 0; align-self: end; }
+.lineup-starters .field { align-self: end; min-width: 0; }
 .lineup-starters strong { display: block; }
 .lineup-bench { row-gap: 0.75rem; margin-bottom: 1.5rem; }
+
+/* La feuille garde le sens de lecture du téléphone : l'attaque vers le haut. */
 .lineup-court {
-  position: sticky;
-  top: 1rem;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  container-type: inline-size;
-  background: var(--terrain);
-  color: var(--texte-sol);
+  position: sticky; top: 1rem; width: 100%; aspect-ratio: 4 / 5; container-type: inline-size;
+  background: var(--terrain); color: var(--texte-sol);
 }
 .lineup-court[data-sport="football"] {
-  background: repeating-linear-gradient(0deg, #1c734a 0 7.15%, #196843 7.15% 14.3%);
+  background: repeating-linear-gradient(0deg, var(--sol) 0 7.15%, var(--tonte) 7.15% 14.3%);
 }
 .lineup-court:is([data-sport="basket"], [data-sport="volley"]) { aspect-ratio: 1; }
-.lineup-court li {
-  position: absolute;
-  translate: -50% 50%;
-  width: 19%;
-  text-align: center;
-}
-.lineup-court li > :is(button, span) {
-  display: grid;
-  justify-items: center;
-  width: 100%;
-  gap: 0.25rem;
-  font: inherit;
-}
-.lineup-court button {
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  color: inherit;
-  background: none;
-}
-.lineup-court button:focus-visible { outline-color: var(--texte-sol); }
+/* Un poste : un bouton pour le staff, un texte pour le joueur. */
+.lineup-court li { position: absolute; translate: -50% 50%; width: 19%; text-align: center; }
+.lineup-court li > :is(button, span) { display: grid; justify-items: center; gap: 0.25rem; width: 100%; font: inherit; }
+.lineup-court button { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .lineup-court button:hover .lineup-name { text-decoration: underline; }
+.lineup-court button:focus-visible { outline-color: var(--texte-sol); }
 .lineup-court .bib {
-  width: clamp(1.7rem, 10cqw, 3rem);
-  height: clamp(1.8rem, 10.5cqw, 3.1rem);
+  width: clamp(1.7rem, 10cqw, 3rem); height: clamp(1.8rem, 10.5cqw, 3.1rem); padding-top: 1.8cqw;
   font-size: clamp(0.65rem, 3cqw, 0.95rem);
-  padding-top: 1.8cqw;
 }
 .lineup-court .empty .bib { opacity: 0.5; }
+/* Un nom trop long finit par « … ». */
 .lineup-name {
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: clamp(0.75rem, 3cqw, 0.95rem);
-  font-weight: 680;
-  line-height: 1.2;
+  min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: clamp(0.75rem, 3cqw, 0.95rem); font-weight: 680; line-height: 1.2;
 }
 @media (max-width: 48rem) {
   .lineup-layout { grid-template-columns: minmax(0, 1fr); }

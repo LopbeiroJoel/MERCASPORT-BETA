@@ -1,8 +1,13 @@
+/* Les messages : le bouton qui ouvre une discussion, la fenêtre de discussion, et la liste de la messagerie. */
+
+/* ----- Le bouton « Discuter » ----- */
+
 .button.chat-button {
-  display: inline-flex; gap: 0.55rem; align-items: center;
+  display: inline-flex; align-items: center; gap: 0.55rem;
   min-height: 2.75rem; padding: 0.45rem 0.85rem;
 }
 .ad-row .chat-button { margin-top: 0.65rem; }
+/* La bulle dessinée devant le texte : un rectangle, et sa pointe en bas à gauche. */
 .chat-button span {
   position: relative; width: 1.15rem; height: 0.9rem;
   border: 2px solid currentColor; border-radius: 0.3rem;
@@ -12,7 +17,9 @@
   border: 0.22rem solid transparent; border-left-color: currentColor;
 }
 
-/* La fenêtre native gère Échap, le clavier et le retour au bouton d'origine. */
+/* ----- La fenêtre de discussion ----- */
+
+/* Un <dialog> : le navigateur gère Échap, le clavier et le retour au bouton d'origine. */
 .chat-dialog {
   position: fixed; inset: auto 1.5rem 1.5rem auto;
   width: min(28rem, 100% - 3rem); height: min(36rem, 100dvh - 3rem);
@@ -22,47 +29,52 @@
 .chat-dialog[open] { display: grid; grid-template-rows: auto minmax(7rem, 1fr) auto; }
 .chat-dialog::backdrop { background: rgb(18 50 38 / 0.25); }
 .chat-dialog p { margin: 0; }
+.chat-dialog .link-button { min-height: 2.75rem; }
+
+/* En haut : avec qui on parle, sur la couleur du sport, et « Bloquer » ou « Partager le calendrier ». */
 .chat-dialog header {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 0.85rem 1rem; background: var(--sol); color: var(--texte-sol);
 }
+.chat-dialog header > div { min-width: 0; }
+.chat-dialog header > div:first-child { flex: 1; }
 .chat-dialog h2 { font-size: 1.2rem; }
 .chat-dialog header p { margin-top: 0.25rem; font-size: 0.9rem; }
-.chat-dialog .link-button { min-height: 2.75rem; }
-.chat-dialog header .link-button { color: inherit; outline-color: currentColor; }
+.chat-dialog header .link-button { max-width: 34%; color: inherit; outline-color: currentColor; }
+
+/* Au milieu : les messages. Les siens sont à droite, sur fond foncé. */
 .chat-history { overflow: auto; overflow-anchor: none; overscroll-behavior: contain; padding: 1rem; }
 .chat-history:focus-visible { outline-offset: -3px; }
-.chat-dialog.checking [role="log"], .chat-dialog.checking form { visibility: hidden; }
 .chat-message {
   width: fit-content; max-width: 88%; padding: 0.5rem 0.8rem;
-  background: var(--fond-doux); border-radius: var(--rayon) var(--rayon) var(--rayon) 0;
+  border-radius: var(--rayon) var(--rayon) var(--rayon) 0; background: var(--fond-doux);
 }
 .chat-message + .chat-message { margin-top: 0.75rem; }
 .chat-message.mine {
-  margin-left: auto; background: var(--encre); color: var(--fond);
-  border-radius: var(--rayon) var(--rayon) 0 var(--rayon);
+  margin-left: auto; border-radius: var(--rayon) var(--rayon) 0 var(--rayon);
+  background: var(--encre); color: var(--fond);
 }
 .chat-message small { display: block; font-weight: 620; }
 .chat-message time { margin-left: 0.25rem; font-weight: 400; }
 .chat-message p { white-space: pre-wrap; }
+.chat-message .link-button { margin-right: 0.6rem; color: inherit; font-size: 0.85rem; }
+.chat-message blockquote { margin: 0.5rem 0; padding-left: 0.6rem; border-left: 2px solid currentColor; }
+
+/* En bas : le message à écrire, et celui auquel il répond. */
 .chat-dialog form {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: end;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.75rem;
   padding: 1rem; border-top: 1px solid var(--ligne);
 }
-.chat-dialog .form-error { grid-column: 1 / -1; }
+.chat-dialog .form-error, .chat-reply { grid-column: 1 / -1; }
 .chat-dialog textarea { max-height: 25dvh; }
-.chat-dialog form[hidden], .chat-blocked .chat-respond { display: none; }
-.chat-dialog header > div { min-width: 0; }
-.chat-dialog header > div:first-child { flex: 1; }
-.chat-dialog header .link-button { max-width: 34%; }
-.chat-message .link-button { color: inherit; margin-right: 0.6rem; font-size: 0.85rem; }
-.chat-message blockquote { margin: 0.5rem 0; padding-left: 0.6rem; border-left: 2px solid currentColor; }
-.chat-reply { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.chat-reply { overflow-wrap: anywhere; }
 .chat-reply button { margin-left: 0.5rem; }
-.inbox-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
-.inbox-row > div { min-width: 0; overflow-wrap: anywhere; }
-.inbox-row .button { flex: none; }
-@media (max-width: 40rem) {
+
+.chat-blocked .chat-respond { display: none; }        /* une discussion bloquée : plus de « Répondre » */
+/* L'onglet était caché : au retour, on vérifie les droits avant de remontrer les messages. */
+.chat-dialog.checking :is([role="log"], form) { visibility: hidden; }
+
+@media (max-width: 40rem) {   /* toute la place, sur téléphone */
   .chat-dialog {
     inset: 0; margin: auto; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
     border: 0; border-radius: 0;
@@ -73,3 +85,9 @@
   .chat-dialog[open] { animation: chat-open 0.16s ease-out; }
   @keyframes chat-open { from { opacity: 0; transform: translateY(0.75rem); } }
 }
+
+/* ----- La messagerie privée : une ligne par discussion ----- */
+
+.inbox-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 0; }
+.inbox-row > div { min-width: 0; overflow-wrap: anywhere; }
+.inbox-row .button { flex: none; }

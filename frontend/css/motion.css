@@ -1,13 +1,16 @@
-/* Les transitions. Le code est dans js/motion.js et js/favoris.js.
-   Les mouvements sont dans « prefers-reduced-motion: no-preference » : une personne qui a demandé
-   moins d'animations dans son système voit le même site, sans mouvement. */
+/* Les éléments qui bougent quand on s'en sert. Le code est dans js/motion.js et js/favoris.js.
+   D'abord leur apparence, sans mouvement. Tous les mouvements sont à la fin, dans
+   « prefers-reduced-motion: no-preference » : une personne qui a demandé moins d'animations
+   dans son système voit le même site, sans mouvement. */
 
 /* ----- L'interrupteur ----- */
+
 .switch-line label { display: flex; align-items: center; gap: 0.8rem; font-weight: 620; cursor: pointer; }
 input[type="checkbox"].switch {
   appearance: none; position: relative; flex: none; width: 3.25rem; height: 1.85rem; margin: 0;
-  border-radius: 1rem; background: #7f958a; cursor: pointer;
+  border-radius: 1rem; background: var(--bord); cursor: pointer;
 }
+/* Le rond blanc est placé par ses deux bords, left et right : c'est ce qui lui permet de s'étirer. */
 .switch::before {
   content: ""; position: absolute; top: 0.25rem; left: 0.25rem; right: 1.65rem; height: 1.35rem;
   border-radius: 0.675rem; background: #fff;
@@ -18,39 +21,76 @@ input[type="checkbox"].switch {
 .switch:disabled { cursor: progress; }
 
 /* ----- Maintenir pour confirmer ----- */
-.hold { position: relative; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-.hold-fill { position: absolute; inset: 0; z-index: -1; background: #5f0d14; transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease-out; }
+
+/* Un appui long ne doit ni sélectionner le texte, ni ouvrir le menu du téléphone. */
+.hold {
+  position: relative; overflow: hidden; isolation: isolate;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+.hold-fill {
+  position: absolute; inset: 0; z-index: -1; background: #5f0d14;
+  transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease-out;
+}
 .holding .hold-fill { transform: scaleX(1); transition: transform var(--hold-time) linear; }
 .hold-hint { margin: 0.75rem 0 0; }
 
-/* ----- L'onglet glissant ----- */
-.tabs ul { position: relative; }
-.tabs a { position: relative; }
-.tab-slide { position: absolute; top: 0; bottom: 0; border-radius: var(--rayon) var(--rayon) 0 0; background: var(--sol); pointer-events: none; }
-.tabs a[aria-current="page"], .tabs a[aria-current="page"]:hover { background: none; }
+/* ----- La couleur qui glisse d'un onglet à l'autre ----- */
 
-/* ----- Le bouton qui devient une barre ----- */
-.button.sending { position: relative; color: transparent; opacity: 1; background: var(--ligne); border-color: var(--ligne); clip-path: inset(calc(50% - 0.25rem) 0 round 0.25rem); }
-.button.sending::after { content: ""; position: absolute; inset: -2px; background: var(--chasuble); transform: scaleX(0.6); transform-origin: left; }
+.tabs ul, .tabs a { position: relative; }
+.tab-slide {
+  position: absolute; top: 0; bottom: 0; border-radius: var(--rayon) var(--rayon) 0 0;
+  background: var(--sol); pointer-events: none;
+}
+
+/* ----- Le bouton qui devient une barre, le temps d'un envoi ----- */
+
+.button.sending {
+  position: relative; color: transparent; opacity: 1;
+  background: var(--ligne); border-color: var(--ligne);
+  clip-path: inset(calc(50% - 0.25rem) 0 round 0.25rem);
+}
+.button.sending::after {
+  content: ""; position: absolute; inset: -2px; background: var(--chasuble);
+  transform: scaleX(0.6); transform-origin: left;
+}
 .button.danger.sending::after { background: var(--rouge); }
 .button.sent::after { transform: scaleX(1); }
 
-/* ----- Le chargement ----- */
+/* ----- Le chargement d'une liste ----- */
+
 /* @property déclare --p comme un pourcentage : sans cela, le navigateur ne saurait pas l'animer. */
 @property --p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 .relay { position: relative; }
-.ghost > li { height: 5.6rem; background: linear-gradient(var(--fond-doux) 0 0) 0.5rem 50% / 3.6rem 1.7rem no-repeat, linear-gradient(var(--fond-doux) 0 0) 6.25rem 50% / 3rem 3.1rem no-repeat, linear-gradient(var(--fond-doux) 0 0) 10.5rem 38% / min(22rem, 45%) 1.1rem no-repeat, linear-gradient(var(--fond-doux) 0 0) 10.5rem 66% / min(13rem, 30%) 0.9rem no-repeat; }
+/* Une ligne vide, en attendant la vraie. Quatre rectangles : la division, le maillot, le titre et le club. */
+.ghost > li {
+  height: 5.6rem;
+  background:
+    linear-gradient(var(--fond-doux) 0 0) 0.5rem 50% / 3.6rem 1.7rem no-repeat,
+    linear-gradient(var(--fond-doux) 0 0) 6.25rem 50% / 3rem 3.1rem no-repeat,
+    linear-gradient(var(--fond-doux) 0 0) 10.5rem 38% / min(22rem, 45%) 1.1rem no-repeat,
+    linear-gradient(var(--fond-doux) 0 0) 10.5rem 66% / min(13rem, 30%) 0.9rem no-repeat;
+}
 .passing .ghost { position: absolute; inset: 0; overflow: hidden; background: var(--fond); }
 
-/* ----- La bulle ----- */
-.bubble { position: fixed; z-index: 5; left: 0; top: 0; max-width: 18rem; padding: 0.6rem 0.9rem; border-radius: var(--rayon); background: var(--encre); color: #fff; line-height: 1.4; pointer-events: none; visibility: hidden; transform-origin: 50% calc(100% + 1.4rem); }
+/* ----- La bulle au-dessus d'un poste ----- */
+
+.bubble {
+  position: fixed; z-index: 5; left: 0; top: 0; max-width: 18rem; padding: 0.6rem 0.9rem;
+  border-radius: var(--rayon); background: var(--encre); color: #fff; line-height: 1.4;
+  visibility: hidden; pointer-events: none; transform-origin: 50% calc(100% + 1.4rem);
+}
 .bubble.shown { visibility: visible; }
 .bubble p { margin: 0; }
 .bubble p + p { margin-top: 0.15rem; }
 
-/* ----- Le cœur ----- */
+/* ----- Le cœur des favoris ----- */
+
 .keep { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.heart { display: inline-flex; align-items: center; gap: 0.6rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem; border: 0; background: none; color: var(--encre); font: inherit; font-weight: 620; cursor: pointer; }
+.heart {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  min-width: 2.75rem; min-height: 2.75rem; padding: 0.5rem; border: 0;
+  background: none; color: var(--encre); font: inherit; font-weight: 620; cursor: pointer;
+}
 .heart svg { flex: none; width: 1.6rem; height: 1.6rem; overflow: visible; }
 .heart .glass { fill: none; stroke: var(--encre); stroke-width: 1.8; stroke-linejoin: round; }
 .heart .liquid { fill: var(--chasuble); transform: translateY(24px); }
@@ -58,10 +98,14 @@ input[type="checkbox"].switch {
 .heart:hover .glass { stroke-width: 2.4; }
 .ad-detail .heart { margin: -1rem 0 1.5rem -0.5rem; }
 
+/* ----- Tous les mouvements ----- */
+
 @media (prefers-reduced-motion: no-preference) {
-  a.button { transition: translate 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-  a.button .pull-text { display: inline-block; transition: translate 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-  a.button.pulled, a.button.pulled .pull-text { translate: var(--pull-x) var(--pull-y); transition-duration: 0.12s; transition-timing-function: ease-out; }
+  /* Le bouton suit un peu la souris, et son texte deux fois moins. */
+  a.button, a.button .pull-text { transition: translate 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  a.button .pull-text { display: inline-block; }
+  a.button.pulled, a.button.pulled .pull-text { transition-duration: 0.12s; transition-timing-function: ease-out; }
+  a.button.pulled { translate: var(--pull-x) var(--pull-y); }
   a.button.pulled .pull-text { translate: calc(var(--pull-x) * 0.45) calc(var(--pull-y) * 0.45); }
 
   /* L'interrupteur s'étire en glissant, dépasse un peu, puis retombe rond. */
@@ -81,35 +125,52 @@ input[type="checkbox"].switch {
     100% { left: 0.25rem; right: 1.65rem; }
   }
 
-  /* Le bord de devant met deux fois moins de temps que celui de derrière. */
+  /* L'onglet : le bord de devant met deux fois moins de temps que celui de derrière. */
   .tab-slide.to-right { transition: right 0.22s ease-out, left 0.46s cubic-bezier(0.5, 0, 0.2, 1), background 0.46s; }
   .tab-slide.to-left { transition: left 0.22s ease-out, right 0.46s cubic-bezier(0.5, 0, 0.2, 1), background 0.46s; }
 
+  /* Le menu sort des trois traits (menu-out), puis y rentre (menu-in). */
   .menu.open { animation: menu-out 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); }
   .menu.closing { animation: menu-in 0.2s ease-in forwards; }
-  @keyframes menu-out { from { clip-path: circle(0 at var(--from-x) -1.5rem); } to { clip-path: circle(140% at var(--from-x) -1.5rem); } }
-  @keyframes menu-in { from { clip-path: circle(110% at var(--from-x) -1.5rem); } to { clip-path: circle(0 at var(--from-x) -1.5rem); } }
+  @keyframes menu-out {
+    from { clip-path: circle(0 at var(--from-x) -1.5rem); }
+    to { clip-path: circle(140% at var(--from-x) -1.5rem); }
+  }
+  @keyframes menu-in {
+    from { clip-path: circle(110% at var(--from-x) -1.5rem); }
+    to { clip-path: circle(0 at var(--from-x) -1.5rem); }
+  }
 
+  /* La loupe se déroule en champ de texte. */
   .site-search input[role="combobox"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.12s 0.2s; }
   .site-search.open input[role="combobox"] { transition: clip-path 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.08s; }
 
+  /* Le bouton s'aplatit en barre, la barre se remplit, puis redevient un bouton. */
   .button.sending { animation: to-bar 0.24s ease-out; }
   .button.sending::after { transform: scaleX(0.94); animation: bar-fill 4s cubic-bezier(0.1, 0.7, 0.3, 1); }
   .button.sent { animation: to-button 0.3s 0.02s ease-out both; }
   .button.sent::after { transform: scaleX(1); animation: none; transition: transform 0.12s; }
   @keyframes to-bar { from { clip-path: inset(0 round var(--rayon)); background: var(--chasuble); } }
   @keyframes bar-fill { from { transform: scaleX(0); } }
-  @keyframes to-button { from { clip-path: inset(calc(50% - 0.25rem) 0 round 0.25rem); } to { clip-path: inset(0 round var(--rayon)); } }
+  @keyframes to-button {
+    from { clip-path: inset(calc(50% - 0.25rem) 0 round 0.25rem); }
+    to { clip-path: inset(0 round var(--rayon)); }
+  }
 
+  /* La liste : un reflet passe sur les lignes vides, puis les vraies lignes prennent leur place dans le même sens.
+     --p : où en est le reflet, de gauche à droite. */
   .relay.loading { animation: relay-wait 1.3s linear infinite; }
   .relay.passing { animation: relay-pass 0.65s ease-in-out; }
-  .loading .ghost { mask-image: linear-gradient(100deg, #000 calc(var(--p) - 25%), rgb(0 0 0 / 0.35) var(--p), #000 calc(var(--p) + 25%)); }
+  .loading .ghost {
+    mask-image: linear-gradient(100deg,
+      #000 calc(var(--p) - 25%), rgb(0 0 0 / 0.35) var(--p), #000 calc(var(--p) + 25%));
+  }
   .passing .ghost { mask-image: linear-gradient(100deg, transparent calc(var(--p) - 14%), #000 var(--p)); }
   .passing .ad-list:not(.ghost) { mask-image: linear-gradient(100deg, #000 calc(var(--p) - 14%), transparent var(--p)); }
   @keyframes relay-wait { from { --p: -25%; } to { --p: 125%; } }
   @keyframes relay-pass { from { --p: 0%; } to { --p: 114%; } }
 
-  /* Le niveau monte, dépasse un peu, puis se pose ; la surface ondule de moins en moins. */
+  /* Le cœur : le niveau monte, dépasse un peu, puis se pose ; la surface ondule de moins en moins. */
   .heart.moved .liquid { animation: heart-empty 0.45s ease-in; }
   .heart.moved[aria-pressed="true"] .liquid { animation: heart-fill 1.3s ease-out; }
   .heart.moved[aria-pressed="true"] svg { animation: heart-land 0.5s 0.35s ease-out; }

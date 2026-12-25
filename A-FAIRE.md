@@ -112,6 +112,7 @@ Dans l'ordre conseillé. Un commit par point.
 - [x] La convocation d'un match de football : le club coche les joueurs, donne le rendez-vous et envoie. Chaque convoqué répond, et la composition se fait parmi eux.
 - [ ] Une page d'erreur pour une adresse inconnue : le serveur renvoie aujourd'hui du JSON.
 - [ ] L'aperçu d'un lien partagé (titre, texte et image sur WhatsApp ou Instagram). Une annonce étant réservée aux inscrits, l'aperçu montre le site, pas l'annonce.
+- [ ] L'interrupteur « Me prévenir par e-mail » (page « Profil ») reste gris quand il est allumé, au lieu de passer au vert : dans `frontend/css/motion.css`, la règle `.switch:checked` est moins forte que celle du dessus.
 
 **Terminé quand** chaque point a ses tests, en français et en anglais, à 1280 px et 390 px.
 
@@ -122,6 +123,7 @@ Dans l'ordre conseillé. Un commit par point.
 - À partir de l'ouverture, ne plus modifier `schema.sql` pour une base existante : passer par des fichiers numérotés dans `database/migrations/`.
 - Programmer `npm run accounts:cleanup` chaque jour : il s'occupe des comptes inactifs et efface les empreintes d'essais, comme promis dans `confidentialite.html`.
 - Vérifier que les en-têtes de `vercel.json` arrivent bien sur le site en ligne (pages et API).
+- Choisir un mot de passe demande au serveur de lire `frontend/js/password-rules.mjs`, mais `vercel.json` laisse tout `frontend/` hors du serveur (`excludeFiles`) : l'inscription risque d'échouer en ligne. Ajouter ce fichier à `includeFiles`, puis essayer une inscription complète.
 - Vérifier les sauvegardes de la base, et essayer d'en restaurer une.
 - Dérouler tous les parcours sur Chrome, sur Safari et sur un vrai téléphone.
 

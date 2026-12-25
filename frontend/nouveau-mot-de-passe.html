@@ -14,7 +14,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Aller au contenu</a>
-  <header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
+<header id="site-header"></header> <!-- rempli par js/layout.js, le même menu sur toutes les pages -->
 
   <main id="main">
     <div class="wrap section narrow">
@@ -22,12 +22,12 @@
       <p id="status" role="status" hidden></p>
       <form id="form" method="post" novalidate hidden>
         <p class="form-error" role="alert" hidden></p>
-      <div class="field">
-        <label for="password">Nouveau mot de passe</label>
-        <input id="password" name="password" aria-describedby="password-hint sessions-hint" type="password" autocomplete="new-password" required>
-        <small id="password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
-        <small id="sessions-hint">Tous les appareils connectés à ton compte seront déconnectés.</small>
-      </div>
+        <div class="field">
+          <label for="password">Nouveau mot de passe</label>
+          <input id="password" name="password" aria-describedby="password-hint sessions-hint" type="password" autocomplete="new-password" required>
+          <small id="password-hint">Utilise 10 à 200 caractères avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Les espaces ne comptent pas comme caractères spéciaux.</small>
+          <small id="sessions-hint">Tous les appareils connectés à ton compte seront déconnectés.</small>
+        </div>
         <button class="button" type="submit">Enregistrer</button>
       </form>
       <p id="help" hidden><a href="mot-de-passe-oublie.html">Lien expiré ? En demander un nouveau</a></p>
