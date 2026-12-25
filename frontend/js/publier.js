@@ -2,12 +2,12 @@
 // Un seul formulaire pour les deux : un champ ajouté ici sert aux deux.
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { el, onSubmit, linkSport, plural, showFailure } from "./ui.js";
+import { byId, el, onSubmit, linkSport, plural, say, showFailure } from "./ui.js";
 
 const params = new URLSearchParams(location.search);
 const id = params.get("id");                           // l'annonce à modifier ; vide quand on publie
-const status = document.getElementById("status");
-const form = document.getElementById("form");
+const status = byId("status");
+const form = byId("form");
 const { sport_code, position_code, division, foot } = form.elements;
 
 // Le bon titre tout de suite : layout.js attend la réponse du serveur, on le charge donc après.
@@ -43,20 +43,16 @@ function newAd() {
   // Le club peut avoir plusieurs équipes. Les sports autorisés viennent du serveur.
   const allowed = account.profile.ad_sports;
   const available = layout.sports.filter(item => allowed.includes(item.code));
-  if (!available.length) {
-    status.textContent = t("Ton club ne peut publier dans aucun sport pour le moment.");
-    status.hidden = false;
-    return;
-  }
+  if (!available.length) return say(status, t("Ton club ne peut publier dans aucun sport pour le moment."));
   const requested = params.get("sport");
   const sport = available.length === 1 ? available[0].code : allowed.includes(requested) ? requested : "";
   showForm(available, sport, data => api("POST", "/ads", data));
 }
 
 async function editAd() {
-  status.textContent = t("Chargement de l’annonce…");
-  status.hidden = false;
-  const refuse = message => status.replaceChildren(message + " ", el("a", { href: "club.html" }, t("Retour à mes annonces")));
+  say(status, t("Chargement de l’annonce…"));
+  const refuse = message =>
+    status.replaceChildren(message + " ", el("a", { href: "club.html" }, t("Retour à mes annonces")));
   let ad, myAds;
   try {
     [ad, myAds] = await Promise.all([api("GET", "/ads/" + encodeURIComponent(id)), api("GET", "/my/ads")]);
@@ -70,16 +66,25 @@ async function editAd() {
   if (ad.closed_by_admin) return refuse(t("Cette annonce a été retirée par l’équipe de MercaSport."));
 
   // Le sport est affiché, mais bloqué : le serveur garde celui de l'annonce.
-  showForm(layout.sports.filter(item => item.code === ad.sport_code), ad.sport_code, data => api("PUT", "/ads/" + ad.id, data));
+  const itsSport = layout.sports.filter(item => item.code === ad.sport_code);
+  showForm(itsSport, ad.sport_code, data => api("PUT", "/ads/" + ad.id, data));
   sport_code.disabled = true;
-  for (const name of ["position_code", "division", "foot", "team_kind", "title", "description"]) form.elements[name].value = ad[name] ?? "";
+  for (const name of ["position_code", "division", "foot", "team_kind", "title", "description"]) {
+    form.elements[name].value = ad[name] ?? "";
+  }
+  explainEdit(ad, mine.total);
+}
 
-  document.getElementById("note").textContent = [
-    t("Le sport, la date de fin et la place dans la liste ne changent pas."),
-    mine.total ? t("Tu as déjà reçu {applications}. Chaque joueur concerné verra que l’annonce a été modifiée.", { applications: plural(mine.total, "candidature") }) : "",
-  ].join(" ").trim();
+// Autour du formulaire, ce qui change quand on modifie une annonce au lieu d'en publier une.
+function explainEdit(ad, applications) {
+  const lines = [t("Le sport, la date de fin et la place dans la liste ne changent pas.")];
+  if (applications) {
+    lines.push(t("Tu as déjà reçu {applications}. Chaque joueur concerné verra que l’annonce a été modifiée.",
+      { applications: plural(applications, "candidature") }));
+  }
+  byId("note").textContent = lines.join(" ");
   form.querySelector("[type=submit]").textContent = t("Enregistrer les changements");
-  const cancel = document.getElementById("cancel");
+  const cancel = byId("cancel");
   cancel.href = "offre.html?id=" + ad.id;
   cancel.hidden = false;
 }

@@ -36,6 +36,16 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : les scripts des pages, plus faciles à lire
+
+- **Ce qui change :** rien à l'écran. Après le serveur, tous les scripts des pages ont été relus. Les outils recopiés d'une page à l'autre sont écrits une seule fois. Les deux plus longs scripts, le CV et l'espace équipe, sont découpés en fichiers plus courts. Pour vérifier, un navigateur a ouvert toutes les pages et refait les gestes des joueurs, des clubs et de l'admin, avec les anciens scripts et avec les nouveaux : 1 681 écrans comparés, en français et en anglais, sur ordinateur et sur téléphone.
+- **Pour essayer :** recharge la page dans ton navigateur : tout marche comme avant.
+- **Dans le code :** douze nouveaux fichiers dans `frontend/js/`.
+  - Pour toutes les pages : `dom.js` (fabriquer un élément, un bouton, un champ), `forms.js` (envoyer un formulaire, signaler, retirer), `session.js` (la page à ouvrir après la connexion), `storage.js` (ce que le site note dans le navigateur). `ui.js` rassemble les trois premiers : une page y prend tous ses outils.
+  - Pour quelques pages : `draft.js` (le message commencé pour une annonce), `secret-link.js` (les liens privés), `sport-tile.js` (la tuile d'un sport), `preview.js` (le bandeau de la prévisualisation Vercel).
+  - Sortis de `mon-parcours.js` : `cv-form.js` (le formulaire du CV) et `cv-summary.js` (son aperçu).
+  - Sortis de `teams.js` : `team-invitations.js` (l'onglet « Invitations ») et `team-tools.js` (ce que les onglets ont en commun).
+
 ### 25 décembre 2026 : le code du serveur, plus facile à lire
 
 - **Ce qui change :** rien à l'écran. Tout le code du serveur a été relu. Ce qui était écrit à plusieurs endroits ne l'est plus qu'à un seul, les longues fonctions sont découpées en petites étapes qui ont un nom, et chaque fichier commence par dire à quoi il sert. Pour vérifier, 1 691 demandes ont été envoyées à l'ancien serveur et au nouveau : réponses et e-mails sont les mêmes.
@@ -121,7 +131,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
 - **Ce qui change :** pour retirer une annonce ou effacer la présentation d'un club, l'admin écrit pourquoi (500 caractères au plus). Le club lit cette raison dans l'e-mail. Ce champ remplace la fenêtre de confirmation. Rétablir une annonce ne demande rien.
 - **Pour essayer :** compte admin, « Administration ». Déplie « Retirer l'annonce » et confirme sans rien écrire : le site refuse. Écris une raison, puis confirme : elle est dans l'e-mail, affiché dans le terminal.
-- **Dans le code :** `reasonTool` et `removalTool` dans `frontend/js/ui.js`, partagés par le panel, la page d'une annonce et « Refuser le club » ; `readReason` dans `backend/routes/admin.js`. La base ne change pas.
+- **Dans le code :** `reasonTool` et `removalTool` dans `frontend/js/forms.js`, partagés par le panel, la page d'une annonce et « Refuser le club » ; `readReason` dans `backend/routes/admin.js`. La base ne change pas.
 
 ### 25 décembre 2026 : le club est prévenu, et l'admin lit l'ancien texte
 
@@ -134,7 +144,7 @@ Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
 - **Ce qui change :** chaque club validé a sa page : son nom, sa ville, sa présentation, ses sports et ses annonces ouvertes. La présentation était déjà dans le profil, mais personne ne la voyait. On ouvre cette page depuis le nom du club, sur une annonce ou dans « Mes candidatures ». Un club voit la sienne avec « Voir ma page », dans « Mes annonces ». En bas de la page, « Signaler ce club » prévient l'admin, qui peut effacer la présentation, bloquer le compte ou classer le signalement.
 - **Pour essayer :** compte joueur, « Voir les offres », cherche « Ill », ouvre une annonce, puis le nom du club. Ensuite, compte admin, « Administration » : le FC Coquelicot est signalé. Et compte « Club de football », « Mes annonces », « Voir ma page ».
-- **Dans le code :** `frontend/fiche-club.html` et `frontend/js/fiche-club.js` ; `GET /clubs/:id` et `POST /clubs/:id/reports` dans `backend/routes/clubs.js` ; ce que les signalements d'annonces et de clubs ont en commun dans `backend/reports.js` et `reportTool` (`frontend/js/ui.js`). Les règles sont dans « La page d'un club ».
+- **Dans le code :** `frontend/fiche-club.html` et `frontend/js/fiche-club.js` ; `GET /clubs/:id` et `POST /clubs/:id/reports` dans `backend/routes/clubs.js` ; ce que les signalements d'annonces et de clubs ont en commun dans `backend/reports.js` et `reportTool` (`frontend/js/forms.js`). Les règles sont dans « La page d'un club ».
 - **Si tu as déjà une base de données :** il lui manque la migration 018, voir « Avec une vraie base PostgreSQL », plus bas. Sans elle, signaler une annonce ne marche plus.
 
 ### 24 décembre 2026 : « CV sportif » n'est plus collé à « Accepter »
@@ -240,12 +250,13 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 |---|---|
 | Les comptes, clubs, CV et espaces d’équipe | `database/v2/001_schema.sql` à `020_convocations.sql` |
 | Les rôles, les invitations et les discussions | [Guide des équipes](docs/teams.md) |
+| L'espace équipe, onglet par onglet | `frontend/js/teams.js` (la page et l'effectif), `team-invitations.js`, `calendar.js`, `lineups.js`, `messages.js` ; ce qu'ils ont en commun est dans `team-tools.js` |
 | Les rencontres, les réponses, les imports et les résultats | [Guide du calendrier](docs/calendar.md) |
 | La convocation d'un match de football | `backend/convocations.js`, `backend/routes/convocations.js`, `frontend/js/convocations.js`, règles dans le [guide des équipes](docs/teams.md) |
 | La composition d'un match | `backend/lineups.js`, `backend/routes/lineups.js`, `frontend/js/lineups.js`, `frontend/js/placement.js` (l'échange de deux joueurs) |
 | Le vocabulaire du site (mandat, staff, composition...) | [GLOSSARY.md](GLOSSARY.md) |
 | Le catalogue affiché, les sessions et les annonces du site | `database/schema.sql` |
-| L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `backend/onboarding.js` (l'enregistrement), `backend/onboarding-validation.js` (les règles des champs), `frontend/mon-parcours.html` |
+| L'inscription et le CV | `backend/routes/registration.js`, `backend/routes/onboarding.js`, `backend/onboarding.js` (l'enregistrement), `backend/onboarding-validation.js` (les règles des champs), `frontend/mon-parcours.html`, `frontend/js/cv-form.js` (le formulaire), `frontend/js/cv-summary.js` (l'aperçu) |
 | Ce que le club voit d'un joueur (montré aussi au joueur avant d'envoyer) | `applicantLine` et `sportCV` dans `frontend/js/cv.js` |
 | Le terrain et le ballon des pages d'inscription | `frontend/js/passe.js`, `frontend/css/inscription.css`, règles dans `docs/style.md` |
 | Les données fictives, 3 requêtes d'exemple | `database/seed.sql`, `database/demo-teams.sql` (les équipes), `database/queries.sql` |
@@ -259,7 +270,7 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Publier ou modifier une annonce (un seul formulaire) | `frontend/publier.html`, `frontend/js/publier.js`, `backend/routes/ads.js` |
 | Équipe féminine, masculine ou mixte | `ads.team_kind` dans `database/v2/016_team_kind.sql`, affichée par `teamLevel` dans `frontend/js/ui.js` |
 | La page d'un club | `frontend/fiche-club.html`, `frontend/js/fiche-club.js`, `backend/routes/clubs.js` (à ne pas confondre avec `club.html`, « Mes annonces ») |
-| Les signalements d'annonces et de clubs | `backend/reports.js`, `reportTool` dans `frontend/js/ui.js`, `database/v2/018_club_reports.sql` et `019_reported_text.sql` |
+| Les signalements d'annonces et de clubs | `backend/reports.js`, `reportTool` dans `frontend/js/forms.js`, `database/v2/018_club_reports.sql` et `019_reported_text.sql` |
 | La durée d'une annonce (60 jours), et qui la voit | `backend/open-ads.js`, et `ads.open_until` dans `database/v2/011_ads_limits.sql` |
 | Télécharger ses données, supprimer un compte, les comptes inactifs | `backend/privacy.js` |
 | L'adresse de contact (écrite à un seul endroit) | `backend/mail.js` |
@@ -268,12 +279,15 @@ Le détail de cette journée, écrit pour Joel, est dans `docs/corrections-accue
 | Les pages légales | `frontend/confidentialite.html`, `frontend/mentions-legales.html` |
 | La vérification des champs | `backend/validate.js` |
 | Les adresses de l'API | `backend/routes/` |
-| La prévisualisation Vercel, avec ses données fictives | `backend/preview.js`, `backend/preview-branch.js` |
+| La prévisualisation Vercel, avec ses données fictives | `backend/preview.js`, `backend/preview-branch.js`, `frontend/js/preview.js` (son bandeau) |
 | L'espace admin | `frontend/admin.html`, `frontend/js/admin.js`, `backend/routes/admin.js` |
 | Le menu et le pied de page | `frontend/js/layout.js` |
+| Les outils des pages (un bouton, un champ, un formulaire, une ligne d'annonce) | `frontend/js/ui.js`, qui rassemble aussi `dom.js`, `forms.js` et `session.js` |
+| Ce que le site note dans le navigateur | `frontend/js/storage.js` ; le message commencé pour une annonce est dans `frontend/js/draft.js` |
+| Les liens privés : adresse e-mail, mot de passe, invitation dans une équipe | `frontend/js/secret-link.js` |
 | Les liens du haut de page et du menu, et la recherche sur tout le site | `frontend/js/search.js` (la liste), `frontend/js/search-box.js` (le champ) |
 | La traduction en anglais | `frontend/js/en.js` (les textes), `frontend/js/i18n.js` (le mécanisme) |
-| Le dessin des terrains et la place des postes | `frontend/js/courts.js` |
+| Le dessin des terrains et la place des postes | `frontend/js/courts.js`, et `frontend/js/sport-tile.js` pour les tuiles des sports |
 | Les couleurs de chaque sport, la police, les boutons | `frontend/css/base.css` |
 | La mise en page des terrains et des listes | `frontend/css/pages.css` |
 | La page d'entrée, pour une personne sans compte | la première partie de `frontend/index.html`, `frontend/js/accueil.js` |
@@ -353,7 +367,7 @@ leurs liens vers une page fermée mènent à la page d'entrée.
 
 - **Une page est fermée d'office.** Pour l'ouvrir à tous, il faut écrire `<html lang="fr" class="open">` dans son HTML. `tests/pages.test.js` garde la liste des pages ouvertes : en ajouter une par erreur fait échouer `npm test`.
 - **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse) et le même onglet de l'espace équipe. C'est `closePage`, dans `frontend/js/layout.js`.
-- **Un lien d'invitation dans une équipe** contient un secret après le `#`. `frontend/js/teams.js` le garde dans l'onglet, 15 minutes au plus, le temps de se connecter. Il n'est jamais recopié dans l'adresse de retour.
+- **Un lien d'invitation dans une équipe** contient un secret après le `#`. `frontend/js/secret-link.js` le garde dans l'onglet, 15 minutes au plus, le temps de se connecter. Il n'est jamais recopié dans l'adresse de retour.
 - **Le serveur refuse aussi** (`requireLogin` et `requireRole`, dans `backend/auth.js`) : cacher une page ne suffirait pas, car on peut interroger l'API sans passer par le site. Un test essaie toutes les adresses de l'API sans compte.
 - **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide. Ce fichier choisit aussi le titre de `offres.html` : « Les offres », ou « Mes favoris » avec `?favoris=1`.
 

@@ -33,7 +33,7 @@ function integer(value, min, max, message, field) {
   return value;
 }
 
-// Les statistiques d'une saison, selon le sport et le poste. La page a la même liste (« metrics », js/mon-parcours.js).
+// Les statistiques d'une saison, selon le sport et le poste. La page a la même liste (« metrics », js/cv-form.js).
 function statKeys(sport, position) {
   switch (sport) {
     case 'football': return position === 'GB'

@@ -1,8 +1,8 @@
-import { t, tMessage, lang } from "./i18n.js";
-
 // Toutes les demandes au serveur passent par cette fonction.
 // api("GET", "/ads") renvoie les données ; en cas de problème, elle lance une erreur
 // dont error.message est lisible par le visiteur.
+import { t, tMessage, lang } from "./i18n.js";
+
 export async function api(method, url, body) {
   let response;
   try {

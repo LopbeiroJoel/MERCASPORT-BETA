@@ -1,34 +1,37 @@
+// La page du lien reçu par e-mail. Elle sert deux fois :
+// - pendant l'inscription (« ?inscription=1 »), on y choisit son mot de passe ;
+// - ensuite, elle confirme l'adresse d'un compte qui existe déjà.
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { el, onSubmit } from "./ui.js";
+import { drawPlay, sportOfOrigin } from "./passe.js";
 import { checkNewPassword } from "./password.js";
 import { PASSWORD_RULES } from "./password-rules.mjs";
-import { drawPlay, sportOfOrigin } from "./passe.js";
+import { isSecret, takeSecret } from "./secret-link.js";
+import { byId, el, fieldError, onSubmit } from "./ui.js";
 
-// Retirer le secret de l'historique avant de charger le compte et le menu.
-const token = location.hash.slice(1);
-history.replaceState(null, "", location.pathname + location.search);
-addEventListener("hashchange", () => location.reload());
-
+const token = takeSecret();                            // avant de charger le compte et le menu
 const params = new URLSearchParams(location.search);
 const registration = params.get("inscription") === "1";
 const retour = params.get("retour");
 const query = retour ? "?retour=" + encodeURIComponent(retour) : "";
-const form = document.getElementById("form");
-const status = document.getElementById("status");
-const next = document.getElementById("next");
+const form = byId("form");
+const status = byId("status");
+const next = byId("next");                             // la suite : un bouton ou un lien, sous le message
 let goTo;
 if (registration) {
-  document.getElementById("layout").className = "signup";
-  document.getElementById("side").className = "signup-side";
-  goTo = drawPlay(document.getElementById("play"), sportOfOrigin(), 2);
+  byId("layout").className = "signup";
+  byId("side").className = "signup-side";
+  goTo = drawPlay(byId("play"), sportOfOrigin(), 2);
 }
 const { account } = await import("./layout.js");
 
-function requestNewLink() {
-  next.replaceChildren(el("a", { href: "inscription.html" + query }, t("Demander un nouveau lien")));
+function showNext(href, text, style) {
+  next.replaceChildren(el("a", { href, class: style }, text));
   next.hidden = false;
 }
+const requestNewLink = () => showNext("inscription.html" + query, t("Demander un nouveau lien"));
+
+// ----- Pendant l'inscription : le mot de passe -----
 
 // Une chasuble s'allume pour chaque règle respectée, pendant la saisie.
 function showRules() {
@@ -36,10 +39,13 @@ function showRules() {
     length: t("10 caractères"), upper: t("une majuscule"), lower: t("une minuscule"),
     digit: t("un chiffre"), special: t("un caractère spécial, comme ! ou ?"),
   };
-  const items = Object.keys(PASSWORD_RULES).map(name => el("li", { "data-rule": name }, el("i", { class: "bib" }), labels[name]));
-  document.getElementById("rules").replaceChildren(...items);
+  const items = Object.keys(PASSWORD_RULES).map(rule =>
+    el("li", { "data-rule": rule }, el("i", { class: "bib" }), labels[rule]));
+  byId("rules").replaceChildren(...items);
   const { password } = form.elements;
-  const update = () => items.forEach(item => item.classList.toggle("ok", PASSWORD_RULES[item.dataset.rule](password.value)));
+  function update() {
+    for (const item of items) item.classList.toggle("ok", PASSWORD_RULES[item.dataset.rule](password.value));
+  }
   password.addEventListener("input", update);
   form.addEventListener("reset", () => setTimeout(update));
 }
@@ -48,7 +54,7 @@ async function choosePassword() {
   // Cette vérification laisse le lien utilisable si l'onglet est fermé avant la saisie.
   const { email } = await api("POST", "/auth/registration/check", { token });
   const title = t("Choisis ton mot de passe");
-  document.getElementById("title").textContent = title;
+  byId("title").textContent = title;
   document.title = title + ", MercaSport";
   status.hidden = true;
   form.elements.email.value = email;
@@ -59,9 +65,7 @@ async function choosePassword() {
   onSubmit(form, async ({ password, confirm_password, role }) => {
     checkNewPassword(password);
     if (password !== confirm_password) {
-      const error = new Error(t("Les deux mots de passe doivent être identiques."));
-      error.field = "confirm_password";
-      throw error;
+      throw fieldError("confirm_password", t("Les deux mots de passe doivent être identiques."));
     }
     try {
       await api("POST", "/auth/registration/finish", { token, password, role });
@@ -74,29 +78,24 @@ async function choosePassword() {
   });
 }
 
+// ----- Pour un compte qui existe : l'adresse est confirmée -----
+
 async function confirmAddress() {
   const { email } = await api("POST", "/auth/verify-email", { token });
   status.textContent = t("C’est fait : {email} est confirmée.", { email });
-  if (!account) next.append(el("a", { class: "button", href: "connexion.html" }, t("Se connecter")));
-  else if (account.role === "club") next.append(el("a", { class: "button", href: "publier.html" }, t("Publier une annonce")));
-  else next.append(el("a", { class: "button", href: "offres.html" }, t("Voir les offres")));
-  next.hidden = false;
+  if (!account) showNext("connexion.html", t("Se connecter"), "button");
+  else if (account.role === "club") showNext("publier.html", t("Publier une annonce"), "button");
+  else showNext("offres.html", t("Voir les offres"), "button");
 }
 
 try {
-  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error(t("Ce lien est incomplet : copie-le en entier depuis l’e-mail."));
-  if (registration) await choosePassword();
-  else await confirmAddress();
+  if (!isSecret(token)) throw new Error(t("Ce lien est incomplet : copie-le en entier depuis l’e-mail."));
+  await (registration ? choosePassword() : confirmAddress());
 } catch (error) {
   status.textContent = error.message;
   if (registration) {
     requestNewLink();
     goTo(1);                                           // il faut un nouveau lien : le ballon revient à l'e-mail
-  }
-  else {
-    next.append(account
-      ? el("a", { href: "profil.html" }, t("Demander un nouveau lien depuis mon profil"))
-      : el("a", { href: "connexion.html?retour=profil.html" }, t("Me connecter pour demander un nouveau lien")));
-    next.hidden = false;
-  }
+  } else if (account) showNext("profil.html", t("Demander un nouveau lien depuis mon profil"));
+  else showNext("connexion.html?retour=profil.html", t("Me connecter pour demander un nouveau lien"));
 }

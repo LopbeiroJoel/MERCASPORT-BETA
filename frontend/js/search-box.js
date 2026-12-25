@@ -1,10 +1,13 @@
+// La recherche du haut de page : un champ, et la liste des rubriques qui correspondent.
 // Le champ conserve le focus. Les flèches parcourent les options, Échap referme la liste.
+// Ce qu'on y trouve est dans search.js.
 import { t } from "./i18n.js";
 import { el } from "./ui.js";
 import { unfoldSearch } from "./motion.js";
 import { searchOptions, selectedOption } from "./search.js";
 
-// roomy : la taille d'écran où le champ est déjà ouvert, dans le menu. Ailleurs, la loupe se déroule quand on la touche.
+// actions : ce que font « Changer de langue » et « Se déconnecter », qui ne sont pas des pages.
+// roomy : la taille d'écran où le champ est déjà ouvert, dans le menu. Ailleurs, on touche la loupe pour l'ouvrir.
 export function createSearch(actions, roomy) {
   const title = t("Rechercher sur le site");
   const input = el("input", {
@@ -12,13 +15,15 @@ export function createSearch(actions, roomy) {
     placeholder: t("Rechercher"), "aria-label": title, autocomplete: "off", enterkeyhint: "search",
     "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "site-options",
   });
-  const button = el("button", { type: "submit", "aria-label": t("Rechercher") },
+  const submit = el("button", { type: "submit", "aria-label": t("Rechercher") },
     el("img", { src: "img/loupe.svg", alt: "" }));
   const list = el("ul", { id: "site-options", role: "listbox", "aria-label": t("Rubriques et actions"), hidden: true });
   const form = el("form", { class: "site-search", role: "search", "aria-label": title, action: "offres.html" },
-    input, button, list);
+    input, submit, list);
 
-  let links = [], options = [], selected = -1;
+  let links = [];                                      // toutes les rubriques, données par layout.js
+  let options = [];                                    // celles qui correspondent au texte écrit
+  let selected = -1;                                   // celle que les flèches ont choisie ; -1 : aucune
   function show() {
     options = searchOptions(links, input.value, t);
     selected = -1;
@@ -54,8 +59,9 @@ export function createSearch(actions, roomy) {
     event.preventDefault();
     if (list.hidden) show();
     if (selected !== -1) list.children[selected].setAttribute("aria-selected", "false");
-    selected = event.key === "ArrowDown" ? (selected + 1) % options.length
-      : selected <= 0 ? options.length - 1 : selected - 1;
+    // Après la dernière, on revient à la première, et l'inverse.
+    if (event.key === "ArrowDown") selected = (selected + 1) % options.length;
+    else selected = selected <= 0 ? options.length - 1 : selected - 1;
     const active = list.children[selected];
     active.setAttribute("aria-selected", "true");
     input.setAttribute("aria-activedescendant", active.id);
@@ -74,7 +80,7 @@ export function createSearch(actions, roomy) {
     else input.focus();
   });
 
-  unfoldSearch(form, button, input, roomy);
+  unfoldSearch(form, submit, input, roomy);
   return {
     form,
     update(next) {

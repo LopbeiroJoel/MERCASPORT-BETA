@@ -5,8 +5,11 @@
 // chaque texte français y est associé à sa traduction. Un texte oublié reste en français.
 import "./lang.js";
 import { EN, EN_CODES } from "./en.js";
+import { localMemory } from "./storage.js";
 
 export const lang = document.documentElement.lang;
+// Pour écrire les dates : « 20 février », ou « 20 February » (le jour avant le mois, comme en Angleterre).
+export const locale = lang === "en" ? "en-GB" : "fr-FR";
 
 // t("Bonjour {name}", { name: "Léa" }) : traduit, puis remplace les mots entre accolades.
 export function t(text, values = {}) {
@@ -53,6 +56,6 @@ export function translatePage() {
 
 // Le bouton du menu : enregistre la langue, puis recharge la page.
 export function switchLanguage() {
-  try { localStorage.setItem("langue", lang === "fr" ? "en" : "fr"); } catch { /* le choix ne sera pas gardé */ }
+  localMemory.write("langue", lang === "fr" ? "en" : "fr");
   location.reload();
 }

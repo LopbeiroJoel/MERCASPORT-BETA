@@ -1,20 +1,20 @@
 // Les annonces gardées en favori. La liste reste dans le navigateur (« stockage local ») :
 // elle n'est pas envoyée au serveur, et ne suit donc pas la personne sur un autre appareil.
+import { el } from "./dom.js";
 import { t } from "./i18n.js";
+import { localMemory } from "./storage.js";
 
 const KEY = "favoris";
 
 export function readFavorites() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    return Array.isArray(saved) ? saved.filter(Number.isInteger) : [];
-  } catch { return []; }
+  const saved = localMemory.readJson(KEY);
+  return Array.isArray(saved) ? saved.filter(Number.isInteger) : [];
 }
 
 function toggleFavorite(id) {
   const saved = readFavorites();
   const kept = !saved.includes(id);
-  try { localStorage.setItem(KEY, JSON.stringify(kept ? [...saved, id] : saved.filter(item => item !== id))); } catch { /* stockage bloqué */ }
+  localMemory.write(KEY, JSON.stringify(kept ? [...saved, id] : saved.filter(item => item !== id)));
   return kept;
 }
 
@@ -25,15 +25,13 @@ let count = 0;
 // label = true écrit aussi le texte à côté, sur la page d'une annonce.
 export function heartButton(ad, { label = false } = {}) {
   const clip = `coeur-${count += 1}`;                  // « clipPath » : la forme qui retient le liquide
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "heart";
+  const button = el("button", { type: "button", class: "heart" });
   // Ce HTML ne contient aucun texte venu d'une annonce.
   button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">
     <clipPath id="${clip}"><path d="${HEART}"/></clipPath>
     <g clip-path="url(#${clip})"><path class="liquid" d="M-24 3 q6 -2.6 12 0 t12 0 t12 0 t12 0 t12 0 V30 H-24 Z"/></g>
     <path class="glass" d="${HEART}"/></svg>`;
-  const text = document.createElement("span");
+  const text = el("span");
   if (label) button.append(text);
   else button.setAttribute("aria-label", t("Garder « {title} » en favori", { title: ad.title }));
 
@@ -43,7 +41,7 @@ export function heartButton(ad, { label = false } = {}) {
   }
   show(readFavorites().includes(ad.id));
   button.addEventListener("click", () => {
-    button.classList.add("moved");                     // l'animation ne joue qu'après un clic, pas à l'arrivée sur la page
+    button.classList.add("moved");                     // l'animation joue après un clic, pas à l'arrivée sur la page
     show(toggleFavorite(ad.id));
     button.dispatchEvent(new CustomEvent("favorite", { bubbles: true }));
   });

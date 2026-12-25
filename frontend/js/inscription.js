@@ -1,25 +1,28 @@
+// Le début de l'inscription : une adresse e-mail, et le serveur envoie un lien pour la confirmer.
+// La suite est sur verifier-email.html (le mot de passe), puis sur mon-parcours.html (le CV ou la fiche du club).
 import { api } from "./api.js";
 import { t } from "./i18n.js";
-import { onSubmit, afterLogin } from "./ui.js";
 import { drawPlay, sportOfOrigin } from "./passe.js";
+import { afterLogin, byId, onSubmit, say } from "./ui.js";
 
 // Le terrain, tout de suite : il n'a pas besoin du serveur.
-const goTo = drawPlay(document.getElementById("play"), sportOfOrigin(), 1);
+const goTo = drawPlay(byId("play"), sportOfOrigin(), 1);
 
-const form = document.getElementById("form");
+const form = byId("form");
 const address = form.elements.email;
 const submit = form.querySelector("[type=submit]");
-const edit = document.getElementById("edit");
-const status = document.getElementById("status");
+const edit = byId("edit");                             // « Changer d'adresse », une fois le lien envoyé
+const status = byId("status");
 const retour = new URLSearchParams(location.search).get("retour");
-document.getElementById("other").search = location.search;
+byId("other").search = location.search;
 
+// Le même formulaire, avant et après l'envoi du lien.
 function showRequest(sent) {
   goTo(sent ? 2 : 1);                                  // le lien est parti : le ballon fait la première passe
-  document.getElementById("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Crée ton compte");
-  document.getElementById("intro").hidden = sent;
+  byId("title").textContent = sent ? t("Vérifie ta boîte mail") : t("Crée ton compte");
+  byId("intro").hidden = sent;
   form.querySelector(".form-note").hidden = sent;
-  document.getElementById("email-hint").textContent = sent
+  byId("email-hint").textContent = sent
     ? t("Pense à vérifier tes courriers indésirables. Seul le dernier lien fonctionne.")
     : t("Le lien de confirmation est valable 30 minutes.");
   edit.hidden = !sent;
@@ -43,10 +46,8 @@ onSubmit(form, async ({ email }) => {
     await api("POST", "/auth/register", { email, ...(retour && { retour }) });
     showRequest(true);
     // Le même message protège les adresses déjà inscrites.
-    status.textContent = resending
-      ? t("Si cette adresse est disponible, tu recevras un nouveau lien valable 30 minutes.")
-      : t("Si cette adresse est disponible, tu recevras un lien valable 30 minutes.");
-    status.hidden = false;
+    say(status, resending ? t("Si cette adresse est disponible, tu recevras un nouveau lien valable 30 minutes.")
+      : t("Si cette adresse est disponible, tu recevras un lien valable 30 minutes."));
   } catch (error) {
     address.readOnly = resending;
     throw error;
@@ -55,5 +56,6 @@ onSubmit(form, async ({ email }) => {
   }
 });
 
+// Le menu, puis le compte (voir connexion.js). Déjà connecté : pas besoin de s'inscrire.
 const { account } = await import("./layout.js");
 if (account) location.replace(afterLogin(account));

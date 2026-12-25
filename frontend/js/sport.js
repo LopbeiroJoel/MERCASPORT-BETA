@@ -1,49 +1,45 @@
 // La page d'un sport : son terrain, ses postes et ses dernières annonces.
-import { sports, sportsError, loadSports } from "./layout.js";
+import { api } from "./api.js";
 import { courtDrawing, placeStyle, COURTS } from "./courts.js";
 import { t } from "./i18n.js";
-import { api } from "./api.js";
-import { el, bib, plural, showLatest, showFailure, teamLevel } from "./ui.js";
+import { sports, whenSportsReady } from "./layout.js";
 import { tiltBubble } from "./motion.js";
+import { bib, byId, el, plural, showLatest, teamLevel } from "./ui.js";
 
-const wanted = new URLSearchParams(location.search).get("sport");
-
-// Une panne n'est pas un sport inconnu : dans le premier cas, on le dit, avec un bouton qui redemande la liste.
-function start() {
+// Une panne n'est pas un sport inconnu : dans le premier cas, whenSportsReady le dit, avec un bouton qui redemande la liste.
+whenSportsReady(byId("court-status"), () => {
+  const wanted = new URLSearchParams(location.search).get("sport");
   const sport = sports.find(item => item.code === wanted);
-  if (sport) return showSport(sport);
-  if (!sportsError) return location.replace("index.html");   // sport inconnu : retour à l'accueil
-  showFailure(document.getElementById("court-status"), `${t("Impossible de charger ce sport.")} ${sportsError}`, async () => {
-    await loadSports();
-    start();
-  });
-}
-start();
+  if (sport) showSport(sport);
+  else location.replace("index.html");
+}, t("Impossible de charger ce sport."));
 
 function showSport(sport) {
   document.title = `${sport.label}, MercaSport`;
-  const hero = document.getElementById("sport-hero");
-  hero.dataset.sport = sport.code;                          // choisit les couleurs dans base.css
-  hero.classList.toggle("half", Boolean(COURTS[sport.code].half));
+  drawCourt(sport);
+  byId("latest-title").textContent = t("Les dernières annonces de {sport}", { sport: sport.label.toLowerCase() });
+  byId("all-ads").href = "offres.html?sport=" + sport.code;
+  showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
+}
+
+// Le terrain, avec un lien par poste vers ses annonces.
+function drawCourt({ code: sport, positions }) {
+  const { half, size: [width, height] } = COURTS[sport];
+  const hero = byId("sport-hero");
+  hero.dataset.sport = sport;                          // choisit les couleurs dans base.css
+  hero.classList.toggle("half", Boolean(half));
 
   // Deux dessins : le CSS montre l'horizontal sur ordinateur, le vertical sur téléphone.
-  const [width, height] = COURTS[sport.code].size;
-  const court = document.getElementById("court");
+  const court = byId("court");
   court.style.setProperty("--ratio", `${width} / ${height}`);
-  court.prepend(courtDrawing(sport.code), courtDrawing(sport.code, { turned: true }));
+  court.prepend(courtDrawing(sport), courtDrawing(sport, { turned: true }));
 
-  document.getElementById("court-players").append(...sport.positions.map(({ code, label, open_ads }) =>
-    el("li", { style: placeStyle(sport.code, code), class: open_ads ? null : "empty" },
-      el("a", { href: `offres.html?sport=${sport.code}&position=${code}`, "data-position": code },
-        bib(code, sport.code),
+  byId("court-players").append(...positions.map(({ code, label, open_ads }) =>
+    el("li", { style: placeStyle(sport, code), class: open_ads ? null : "empty" },
+      el("a", { href: `offres.html?sport=${sport}&position=${code}`, "data-position": code },
+        bib(code, sport),
         el("span", { class: "label" }, label),
         el("span", {}, open_ads ? plural(open_ads, "offre") : t("aucune offre"))))));
-
-  const name = sport.label.toLowerCase();
-  document.getElementById("latest-title").textContent = t("Les dernières annonces de {sport}", { sport: name });
-  document.getElementById("all-ads").href = "offres.html?sport=" + sport.code;
-  document.getElementById("court-status").hidden = true;
-  showLatest("/ads?sport=" + sport.code, { onShow: () => showBubble(sport) });
 }
 
 // À la souris, une bulle montre les clubs qui cherchent ce poste. Le serveur envoie les 3 dernières annonces
@@ -52,7 +48,7 @@ function showSport(sport) {
 async function showBubble(sport) {
   const ads = await api("GET", "/ads/by-position?sport=" + sport.code).catch(() => null);
   if (!ads) return;
-  tiltBubble(document.getElementById("court-players"), link => {
+  tiltBubble(byId("court-players"), link => {
     const { code, open_ads: total } = sport.positions.find(position => position.code === link.dataset.position);
     const lines = ads.filter(ad => ad.position_code === code).map(ad => `${teamLevel(ad)}, ${ad.club}, ${ad.city}`);
     if (!lines.length) return [t("Aucune offre pour le moment")];
