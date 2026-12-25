@@ -1,7 +1,7 @@
 // Recherche d'offres. Les filtres sont dans l'adresse (offres.html?sport=football&position=BU) :
 // on peut donc partager une recherche, et le bouton Retour du navigateur fonctionne.
 import { api } from "./api.js";
-import { sports, whenSportsReady } from "./layout.js";
+import { sports, whenSportsReady, drawAccountLinks } from "./layout.js";
 import { t } from "./i18n.js";
 import { adRow, el, linkSport, plural, showFailure } from "./ui.js";
 import { loadingList } from "./motion.js";
@@ -24,6 +24,16 @@ function showFilters(filters) {
   for (const name of ["q", "position", "division", "team", "city"]) form.elements[name].value = filters.get(name) || "";
 }
 
+// On passe des favoris aux offres sans recharger la page : le titre, l'onglet du navigateur
+// et le lien souligné en haut de page suivent. À l'arrivée, js/lang.js a déjà choisi le titre.
+function showTitle(favorites) {
+  const root = document.documentElement;
+  const changed = root.classList.contains("favorites") !== favorites;
+  root.classList.toggle("favorites", favorites);
+  document.title = favorites ? t("Mes favoris") + ", MercaSport" : t("Offres, MercaSport");
+  if (changed) drawAccountLinks();
+}
+
 async function search() {
   const filters = new URLSearchParams(location.search);
   // Un filtre vide (« ?city= », venu par exemple de la recherche par ville de l'accueil) ne filtre rien :
@@ -33,6 +43,7 @@ async function search() {
   showFilters(filters);
   document.getElementById("reset").hidden = ![...filters.keys()].some(name => name !== "page");
   const onlyFavorites = filters.has("favoris");
+  showTitle(onlyFavorites);
   drawFavoritesLink(onlyFavorites);
 
   const current = lastSearch = {};                     // si une autre recherche part entre-temps, celle-ci est oubliée

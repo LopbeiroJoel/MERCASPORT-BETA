@@ -1,4 +1,4 @@
-// Deux choix faits avant l'affichage de la page, pour ne jamais voir la mauvaise version une fraction de seconde.
+// Trois choix faits avant l'affichage de la page, pour ne jamais voir la mauvaise version une fraction de seconde.
 // Ce fichier est donc chargé dans le <head>, sur toutes les pages.
 (() => {
   const read = name => { try { return localStorage.getItem(name); } catch { return null; } };   // stockage bloqué : tant pis
@@ -13,4 +13,7 @@
   // 2. Le site, ou la page d'entrée : « compte » veut dire « connecté à la dernière visite » (remember, dans js/ui.js).
   // Ce n'est qu'un pari pour l'affichage. La réponse du serveur décide ensuite (js/layout.js).
   if (read("compte")) root.classList.add("member");
+
+  // 3. Le titre de offres.html : « Les offres », ou « Mes favoris » avec « ?favoris=1 » (css/pages.css).
+  if (new URLSearchParams(location.search).has("favoris")) root.classList.add("favorites");
 })();

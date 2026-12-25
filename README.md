@@ -36,6 +36,12 @@ Chaque étape et chaque changement a son entrée ici, **la plus récente en haut
 Pour essayer, lance `npm run demo` et connecte-toi avec un compte de démo du tableau ci-dessus.
 Ce qu'il reste à faire est dans `A-FAIRE.md`.
 
+### 25 décembre 2026 : la page « Mes favoris » porte son nom
+
+- **Ce qui change :** la page ouverte par « Mes favoris » s'appelle maintenant « Mes favoris », aussi dans l'onglet du navigateur. Avant, son titre était « Les offres ». Une recherche lancée depuis cette page porte toujours sur toutes les offres : le titre redevient alors « Les offres », et le lien souligné en haut de page suit.
+- **Pour essayer :** connecte-toi avec `thomas@mercasport.example`, appuie sur le cœur d'une annonce, puis clique sur « Mes favoris » en haut de page.
+- **Dans le code :** les deux titres sont dans `frontend/offres.html`. `frontend/js/lang.js` choisit le bon avant l'affichage, et `showTitle`, dans `frontend/js/offres.js`, le change quand on passe des favoris aux offres.
+
 ### 25 décembre 2026 : les pages du joueur en haut de page
 
 - **Ce qui change :** quand un joueur est connecté, « Mon CV sportif », « Mon espace équipe », « Messagerie privée » et « Mes favoris » sont en haut de chaque page, au même endroit que les pages du club. Un entraîneur a les mêmes liens, car son compte est un compte joueur. Sur téléphone, et sur une tablette tenue debout, ils restent dans les trois traits. Dans une petite fenêtre d'ordinateur, trois liens seulement tiennent sur la ligne : « Mes favoris » reste alors dans les trois traits.
@@ -340,7 +346,7 @@ leurs liens vers une page fermée mènent à la page d'entrée.
 - **Ouvrir une page fermée** mène à la page d'entrée, ou directement à la connexion si on s'est déjà connecté dans ce navigateur. Ensuite, on arrive sur la page qu'on voulait, avec les mêmes filtres (`?retour=` dans l'adresse) et le même onglet de l'espace équipe. C'est `closePage`, dans `frontend/js/layout.js`.
 - **Un lien d'invitation dans une équipe** contient un secret après le `#`. `frontend/js/teams.js` le garde dans l'onglet, 15 minutes au plus, le temps de se connecter. Il n'est jamais recopié dans l'adresse de retour.
 - **Le serveur refuse aussi** (`requireLogin` et `requireRole`, dans `backend/auth.js`) : cacher une page ne suffirait pas, car on peut interroger l'API sans passer par le site. Un test essaie toutes les adresses de l'API sans compte.
-- **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide.
+- **Pas de page qui clignote.** Le navigateur note qu'on est connecté (`compte`, dans son stockage local). `js/lang.js` le lit avant l'affichage, pour montrer tout de suite la bonne version de l'accueil. Ce n'est qu'un pari : la réponse du serveur décide. Ce fichier choisit aussi le titre de `offres.html` : « Les offres », ou « Mes favoris » avec `?favoris=1`.
 
 À savoir : les moteurs de recherche ne voient que la page d'entrée, et un lien partagé mène d'abord à elle.
 

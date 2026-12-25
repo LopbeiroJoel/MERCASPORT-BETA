@@ -123,6 +123,7 @@ a.ad-row:hover h3 { text-decoration: underline; text-underline-offset: 0.2em; }
 }
 
 /* ----- Offres : les filtres ----- */
+html:not(.favorites) .favorites-title, html.favorites .offers-title { display: none; }   /* le titre de offres.html (js/lang.js) */
 .filters {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; align-items: end;
   padding: 1.25rem; background: var(--fond-doux); border-radius: var(--rayon); margin-bottom: 1.5rem;

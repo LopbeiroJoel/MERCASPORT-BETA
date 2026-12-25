@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const folder = path.join(__dirname, '../frontend');
 const read = file => fs.readFileSync(path.join(folder, file), 'utf8');
@@ -37,6 +38,24 @@ test('page d’entrée : les adresses mènent à l’inscription ou à la connex
 test('le menu s’affiche aussi sans compte : aucune de ses parties n’est réservée aux personnes connectées', () => {
   assert.ok(!read('js/layout.js').includes('members-only'));
   assert.doesNotMatch(read('css/base.css'), /html:not\(\.member\) #site-header/);
+});
+
+test('la page des favoris porte le nom de son lien dès l’affichage, et celle des offres garde le sien', () => {
+  // js/lang.js choisit le titre avant l’affichage, avec un mot sur <html>. Ici, il s’exécute dans une fausse page.
+  const words = search => {
+    const names = [];
+    vm.runInNewContext(read('js/lang.js'), {
+      document: { documentElement: { lang: 'fr', classList: { add: name => names.push(name) } } },
+      location: { search }, navigator: { language: 'fr-FR' }, localStorage: { getItem: () => null }, URLSearchParams,
+    });
+    return names;
+  };
+  for (const search of ['?favoris=1', '?favoris=1&page=2']) assert.deepEqual(words(search), ['favorites']);
+  for (const search of ['', '?sport=football&q=favoris']) assert.deepEqual(words(search), []);
+
+  const label = read('js/search.js').match(/add\(t\("([^"]+)"\), "offres\.html\?favoris=1"/)[1];
+  const heading = read('offres.html').match(/<h1>(.*)<\/h1>/)[1];
+  assert.equal(heading, `<span class="offers-title">Les offres</span><span class="favorites-title">${label}</span>`);
 });
 
 test('bouton de langue : un drapeau pour chaque langue, et son nom en toutes lettres pour les lecteurs d’écran', () => {

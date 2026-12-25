@@ -102,7 +102,7 @@ function keepReturn(href) {
 const menuSportList = () => (sports.length ? sports : FIXED_SPORTS.map(sport => ({ ...sport, label: t(sport.label) })));
 const navigation = () => siteLinks({ account: accountError ? undefined : account, sports: menuSportList(), currentSport, keepReturn }, t);
 
-function drawAccountLinks() {
+export function drawAccountLinks() {
   const links = navigation();
   search.update(links);
   const group = name => links.filter(item => item.slot === name);
